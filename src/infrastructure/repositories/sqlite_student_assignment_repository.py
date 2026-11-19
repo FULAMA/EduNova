@@ -52,6 +52,21 @@ class SQLiteStudentAssignmentRepository(StudentAssignmentRepository):
             ).fetchall()
         return tuple(self._to_entity(row) for row in rows)
 
+    def list_by_class(self, academic_class_id: UUID, tenant_id: UUID) -> tuple[StudentAssignment, ...]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, tenant_id, student_id, academic_year_id,
+                       academic_class_id, academic_option_id, status,
+                       created_by, created_at, updated_at, closed_at
+                FROM student_assignments
+                WHERE academic_class_id = ? AND tenant_id = ?
+                ORDER BY created_at DESC, id
+                """,
+                (str(academic_class_id), str(tenant_id)),
+            ).fetchall()
+        return tuple(self._to_entity(row) for row in rows)
+
     def update(self, assignment: StudentAssignment, expected_status: str) -> StudentAssignment:
         with self._database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")

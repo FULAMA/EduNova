@@ -17,6 +17,10 @@ class StudentAssignmentRepository(ABC):
     def list_by_student(self, student_id: UUID, tenant_id: UUID) -> tuple[StudentAssignment, ...]:
         raise NotImplementedError
 
+    def list_by_class(self, academic_class_id: UUID, tenant_id: UUID) -> tuple[StudentAssignment, ...]:
+        """Return enrollments in a class, scoped to the tenant."""
+        raise NotImplementedError
+
     @abstractmethod
     def update(self, assignment: StudentAssignment, expected_status: str) -> StudentAssignment:
         raise NotImplementedError

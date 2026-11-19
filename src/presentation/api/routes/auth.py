@@ -8,11 +8,9 @@ from src.identity.application.use_cases.login_with_google import LoginWithGoogle
 from src.identity.application.use_cases.link_google_identity import LinkGoogleIdentity
 from src.identity.application.use_cases.logout_user import LogoutUser
 from src.identity.application.use_cases.refresh_access_token import RefreshAccessToken
-from src.identity.application.dto.register_user_request import RegisterUserRequest as ApplicationRegisterUserRequest
 from src.identity.application.dto.login_user_request import LoginUserRequest as ApplicationLoginUserRequest
 from src.identity.application.dto.google_login_request import GoogleLoginRequest as ApplicationGoogleLoginRequest
 from src.identity.application.dto.verify_login_two_factor_request import VerifyLoginTwoFactorRequest as ApplicationVerifyLoginTwoFactorRequest
-from src.identity.application.use_cases.register_user import RegisterUser
 from src.identity.application.dto.register_establishment_request import (
     RegisterEstablishmentRequest as ApplicationRegisterEstablishmentRequest,
 )
@@ -53,7 +51,6 @@ from src.presentation.api.dependencies import (
     get_membership_repository,
     get_logout_user_use_case,
     get_refresh_access_token_use_case,
-    get_register_user_use_case,
     get_register_establishment_use_case,
     get_select_tenant_context_use_case,
     get_verify_login_two_factor_use_case,
@@ -80,7 +77,6 @@ from src.presentation.api.schemas.refresh_token_request import (
     RefreshTokenRequest,
 )
 from src.presentation.api.schemas.register_user_request import RegisterUserRequest
-from src.presentation.api.schemas.register_user_response import RegisterUserResponse
 from src.presentation.api.schemas.verify_login_two_factor_request import (
     VerifyLoginTwoFactorRequest,
 )
@@ -106,6 +102,11 @@ def get_client_ip(request: Request, trusted_proxies: set[str] = _TRUSTED_PROXIES
 
 
 router = APIRouter()
+
+
+def get_current_user_id(current_user: AuthenticatedUser = Depends(get_current_user)) -> UUID:
+    """Compatibility dependency for platform-level authorization checks."""
+    return current_user.id
 
 
 @router.post(
@@ -165,70 +166,15 @@ def register_establishment(
 
 @router.post(
     "/auth/register",
-    response_model=RegisterUserResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=status.HTTP_403_FORBIDDEN,
 )
 def register_user(
     request: RegisterUserRequest,
-    http_request: Request,
-    use_case: RegisterUser = Depends(get_register_user_use_case),
-    rate_limiter: RateLimiter = Depends(get_rate_limiter),
 ):
-    client_ip = get_client_ip(http_request)
-    ip_result = rate_limiter.check_and_record(
-        key=f"register:ip:{client_ip}",
-        limit=5,
-        window_seconds=60,
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Les comptes élèves sont activés à partir d’une invitation remise par l’établissement.",
     )
-    if not ip_result.allowed:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Trop de tentatives d inscription. Veuillez reessayer plus tard.",
-            headers={"Retry-After": str(ip_result.retry_after)},
-        )
-
-    try:
-        application_request = ApplicationRegisterUserRequest(
-            email=request.email,
-            password=request.password,
-            # Public registration must never choose a privileged role.
-            # Administrative roles are provisioned through controlled
-            # back-office/bootstrap workflows only.
-            role="STUDENT",
-        )
-        user = use_case.execute(application_request)
-
-        return RegisterUserResponse(
-            id=user.id,
-            email=user.email,
-            role=user.role,
-            is_active=user.is_active,
-            two_factor_enabled=user.two_factor_enabled,
-        )
-
-    except ValueError as exc:
-        if str(exc) in {
-            "Identifiants invalides.",
-            "Le compte est desactive.",
-        }:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=str(exc),
-            )
-
-        if str(exc) in {
-            "Acces tenant refuse.",
-            "Aucun etablissement actif associe a ce compte.",
-        }:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail=str(exc),
-            ) from exc
-
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(exc),
-        )
 
 
 @router.post(

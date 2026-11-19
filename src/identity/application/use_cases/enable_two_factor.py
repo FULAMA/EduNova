@@ -51,7 +51,7 @@ class EnableTwoFactor:
 
         provisioning_uri = (
             self._two_factor_service.generate_provisioning_uri(
-                email=user.email,
+                email=user.login_identifier or user.public_email or "student",
                 secret=secret,
             )
         )

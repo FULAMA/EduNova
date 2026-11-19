@@ -16,3 +16,8 @@ class TenantRepository(ABC):
     @abstractmethod
     def find_by_slug(self, slug: str) -> Tenant | None:
         raise NotImplementedError
+
+    @abstractmethod
+    def list_all(self) -> list:
+        """Liste tous les tenants."""
+        ...

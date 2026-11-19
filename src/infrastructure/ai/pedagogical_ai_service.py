@@ -281,6 +281,60 @@ Réponds STRICTEMENT sous format JSON avec ces 3 clés :
 - "tips_for_home": liste de 3 conseils pratiques à appliquer à la maison"""
         return self._post_gemini(url, prompt)
 
+    def generate_certificate_text(
+        self,
+        student_name: str,
+        certificate_type: str,
+        academic_year: str,
+        tenant_id: str,
+    ) -> str:
+        """Génère le texte formel d'un certificat administratif."""
+        if self._api_key:
+            try:
+                result = self._call_gemini_certificate(student_name, certificate_type, academic_year)
+                if result and isinstance(result, dict) and "text" in result:
+                    return result["text"]
+            except Exception as exc:
+                logger.warning("Échec de l'appel Gemini certificat, repli heuristique : %s", exc)
+
+        return self._rule_based_certificate(student_name, certificate_type, academic_year)
+
+    def _rule_based_certificate(self, student_name: str, cert_type: str, academic_year: str) -> str:
+        templates = {
+            "SCHOOL_ENROLLMENT": (
+                f"Le Directeur de l'établissement atteste que l'élève {student_name} "
+                f"est régulièrement inscrit(e) dans notre établissement pour l'année académique {academic_year}. "
+                f"En foi de quoi, la présente attestation est délivrée pour servir et valoir ce que de droit."
+            ),
+            "ATTENDANCE": (
+                f"Le Directeur de l'établissement certifie que l'élève {student_name} "
+                f"a fréquenté régulièrement notre établissement au cours de l'année académique {academic_year}. "
+                f"L'élève a fait preuve d'assiduité satisfaisante. "
+                f"La présente attestation est délivrée à la demande de l'intéressé(e) pour servir et valoir ce que de droit."
+            ),
+            "RESULTS_TRANSCRIPT": (
+                f"Le Directeur de l'établissement certifie que l'élève {student_name} "
+                f"a obtenu les résultats académiques ci-après au cours de l'année {academic_year}. "
+                f"Le présent relevé de notes est délivré conformément aux registres de l'établissement."
+            ),
+            "GOOD_CONDUCT": (
+                f"Le Directeur de l'établissement atteste que l'élève {student_name}, "
+                f"inscrit(e) dans notre établissement pour l'année académique {academic_year}, "
+                f"a fait preuve d'une conduite exemplaire, d'un comportement irréprochable "
+                f"et d'un respect constant du règlement intérieur. "
+                f"Le présent certificat est délivré pour servir et valoir ce que de droit."
+            ),
+        }
+        return templates.get(cert_type, templates["SCHOOL_ENROLLMENT"])
+
+    def _call_gemini_certificate(self, name: str, cert_type: str, year: str) -> dict[str, Any] | None:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent?key={self._api_key}"
+        prompt = f"""Tu es le secrétaire administratif d'un établissement scolaire en RDC.
+Rédige le texte formel d'un certificat de type "{cert_type}" pour l'élève {name}, année académique {year}.
+Le texte doit être officiel, formel, en français, et se terminer par "pour servir et valoir ce que de droit".
+Réponds STRICTEMENT sous format JSON avec la clé "text" contenant le texte du certificat."""
+        return self._post_gemini(url, prompt)
+
     def _post_gemini(self, url: str, prompt: str) -> dict[str, Any] | None:
         body = json.dumps({
             "contents": [{"parts": [{"text": prompt}]}],

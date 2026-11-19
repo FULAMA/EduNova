@@ -14,8 +14,8 @@ def create_test_client():
     return TestClient(app), container
 
 
-def test_register_user_http_success():
-    client, _ = create_test_client()
+def test_public_student_registration_requires_school_invitation():
+    client, container = create_test_client()
 
     response = client.post(
         "/auth/register",
@@ -25,15 +25,9 @@ def test_register_user_http_success():
         },
     )
 
-    assert response.status_code == 201
-
-    data = response.json()
-
-    assert data["email"] == "student@edunova.com"
-    assert data["role"] == "STUDENT"
-    assert data["is_active"] is True
-    assert data["two_factor_enabled"] is False
-    assert "id" in data
+    assert response.status_code == 403
+    assert "invitation" in response.json()["detail"]
+    assert container._user_repository().find_by_email("student@edunova.com") is None
 
 
 def test_register_user_http_duplicate_email():
@@ -54,8 +48,8 @@ def test_register_user_http_duplicate_email():
         json=payload,
     )
 
-    assert first_response.status_code == 201
-    assert second_response.status_code == 400
+    assert first_response.status_code == 403
+    assert second_response.status_code == 403
 
 
 def test_register_user_http_rejects_short_password():

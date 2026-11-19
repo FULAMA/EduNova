@@ -69,3 +69,7 @@ class SQLiteTenantRepository(TenantRepository):
         if row is None:
             return None
         return Tenant(UUID(row["id"]), row["name"], row["slug"], bool(row["active"]))
+
+    def list_all(self) -> list:
+        rows = self._database.fetch_all("SELECT * FROM tenants")
+        return [self._row_to_tenant(row) for row in rows]

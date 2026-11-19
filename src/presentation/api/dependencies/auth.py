@@ -85,7 +85,8 @@ def get_current_user(
         )
     return AuthenticatedUser(
         id=user.id,
-        email=user.email,
+        email=user.public_email,
+        login_identifier=user.login_identifier,
         role=user.role,
         is_active=user.is_active,
         two_factor_enabled=user.two_factor_enabled,

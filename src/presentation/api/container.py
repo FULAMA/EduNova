@@ -44,6 +44,8 @@ from src.identity.infrastructure.security.argon2_password_hasher import (
 from src.identity.infrastructure.security.in_memory_rate_limiter import InMemoryRateLimiter
 from src.identity.application.interfaces.rate_limiter import RateLimiter
 from src.identity.application.use_cases.register_establishment import RegisterEstablishment
+from src.identity.application.use_cases.student_account_lifecycle import StudentAccountLifecycle
+from src.infrastructure.repositories.sqlite_student_account_lifecycle_repository import SQLiteStudentAccountLifecycleRepository
 from src.academic.application.use_cases.update_student import UpdateStudent
 from src.tenancy.domain.services.tenant_slug_service import TenantSlugService
 from src.tenancy.infrastructure.persistence.sqlite_establishment_provisioning_uow import SQLiteEstablishmentProvisioningUnitOfWork
@@ -199,6 +201,15 @@ from src.shared.application.events.in_memory_event_dispatcher import (
 )
 from src.tenancy.infrastructure.repositories.sqlite_membership_repository import SQLiteMembershipRepository
 from src.billing.application.service import BillingService
+
+from src.platform.application.use_cases.get_platform_dashboard import GetPlatformDashboard
+from src.platform.application.use_cases.manage_subscription import ManageSubscription
+from src.platform.application.use_cases.suspend_tenant import SuspendTenant
+from src.platform.infrastructure.sqlite_subscription_repository import SQLiteSubscriptionRepository
+from src.academic.application.use_cases.generate_certificate import GenerateCertificate
+from src.academic.application.use_cases.verify_certificate import VerifyCertificate
+from src.infrastructure.repositories.sqlite_certificate_repository import SQLiteCertificateRepository
+from src.application.sync_service import SyncService
 from src.infrastructure.repositories.sqlite_billing_repository import SQLiteBillingRepository
 from src.tenancy.infrastructure.repositories.sqlite_tenant_repository import SQLiteTenantRepository
 class ApplicationContainer:
@@ -749,6 +760,12 @@ class ApplicationContainer:
             jwt_service=self._jwt_service(),
         )
 
+    def student_account_lifecycle(self) -> StudentAccountLifecycle:
+        return StudentAccountLifecycle(
+            SQLiteStudentAccountLifecycleRepository(self._database),
+            self._password_hasher(),
+        )
+
     def login_with_google(self) -> LoginWithGoogle:
         return LoginWithGoogle(
             user_repository=self._user_repository(),
@@ -785,6 +802,53 @@ class ApplicationContainer:
             refresh_token_repository=self._refresh_token_repository(),
             jwt_service=self._jwt_service(),
         )
+
+
+    # =========================================================================
+    # FEATURE #9: PLATFORM SAAS COCKPIT
+    # =========================================================================
+
+    def _subscription_repository(self) -> SQLiteSubscriptionRepository:
+        return SQLiteSubscriptionRepository(self._database)
+
+    def get_platform_dashboard(self) -> GetPlatformDashboard:
+        return GetPlatformDashboard(
+            self._subscription_repository(),
+            self._tenant_repository(),
+        )
+
+    def manage_subscription(self) -> ManageSubscription:
+        return ManageSubscription(self._subscription_repository())
+
+    def suspend_tenant(self) -> SuspendTenant:
+        return SuspendTenant(self._subscription_repository())
+
+    # =========================================================================
+    # FEATURE #10: AI CERTIFICATE GENERATOR
+    # =========================================================================
+
+    def _certificate_repository(self) -> SQLiteCertificateRepository:
+        return SQLiteCertificateRepository(self._database)
+
+    def generate_certificate(self) -> GenerateCertificate:
+        return GenerateCertificate(
+            self._certificate_repository(),
+            self._student_repository(),
+            self._ai_pedagogical_service(),
+        )
+
+    def verify_certificate(self) -> VerifyCertificate:
+        return VerifyCertificate(
+            self._certificate_repository(),
+            self._student_repository(),
+        )
+
+    # =========================================================================
+    # FEATURE #8: PWA OFFLINE SYNC
+    # =========================================================================
+
+    def sync_service(self) -> SyncService:
+        return SyncService(self._database)
 
     # =========================================================================
     # INTEGRATION SERVICES

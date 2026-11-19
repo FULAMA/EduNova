@@ -11,6 +11,11 @@ class User:
     is_active: bool = True
     two_factor_enabled: bool = False
     two_factor_secret: str | None = None
+    login_identifier: str | None = None
+
+    @property
+    def public_email(self) -> str | None:
+        return None if self.email.endswith("@accounts.edunova.invalid") else self.email
 
     def __post_init__(self):
         if not self.email.strip():

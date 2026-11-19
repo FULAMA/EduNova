@@ -37,6 +37,9 @@ from src.presentation.api.dependencies import (
     get_validate_academic_record_use_case,
     get_correct_academic_record_use_case,
     get_student_academic_record_repository,
+    get_academic_period_repository,
+    get_student_assignment_repository,
+    get_student_repository,
     get_enable_two_factor_use_case,
     get_jwt_service,
     get_membership_repository,
@@ -80,6 +83,7 @@ from src.presentation.api.dependencies import (
     get_rate_limiter,
     get_refresh_access_token_use_case,
     get_register_user_use_case,
+    get_student_account_lifecycle_use_case,
     get_register_establishment_use_case,
     get_select_tenant_context_use_case,
     get_verify_login_two_factor_use_case,
@@ -116,6 +120,9 @@ from src.presentation.api.routes.academic_risk import (
 from src.presentation.api.routes.auth import router as auth_router
 from src.presentation.api.routes.classes import router as classes_router
 from src.presentation.api.routes.students import router as students_router
+from src.presentation.api.routes.student_accounts import router as student_accounts_router
+from src.presentation.api.routes.student_library import router as student_library_router
+from src.presentation.api.routes.teacher_workbench import router as teacher_workbench_router
 from src.presentation.api.routes.academic_years import router as academic_years_router
 from src.presentation.api.routes.student_assignments import router as student_assignments_router
 from src.presentation.api.routes.attendance import router as attendance_router
@@ -127,6 +134,9 @@ from src.presentation.api.routes.grade_disputes import router as grade_disputes_
 from src.presentation.api.routes.parent_portal import router as parent_portal_router
 from src.presentation.api.routes.teacher_assignments import router as teacher_assignments_router
 from src.presentation.api.routes.ai_pedagogical import router as ai_pedagogical_router
+from src.presentation.api.routes.platform import router as platform_router
+from src.presentation.api.routes.certificates import router as certificates_router
+from src.presentation.api.routes.sync import router as sync_router
 
 
 def create_app(
@@ -168,6 +178,7 @@ def create_app(
 
     app.dependency_overrides[get_jwt_service] = container._jwt_service
     app.dependency_overrides[get_user_repository] = container._user_repository
+    app.dependency_overrides[get_student_account_lifecycle_use_case] = container.student_account_lifecycle
     app.dependency_overrides[get_issue_google_nonce_use_case] = container.issue_google_nonce
     app.dependency_overrides[get_tenant_repository] = container._tenant_repository
     app.dependency_overrides[get_membership_repository] = container._membership_repository
@@ -276,6 +287,10 @@ def create_app(
     app.dependency_overrides[get_list_student_assignments_use_case] = container.list_student_assignments
     app.dependency_overrides[get_change_student_assignment_status_use_case] = container.change_student_assignment_status
     app.dependency_overrides[get_student_academic_record_repository] = container._student_academic_record_repository
+    app.dependency_overrides[get_academic_period_repository] = container._academic_period_repository
+    app.dependency_overrides[get_student_assignment_repository] = container._student_assignment_repository
+    app.dependency_overrides[get_student_repository] = container._student_repository
+    app.dependency_overrides[get_add_subject_result_use_case] = container.add_subject_result
 
     if get_student_use_case is not None:
         app.dependency_overrides[
@@ -393,6 +408,9 @@ def create_app(
     app.include_router(academic_risk_router)
     app.include_router(auth_router)
     app.include_router(students_router)
+    app.include_router(student_accounts_router)
+    app.include_router(student_library_router)
+    app.include_router(teacher_workbench_router)
     app.include_router(academic_years_router)
     app.include_router(student_assignments_router)
     app.dependency_overrides[get_record_attendance_use_case] = container.record_attendance
@@ -427,5 +445,33 @@ def create_app(
     app.include_router(parent_portal_router)
     app.include_router(teacher_assignments_router)
     app.include_router(ai_pedagogical_router)
+
+
+    # Feature #9: Platform SaaS Cockpit
+    from src.presentation.api.routes.platform import (
+        get_platform_dashboard_use_case as _pf_dash,
+        get_manage_subscription_use_case as _pf_sub,
+        get_suspend_tenant_use_case as _pf_suspend,
+    )
+    app.dependency_overrides[_pf_dash] = container.get_platform_dashboard
+    app.dependency_overrides[_pf_sub] = container.manage_subscription
+    app.dependency_overrides[_pf_suspend] = container.suspend_tenant
+    app.include_router(platform_router)
+
+    # Feature #10: AI Certificate Generator
+    from src.presentation.api.routes.certificates import (
+        get_generate_certificate_use_case as _cert_gen,
+        get_verify_certificate_use_case as _cert_verify,
+        get_certificate_repository as _cert_repo,
+    )
+    app.dependency_overrides[_cert_gen] = container.generate_certificate
+    app.dependency_overrides[_cert_verify] = container.verify_certificate
+    app.dependency_overrides[_cert_repo] = container._certificate_repository
+    app.include_router(certificates_router)
+
+    # Feature #8: PWA Offline Sync
+    from src.presentation.api.routes.sync import get_sync_service as _sync_svc
+    app.dependency_overrides[_sync_svc] = container.sync_service
+    app.include_router(sync_router)
 
     return app

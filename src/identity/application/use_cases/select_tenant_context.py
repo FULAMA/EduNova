@@ -122,7 +122,7 @@ class SelectTenantContext:
                 two_factor_token=two_factor_token,
                 access_token=None,
                 refresh_token=None,
-                email=user.email,
+                email=user.public_email,
             )
 
         # Issue standard session tokens
@@ -143,5 +143,5 @@ class SelectTenantContext:
             two_factor_token=None,
             access_token=access_token,
             refresh_token=refresh_token,
-            email=user.email,
+            email=user.public_email,
         )

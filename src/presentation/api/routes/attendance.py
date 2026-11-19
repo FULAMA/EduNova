@@ -27,9 +27,11 @@ from src.shared.application.context.tenant_context import TenantContext
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
 _admin = [Depends(require_role("ADMIN"))]
+_attendance_admin_direction = [Depends(require_role("ADMIN", "DIRECTION"))]
+_attendance_staff = [Depends(require_role("ADMIN", "DIRECTION"))]
 
 
-@router.get("/roster", response_model=list[AttendanceRosterEntryResponse], dependencies=_admin)
+@router.get("/roster", response_model=list[AttendanceRosterEntryResponse], dependencies=_attendance_staff)
 def attendance_roster(
     academic_class_id: UUID,
     academic_period_id: UUID,
@@ -44,12 +46,12 @@ def attendance_roster(
     return [AttendanceRosterEntryResponse(**row.__dict__) for row in rows]
 
 
-@router.post("", response_model=AttendanceResponse, status_code=status.HTTP_201_CREATED, dependencies=_admin)
+@router.post("", response_model=AttendanceResponse, status_code=status.HTTP_201_CREATED, dependencies=_attendance_staff)
 def record_attendance(
     data: AttendanceInput,
+    current_user: AuthenticatedUser = Depends(get_current_user),
     use_case: RecordAttendance = Depends(get_record_attendance_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
-    current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     try:
         result = use_case.execute(
@@ -64,7 +66,7 @@ def record_attendance(
     return AttendanceResponse(**result.__dict__)
 
 
-@router.get("/students/{student_id}/statistics", response_model=AttendanceStatisticsResponse, dependencies=_admin)
+@router.get("/students/{student_id}/statistics", response_model=AttendanceStatisticsResponse, dependencies=_attendance_admin_direction)
 def attendance_statistics(
     student_id: UUID,
     academic_period_id: UUID = Query(...),
@@ -74,7 +76,7 @@ def attendance_statistics(
     return use_case.execute(tenant.tenant_id, student_id, academic_period_id)
 
 
-@router.get("/students/{student_id}/records", response_model=list[AttendanceResponse], dependencies=_admin)
+@router.get("/students/{student_id}/records", response_model=list[AttendanceResponse], dependencies=_attendance_admin_direction)
 def student_attendance_records(
     student_id: UUID,
     academic_period_id: UUID = Query(...),
@@ -87,7 +89,7 @@ def student_attendance_records(
     ]
 
 
-@router.put("/{attendance_id}", response_model=AttendanceResponse, dependencies=_admin)
+@router.put("/{attendance_id}", response_model=AttendanceResponse, dependencies=_attendance_admin_direction)
 def correct_attendance(
     attendance_id: UUID,
     data: AttendanceCorrectionInput,

@@ -56,3 +56,14 @@ class AIPedagogicalService(ABC):
         - 'tips_for_home': conseils pratiques pour accompagner l'enfant à la maison
         """
         ...
+
+    @abstractmethod
+    def generate_certificate_text(
+        self,
+        student_name: str,
+        certificate_type: str,
+        academic_year: str,
+        tenant_id: str,
+    ) -> str:
+        """Genere le texte formel d'un certificat administratif officiel."""
+        ...

@@ -38,9 +38,10 @@ class SQLiteUserRepository(UserRepository):
                         role,
                         is_active,
                         two_factor_enabled,
-                        two_factor_secret
+                        two_factor_secret,
+                        login_identifier
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         str(user.id),
@@ -50,6 +51,7 @@ class SQLiteUserRepository(UserRepository):
                         int(user.is_active),
                         int(user.two_factor_enabled),
                         user.two_factor_secret,
+                        user.login_identifier,
                     ),
                 )
             else:
@@ -62,7 +64,8 @@ class SQLiteUserRepository(UserRepository):
                         role = ?,
                         is_active = ?,
                         two_factor_enabled = ?,
-                        two_factor_secret = ?
+                        two_factor_secret = ?,
+                        login_identifier = ?
                     WHERE id = ?
                     """,
                     (
@@ -72,6 +75,7 @@ class SQLiteUserRepository(UserRepository):
                         int(user.is_active),
                         int(user.two_factor_enabled),
                         user.two_factor_secret,
+                        user.login_identifier,
                         str(user.id),
                     ),
                 )
@@ -97,7 +101,8 @@ class SQLiteUserRepository(UserRepository):
                 role,
                 is_active,
                 two_factor_enabled,
-                two_factor_secret
+                two_factor_secret,
+                login_identifier
             FROM users
             WHERE id = ?
             """
@@ -129,9 +134,10 @@ class SQLiteUserRepository(UserRepository):
                 role,
                 is_active,
                 two_factor_enabled,
-                two_factor_secret
+                two_factor_secret,
+                login_identifier
             FROM users
-            WHERE email = ?
+            WHERE email = ? AND email NOT LIKE '%@accounts.edunova.invalid'
             """
         )
         params = (email,)
@@ -147,6 +153,17 @@ class SQLiteUserRepository(UserRepository):
 
         return self._to_domain(row)
 
+    def find_by_login_identifier(self, identifier: str, connection=None) -> User | None:
+        query = """SELECT id, email, password_hash, role, is_active,
+                         two_factor_enabled, two_factor_secret, login_identifier
+                  FROM users WHERE login_identifier = ? COLLATE NOCASE"""
+        if connection is not None:
+            row = connection.execute(query, (identifier.strip(),)).fetchone()
+        else:
+            with self._database.connect() as conn:
+                row = conn.execute(query, (identifier.strip(),)).fetchone()
+        return self._to_domain(row) if row is not None else None
+
     @staticmethod
     def _to_domain(row) -> User:
         return User(
@@ -159,4 +176,5 @@ class SQLiteUserRepository(UserRepository):
                 row["two_factor_enabled"]
             ),
             two_factor_secret=row["two_factor_secret"],
+            login_identifier=row["login_identifier"] if "login_identifier" in row.keys() else None,
         )

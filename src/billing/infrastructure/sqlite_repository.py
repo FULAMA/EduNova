@@ -388,6 +388,7 @@ class SQLiteBillingRepository:
         student_id: UUID | None = None,
         class_id: UUID | None = None,
         status: str | None = None,
+        receipt_status: str | None = None,
         recorded_from: date | None = None,
         recorded_to: date | None = None,
         limit: int = 50,
@@ -402,6 +403,9 @@ class SQLiteBillingRepository:
         if status is not None:
             filters.append("p.status = ?")
             params.append(status)
+        if receipt_status is not None:
+            filters.append("COALESCE((SELECT r.status FROM billing_receipts r WHERE r.tenant_id = p.tenant_id AND r.payment_id = p.id), 'ISSUED') = ?")
+            params.append(receipt_status)
         if recorded_from is not None:
             filters.append("date(p.recorded_at) >= date(?)")
             params.append(recorded_from.isoformat())

@@ -56,6 +56,9 @@ from src.identity.application.interfaces.parent_student_link_repository import P
 from src.identity.application.use_cases.link_parent_student import LinkParentStudent
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
+from src.academic.application.interfaces.academic_period_repository import AcademicPeriodRepository
+from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
+from src.academic.application.interfaces.student_repository import StudentRepository
 from src.academic.application.use_cases.assign_teacher import AssignTeacher
 from src.academic.application.use_cases.list_teacher_assignments import ListTeacherAssignments
 from src.academic.application.use_cases.generate_report_card_ai_feedback import (
@@ -91,6 +94,7 @@ from src.identity.application.use_cases.register_user import (
 from src.identity.application.use_cases.register_establishment import (
     RegisterEstablishment,
 )
+from src.identity.application.use_cases.student_account_lifecycle import StudentAccountLifecycle
 from src.identity.application.use_cases.select_tenant_context import (
     SelectTenantContext,
 )
@@ -107,6 +111,14 @@ from src.tenancy.application.interfaces.tenant_repository import TenantRepositor
 from src.tenancy.application.interfaces.membership_repository import MembershipRepository
 from src.presentation.api.container import ApplicationContainer
 from src.billing.application.service import BillingService
+
+from src.platform.application.use_cases.get_platform_dashboard import GetPlatformDashboard
+from src.platform.application.use_cases.manage_subscription import ManageSubscription
+from src.platform.application.use_cases.suspend_tenant import SuspendTenant
+from src.academic.application.use_cases.generate_certificate import GenerateCertificate
+from src.academic.application.use_cases.verify_certificate import VerifyCertificate
+from src.academic.application.interfaces.certificate_repository import CertificateRepository
+from src.application.sync_service import SyncService
 
 
 _container: ApplicationContainer | None = None
@@ -353,6 +365,10 @@ def get_register_user_use_case() -> RegisterUser:
     return get_container().register_user()
 
 
+def get_student_account_lifecycle_use_case() -> StudentAccountLifecycle:
+    return get_container().student_account_lifecycle()
+
+
 def get_register_establishment_use_case() -> RegisterEstablishment:
     return get_container().register_establishment()
 
@@ -405,6 +421,18 @@ def get_teacher_assignment_repository() -> TeacherAssignmentRepository:
     return get_container()._teacher_assignment_repository()
 
 
+def get_student_assignment_repository() -> StudentAssignmentRepository:
+    return get_container()._student_assignment_repository()
+
+
+def get_student_repository() -> StudentRepository:
+    return get_container()._student_repository()
+
+
+def get_academic_period_repository() -> AcademicPeriodRepository:
+    return get_container()._academic_period_repository()
+
+
 def get_assign_teacher_use_case() -> AssignTeacher:
     return get_container().assign_teacher()
 
@@ -423,3 +451,31 @@ def get_generate_student_risk_ai_diagnosis_use_case() -> GenerateStudentRiskAIDi
 
 def get_generate_parent_portal_ai_summary_use_case() -> GenerateParentPortalAISummary:
     return get_container().generate_parent_portal_ai_summary()
+
+
+def get_platform_dashboard_use_case() -> GetPlatformDashboard:
+    return get_container().get_platform_dashboard()
+
+
+def get_manage_subscription_use_case() -> ManageSubscription:
+    return get_container().manage_subscription()
+
+
+def get_suspend_tenant_use_case() -> SuspendTenant:
+    return get_container().suspend_tenant()
+
+
+def get_generate_certificate_use_case() -> GenerateCertificate:
+    return get_container().generate_certificate()
+
+
+def get_verify_certificate_use_case() -> VerifyCertificate:
+    return get_container().verify_certificate()
+
+
+def get_certificate_repository() -> CertificateRepository:
+    return get_container()._certificate_repository()
+
+
+def get_sync_service() -> SyncService:
+    return get_container().sync_service()

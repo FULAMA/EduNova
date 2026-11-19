@@ -109,6 +109,40 @@ def test_list_payments_filters_by_student_and_status():
     assert empty.status_code == 404
 
 
+def test_list_payments_can_filter_issued_and_reversed_receipts():
+    client, _, student_id = make_client(role="ADMIN")
+    charge = client.post(
+        "/billing/charges",
+        json={"student_id": str(student_id), "description": "Frais", "amount": "80.00", "currency": "CDF"},
+    ).json()
+    payment = client.post(
+        "/billing/payments",
+        json={"charge_id": charge["id"], "amount": "20.00", "currency": "CDF", "idempotency_key": "receipt-filter-1"},
+    ).json()
+
+    issued = client.get("/billing/payments?receipt_status=ISSUED")
+    assert issued.status_code == 200
+    assert issued.json()["total"] == 1
+    assert issued.json()["items"][0]["receipt_status"] == "ISSUED"
+
+    correction = client.post(
+        f"/billing/payments/{payment['id']}/correction",
+        json={"reason": "Correction de test"},
+    )
+    assert correction.status_code == 200
+
+    reversed_receipts = client.get("/billing/payments?receipt_status=REVERSED")
+    assert reversed_receipts.status_code == 200
+    assert reversed_receipts.json()["total"] == 1
+    assert reversed_receipts.json()["items"][0]["receipt_status"] == "REVERSED"
+
+
+def test_list_payments_rejects_unknown_receipt_status():
+    client, _, _ = make_client(role="ADMIN")
+    response = client.get("/billing/payments?receipt_status=UNKNOWN")
+    assert response.status_code == 422
+
+
 def test_list_payments_rejects_unauthorized_role():
     client, _, _ = make_client(role="TEACHER")
     response = client.get("/billing/payments")

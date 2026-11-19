@@ -17,3 +17,7 @@ class UserRepository(ABC):
     @abstractmethod
     def find_by_email(self, email: str) -> User | None:
         pass
+
+    def find_by_login_identifier(self, identifier: str) -> User | None:
+        """Look up a school-issued identifier without email semantics."""
+        return None

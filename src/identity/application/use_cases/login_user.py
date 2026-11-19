@@ -100,9 +100,11 @@ class LoginUser:
                 "Le mot de passe ne peut pas etre vide."
             )
 
-        user = self._user_repository.find_by_email(
-            email.strip().lower()
-        )
+        normalized_identifier = email.strip().lower()
+        find_by_identifier = getattr(self._user_repository, "find_by_login_identifier", None)
+        user = find_by_identifier(normalized_identifier) if callable(find_by_identifier) else None
+        if user is None:
+            user = self._user_repository.find_by_email(normalized_identifier)
 
         if user is None:
             # Timing attack mitigation: run password hasher against dummy hash
@@ -154,7 +156,7 @@ class LoginUser:
                     two_factor_token=two_factor_token,
                     access_token=None,
                     refresh_token=None,
-                    email=user.email,
+                    email=user.public_email,
                 )
 
             access_token = self._jwt_service.create_access_token(
@@ -174,7 +176,7 @@ class LoginUser:
                 two_factor_token=None,
                 access_token=access_token,
                 refresh_token=refresh_token,
-                email=user.email,
+                email=user.public_email,
             )
 
         # -------------------------------------------------------------
@@ -210,7 +212,7 @@ class LoginUser:
                     two_factor_token=two_factor_token,
                     access_token=None,
                     refresh_token=None,
-                    email=user.email,
+                    email=user.public_email,
                 )
 
             access_token = self._jwt_service.create_access_token(
@@ -230,7 +232,7 @@ class LoginUser:
                 two_factor_token=None,
                 access_token=access_token,
                 refresh_token=refresh_token,
-                email=user.email,
+                email=user.public_email,
             )
 
         # Multi-tenant: require establishment selection via temporary token
@@ -251,7 +253,7 @@ class LoginUser:
             two_factor_token=None,
             access_token=None,
             refresh_token=None,
-            email=user.email,
+            email=user.public_email,
             tenant_selection_required=True,
             tenant_selection_token=selection_token,
             available_tenants=available,

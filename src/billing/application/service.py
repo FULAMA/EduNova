@@ -156,6 +156,7 @@ class BillingService:
         student_id: UUID | None = None,
         class_id: UUID | None = None,
         status: str | None = None,
+        receipt_status: str | None = None,
         recorded_from: date | None = None,
         recorded_to: date | None = None,
         limit: int = 50,
@@ -167,6 +168,8 @@ class BillingService:
             raise ValueError("Le decalage de pagination ne peut pas etre negatif.")
         if status is not None and not status.strip():
             raise ValueError("Le statut de paiement est invalide.")
+        if receipt_status is not None and receipt_status not in {"ISSUED", "REVERSED"}:
+            raise ValueError("Le statut de reçu est invalide.")
         if student_id is not None and not self._repository.student_exists(
             student_id, tenant_id
         ):
@@ -176,6 +179,7 @@ class BillingService:
             student_id=student_id,
             class_id=class_id,
             status=status.strip() if status else None,
+            receipt_status=receipt_status,
             recorded_from=recorded_from,
             recorded_to=recorded_to,
             limit=limit,
