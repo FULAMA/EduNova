@@ -1,0 +1,33 @@
+.student-library {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid #d7e5e1;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.student-library__heading { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.student-library__heading h2, .student-library__heading p { margin: 0; }
+.student-library__heading > span { font-size: 1.8rem; }
+.student-library__eyebrow { color: #17635d; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.student-library__description, .student-library__attribution { max-width: 68ch; margin: 0; color: #52646a; line-height: 1.55; }
+.student-library__search { display: grid; gap: .4rem; max-width: 46rem; }
+.student-library__search > div { display: flex; flex-wrap: wrap; gap: .6rem; }
+.student-library__search input { flex: 1 1 18rem; min-width: 0; min-height: 2.8rem; padding: .6rem .75rem; border: 1px solid #aebfc1; border-radius: .55rem; }
+.student-library__search button { min-height: 2.8rem; padding: .6rem 1rem; border: 0; border-radius: .55rem; background: #14544f; color: #fff; font-weight: 700; }
+.student-library__search button:disabled { opacity: .6; }
+.student-library__results { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; }
+.student-library__book { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: .85rem; padding: .85rem; border: 1px solid #e1e9e7; border-radius: .75rem; }
+.student-library__book img, .student-library__cover-placeholder { width: 5rem; height: 7rem; border-radius: .35rem; object-fit: cover; background: #eef4f2; }
+.student-library__cover-placeholder { display: grid; place-items: center; color: #52646a; }
+.student-library__book-copy { min-width: 0; }
+.student-library__book h3 { margin: 0 0 .35rem; font-size: 1rem; }
+.student-library__book p { margin: 0 0 .35rem; color: #52646a; font-size: .9rem; }
+.student-library__availability { color: #17635d !important; }
+.student-library__book a, .student-library__attribution a { color: #075c81; text-underline-offset: .18em; }
+.student-library__attribution { font-size: .82rem; }
+.student-library__error { margin: 0; color: #9d2929; }
+.student-library__state { margin: 0; color: #52646a; }
+
+@media (max-width: 32rem) { .student-library__book { grid-template-columns: 4rem minmax(0, 1fr); } .student-library__book img, .student-library__cover-placeholder { width: 4rem; height: 6rem; } }

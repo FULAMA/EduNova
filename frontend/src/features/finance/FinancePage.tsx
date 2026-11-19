@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 
 import { ApiError } from '../../shared/api/client'
 import { Badge } from '../../shared/components/Badge/Badge'
+import { PageHeader } from '../../shared/components/PageHeader/PageHeader'
 import { saveBlob } from '../../shared/utils/download'
 import { formatDate, formatDateTime, formatMoney } from '../../shared/utils/format'
 import { useCurrentUser } from '../auth/components/useCurrentUser'
@@ -10,6 +11,8 @@ import { canManageFeeCatalog } from '../auth/permissions'
 import { listStudents } from '../students/services/student.service'
 import type { Student } from '../students/types/student.types'
 import FeeCatalogPanel from './FeeCatalogPanel'
+import ArrearsPanel from './ArrearsPanel'
+import PaymentJournalPanel from './PaymentJournalPanel'
 import { describeFinanceError } from './finance.errors'
 import {
   correctPayment,
@@ -184,13 +187,7 @@ export default function FinancePage() {
 
   return (
     <section className="finance-page" aria-labelledby="finance-title">
-      <header className="finance-page__header">
-        <p className="finance-page__eyebrow">Gestion financière</p>
-        <h1 id="finance-title">Frais, paiements et reçus</h1>
-        <p className="finance-page__hint">
-          Les devises USD et CDF restent séparées : aucune conversion n’est appliquée.
-        </p>
-      </header>
+      <PageHeader titleId="finance-title" eyebrow="Finance · Établissement" title="Frais, paiements et reçus" description="Suivez les frais, les paiements et les reçus de l’établissement. Les devises USD et CDF restent séparées, sans conversion automatique." />
 
       {notice ? <p className="finance-notice" role="status">{notice}</p> : null}
       {error ? <p className="finance-error" role="alert">{error}</p> : null}
@@ -200,13 +197,16 @@ export default function FinancePage() {
         onAssigned={(id) => { if (id === studentId) void loadSummary(id, false) }}
       />
 
+      <ArrearsPanel students={students} />
+      <PaymentJournalPanel students={students} />
+
       <section className="finance-card" aria-labelledby="finance-student-title">
         <h2 id="finance-student-title">Dossier financier d’un élève</h2>
         {loadingStudents ? <p role="status" aria-busy="true">Chargement des élèves…</p> : null}
         {studentsError ? <p className="finance-error" role="alert">{studentsError}</p> : null}
         {!loadingStudents && !studentsError ? (
           <label className="finance-field finance-field--narrow">Élève
-            <select value={studentId} onChange={(event) => selectStudent(event.target.value)}>
+            <select id="finance-student-select" value={studentId} onChange={(event) => selectStudent(event.target.value)}>
               <option value="">Choisir un élève</option>
               {students.map((item) => (
                 <option key={item.id} value={item.id}>{item.firstName} {item.lastName}</option>

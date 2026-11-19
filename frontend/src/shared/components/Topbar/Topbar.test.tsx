@@ -18,6 +18,7 @@ vi.mock('../../../features/auth/services/auth.service', () => ({
 const currentUser: AuthenticatedUser = {
   id: 'user-1',
   email: 'marie@example.test',
+  login_identifier: null,
   role: 'ADMIN',
   is_active: true,
   two_factor_enabled: true,
@@ -30,7 +31,7 @@ function LocationLabel() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-function renderTopbar() {
+function renderTopbar(user: AuthenticatedUser = currentUser) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -41,7 +42,7 @@ function renderTopbar() {
         { initialEntries: ['/app'] },
         createElement(
           CurrentUserProvider,
-          { user: currentUser },
+          { user },
           createElement(Fragment, null, createElement(Topbar), createElement(LocationLabel)),
         ),
       ),
@@ -64,6 +65,21 @@ describe('Topbar account controls', () => {
     expect(page.textContent).toContain('marie@example.test')
     expect(page.textContent).toContain('Administrateur')
     expect(page.querySelector('[aria-label="Notifications"]')).toBeNull()
+  })
+
+  it('shows the EduNova identifier when the student has no email', () => {
+    const student: AuthenticatedUser = {
+      id: 'student-1',
+      email: null,
+      login_identifier: 'EN-1234567890ABCDEF',
+      role: 'STUDENT',
+      is_active: true,
+      two_factor_enabled: false,
+    }
+    const page = renderTopbar(student)
+
+    expect(page.textContent).toContain('EN-1234567890ABCDEF')
+    expect(page.querySelector('.topbar__avatar')?.textContent).toBe('E')
   })
 
   it('opens an accessible account disclosure and closes it with Escape', () => {

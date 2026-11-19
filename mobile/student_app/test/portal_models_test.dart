@@ -16,6 +16,17 @@ void main() {
     expect(user.role, 'STUDENT');
   });
 
+  test('accepts a student identity without a personal email address', () {
+    final user = AuthenticatedUser.fromJson({
+      'id': 'user-2',
+      'email': null,
+      'role': 'STUDENT',
+      'is_active': true,
+      'two_factor_enabled': false,
+    });
+    expect(user.email, isNull);
+  });
+
   test(
     'decodes the student portal contract without client-side calculations',
     () {

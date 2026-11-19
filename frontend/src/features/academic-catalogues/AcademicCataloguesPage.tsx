@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 import { ApiError } from '../../shared/api/client'
+import { PageHeader } from '../../shared/components/PageHeader/PageHeader'
 import { createAcademicPeriod, createSubject, listAcademicPeriods, listSubjects, updateSubject, type AcademicPeriod, type Subject } from './academic-catalogue.service'
 import { listAcademicYears, type AcademicYear } from '../enrollments/enrollment.service'
 import './AcademicCataloguesPage.css'
@@ -74,7 +75,7 @@ export default function AcademicCataloguesPage() {
   }
 
   return <main className="catalogues-page">
-    <header><p className="catalogues-page__eyebrow">Établissement</p><h1>Configuration scolaire</h1><p>Gérez le catalogue des matières et consultez les périodes enregistrées.</p></header>
+    <PageHeader eyebrow="Configuration · Établissement" title="Configuration scolaire" description="Gérez le catalogue des matières et consultez les périodes enregistrées." />
     <section className="catalogues-card" aria-labelledby="subjects-title">
       <div className="catalogues-card__heading"><div><h2 id="subjects-title">Matières</h2><p>Les modifications sont enregistrées dans le catalogue de votre établissement.</p></div></div>
       <label className="catalogues-search">Rechercher une matière<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nom de matière" /></label>

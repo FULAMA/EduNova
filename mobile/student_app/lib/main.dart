@@ -50,7 +50,7 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final email = TextEditingController();
+  final identifier = TextEditingController();
   final password = TextEditingController();
   final tenant = TextEditingController();
   String? error;
@@ -68,8 +68,8 @@ class _LoginPageState extends State<LoginPage> {
         ),
         const SizedBox(height: 24),
         TextField(
-          controller: email,
-          decoration: const InputDecoration(labelText: 'Adresse e-mail'),
+          controller: identifier,
+          decoration: const InputDecoration(labelText: 'E-mail ou identifiant EduNova'),
         ),
         TextField(
           controller: password,
@@ -105,7 +105,7 @@ class _LoginPageState extends State<LoginPage> {
     });
     try {
       final twoFactorToken = await widget.api.login(
-        email: email.text.trim(),
+        identifier: identifier.text.trim(),
         password: password.text,
         tenantId: tenant.text.trim(),
       );

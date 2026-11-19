@@ -82,7 +82,8 @@ export async function issueGoogleNonce(): Promise<string> {
 
 export type AuthenticatedUser = {
   id: string
-  email: string
+  email: string | null
+  login_identifier?: string | null
   role: string
   is_active: boolean
   two_factor_enabled: boolean
@@ -94,6 +95,13 @@ export async function login(
   return apiRequest<LoginResponse>('/auth/login', {
     method: 'POST',
     body: JSON.stringify(request),
+  })
+}
+
+export async function activateStudentAccount(token: string, password: string): Promise<{ login_identifier: string }> {
+  return apiRequest('/student-account-invitations/activate', {
+    method: 'POST',
+    body: JSON.stringify({ token, password }),
   })
 }
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 
 import { ApiError } from '../../../../shared/api/client'
+import { PageHeader } from '../../../../shared/components/PageHeader/PageHeader'
+import StudentLibraryPanel from '../../components/StudentLibraryPanel'
 import {
   getMyAcademicPeriods,
   getMyAcademicRecord,
@@ -14,6 +16,8 @@ import {
   type StudentReportCard,
   type StudentPortalProfile,
 } from '../../services/student-portal.service'
+
+import '../../../../shared/styles/portals.css'
 
 function errorMessage(reason: unknown): string {
   if (reason instanceof ApiError && reason.status === 0) {
@@ -135,29 +139,26 @@ export default function StudentPortalPage() {
   }, [])
 
   if (status === 'loading') {
-    return <main aria-busy="true">Chargement de votre espace eleve...</main>
+    return <section className="portal-content" aria-busy="true"><PageHeader eyebrow="Élève · EduNova" title="Chargement de votre espace" description="Récupération des informations scolaires de votre compte." /><p role="status">Chargement de votre espace élève…</p></section>
   }
 
   if (status === 'error') {
     return (
-      <main role="alert">
-        <h1>Espace eleve indisponible</h1>
-        <p>{error}</p>
+      <section className="portal-content">
+        <PageHeader eyebrow="Élève · EduNova" title="Espace élève indisponible" description="Votre dossier scolaire n’a pas pu être chargé." />
+        <div className="portal-content__state" role="alert"><p>{error}</p>
         <button type="button" onClick={() => load()}>Reessayer</button>
-      </main>
+        </div>
+      </section>
     )
   }
 
   if (!profile) return null
 
   return (
-    <section aria-labelledby="student-portal-title">
-      <p>Espace eleve</p>
-      <h1 id="student-portal-title">
-        {profile.student.first_name} {profile.student.last_name}
-      </h1>
-      <p>{profile.student.email ?? 'Adresse e-mail non renseignee'}</p>
-      <section aria-labelledby="student-school-title">
+    <section className="portal-content" aria-labelledby="student-portal-title">
+      <PageHeader titleId="student-portal-title" eyebrow="Élève · EduNova" title={`${profile.student.first_name} ${profile.student.last_name}`} description={profile.student.email ?? 'Adresse e-mail non renseignée'} />
+      <section className="portal-content__section" aria-labelledby="student-school-title">
         <h2 id="student-school-title">Scolarite</h2>
         {profile.assignment && profile.academic_year ? (
           <p>
@@ -167,7 +168,7 @@ export default function StudentPortalPage() {
           <p>Aucune affectation active n est disponible.</p>
         )}
       </section>
-      <section aria-labelledby="student-data-title">
+      <section className="portal-content__section" aria-labelledby="student-data-title">
         <h2 id="student-data-title">Donnees disponibles</h2>
         {periods.length === 0 ? (
           <p>Aucun resultat academique disponible.</p>
@@ -181,7 +182,7 @@ export default function StudentPortalPage() {
             >
               {periods.map((period) => (
                 <option key={period.id} value={period.id}>
-                  {period.name ?? period.id}
+                  {period.name ?? 'Libellé de période indisponible'}
                 </option>
               ))}
             </select>
@@ -196,7 +197,7 @@ export default function StudentPortalPage() {
               </dl>
             )}
             {recordStatus === 'success' && record && record.subject_results.length > 0 && (
-              <table>
+              <div className="portal-content__table-scroll"><table>
                 <caption>Resultats par matiere</caption>
                 <thead>
                   <tr><th>Matiere</th><th>Moyenne</th><th>Coefficient</th></tr>
@@ -204,15 +205,15 @@ export default function StudentPortalPage() {
                 <tbody>
                   {record.subject_results.map((subject) => (
                     <tr key={subject.subject_id}>
-                      <td>{subject.subject_name ?? subject.subject_id}</td>
+                      <td>{subject.subject_name ?? 'Matière indisponible'}</td>
                       <td>{subject.average}</td>
                       <td>{subject.coefficient}</td>
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
-            <section aria-labelledby="student-attendance-title">
+            <section className="portal-content__section" aria-labelledby="student-attendance-title">
               <h3 id="student-attendance-title">Présences et absences</h3>
               {attendanceStatus === 'loading' && <p aria-busy="true">Chargement des presences...</p>}
               {attendanceStatus === 'error' && <p role="alert">Les presences sont temporairement indisponibles.</p>}
@@ -224,7 +225,7 @@ export default function StudentPortalPage() {
                     <p>
                       {attendance.statistics.absences} absence(s), {attendance.statistics.lates} retard(s).
                     </p>
-                    <table>
+                    <div className="portal-content__table-scroll"><table>
                       <caption>Releves de presence</caption>
                       <thead><tr><th>Date</th><th>Statut</th><th>Justifie</th></tr></thead>
                       <tbody>
@@ -236,7 +237,7 @@ export default function StudentPortalPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   </>
                 )
               )}
@@ -244,7 +245,7 @@ export default function StudentPortalPage() {
           </>
         )}
       </section>
-      <section aria-labelledby="student-report-cards-title">
+      <section className="portal-content__section" aria-labelledby="student-report-cards-title">
         <h2 id="student-report-cards-title">Bulletins officiels</h2>
         {reportCardsStatus === 'loading' && <p aria-busy="true">Chargement des bulletins...</p>}
         {reportCardsStatus === 'error' && <p role="alert">Les bulletins sont temporairement indisponibles.</p>}
@@ -252,9 +253,9 @@ export default function StudentPortalPage() {
           <p>Aucun bulletin officiel disponible.</p>
         )}
         {reportCardsStatus === 'success' && reportCards.length > 0 && (
-          <ul>
+          <ul className="portal-content__list">
             {reportCards.map((reportCard) => (
-              <li key={reportCard.id}>
+              <li className="portal-content__item" key={reportCard.id}>
                 Version {reportCard.report_version} - {reportCard.issued_at ?? 'Date non disponible'}{' '}
                 <button type="button" onClick={() => void downloadReportCard(reportCard.id)}>
                   Télécharger le PDF
@@ -265,6 +266,7 @@ export default function StudentPortalPage() {
         )}
         {reportCardDownloadError && <p role="alert">{reportCardDownloadError}</p>}
       </section>
+      <StudentLibraryPanel />
     </section>
   )
 }

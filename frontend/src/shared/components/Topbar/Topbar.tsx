@@ -49,8 +49,10 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
     }
   }
 
-  function getInitials(email: string): string {
-    return email.charAt(0).toLocaleUpperCase()
+  const identityLabel = user.email ?? user.login_identifier ?? 'Compte EduNova'
+
+  function getInitials(identity: string): string {
+    return identity.trim().charAt(0).toLocaleUpperCase() || '?'
   }
 
   function getRoleLabel(role: string): string {
@@ -87,18 +89,18 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
         <button
           type="button"
           className="topbar__user"
-          aria-label={`Compte de ${user.email}`}
+          aria-label={user.email || user.login_identifier ? `Compte de ${identityLabel}` : 'Compte EduNova'}
           aria-expanded={isAccountMenuOpen}
           aria-controls="topbar-account-menu"
           onClick={toggleAccountMenu}
           onKeyDown={handleKeyDown}
         >
           <span className="topbar__avatar" aria-hidden="true">
-            {getInitials(user.email)}
+            {getInitials(identityLabel)}
           </span>
 
           <span className="topbar__user-info">
-            <strong className="topbar__user-email">{user.email}</strong>
+            <strong className="topbar__user-email">{identityLabel}</strong>
             <small className="topbar__user-role">{getRoleLabel(user.role)}</small>
           </span>
         </button>
@@ -107,10 +109,10 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
           <div className="topbar__account-menu" id="topbar-account-menu">
             <div className="topbar__account-menu-header">
               <span className="topbar__account-menu-avatar" aria-hidden="true">
-                {getInitials(user.email)}
+                {getInitials(identityLabel)}
               </span>
               <div>
-                <strong className="topbar__account-menu-email">{user.email}</strong>
+                <strong className="topbar__account-menu-email">{identityLabel}</strong>
                 <small className="topbar__account-menu-role">
                   {getRoleLabel(user.role)}
                 </small>

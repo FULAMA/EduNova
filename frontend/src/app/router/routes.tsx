@@ -5,6 +5,7 @@ import { RequireAuth } from '../../features/auth/components/RequireAuth'
 import { RequireRole } from '../../features/auth/components/RequireRole'
 import type { AppModule } from '../../features/auth/permissions'
 import LoginPage from '../../features/auth/pages/LoginPage'
+import ActivateStudentAccountPage from '../../features/auth/pages/ActivateStudentAccountPage'
 import RegisterEstablishmentPage from '../../features/auth/pages/RegisterEstablishmentPage'
 import TenantSelectionPage from '../../features/auth/pages/TenantSelectionPage'
 import TwoFactorPage from '../../features/auth/pages/TwoFactorPage'
@@ -53,6 +54,7 @@ export const routes: RouteObject[] = [
   ...previewRoutes,
   { path: '/', element: <Navigate to="/app" replace /> },
   { path: '/login', element: <LoginPage /> },
+  { path: '/activate-student', element: <ActivateStudentAccountPage /> },
   { path: '/register', element: <RegisterEstablishmentPage /> },
   { path: '/register-establishment', element: <Navigate to="/register" replace /> },
   { path: '/login/select-tenant', element: <TenantSelectionPage /> },

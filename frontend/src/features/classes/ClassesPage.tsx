@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { ApiError } from '../../shared/api/client'
+import { PageHeader } from '../../shared/components/PageHeader/PageHeader'
 import { CurrentUserContext } from '../auth/components/current-user.context'
 import { canManageClassSubjects } from '../auth/permissions'
 import { listSubjects, type Subject } from '../academic-catalogues/academic-catalogue.service'
@@ -124,11 +125,7 @@ export default function ClassesPage() {
 
   return (
     <main className="classes-page">
-      <header className="classes-page__header">
-        <p>Établissement</p>
-        <h1>Classes</h1>
-        <p>Consultez les classes configurées pour votre établissement et associez leurs matières.</p>
-      </header>
+      <PageHeader eyebrow="Organisation · Établissement" title="Classes" description="Consultez les classes configurées pour votre établissement et associez leurs matières." />
 
       {loading ? <p role="status" aria-busy="true">Chargement des données…</p> : null}
       {error ? (

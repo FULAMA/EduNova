@@ -35,10 +35,10 @@ function LoginPage() {
   const from = (location.state as LoginLocationState | null)?.from?.pathname
 
   function validateEmail(value: string): string | null {
-    if (!value.trim()) return 'L\'adresse e-mail est requise'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      return 'Adresse e-mail invalide'
-    }
+    const identifier = value.trim()
+    if (!identifier) return 'L\'e-mail ou l\'identifiant EduNova est requis'
+    if (identifier.length < 3 || /\s/.test(identifier)) return 'Identifiant invalide'
+    if (identifier.includes('@') && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) return 'Adresse e-mail invalide'
     return null
   }
 
@@ -140,7 +140,7 @@ function LoginPage() {
 
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) {
-        setError('Adresse e-mail ou mot de passe incorrect.')
+        setError('E-mail ou identifiant EduNova, ou mot de passe incorrect.')
       } else if (cause instanceof ApiError && cause.status === 403) {
         setError('Votre compte n\'a pas accès à cet établissement.')
       } else if (cause instanceof ApiError && cause.status === 422) {
@@ -204,9 +204,9 @@ function LoginPage() {
 
         <form className="login-form" onSubmit={handleLoginSubmit}>
           <label className="login-form__label">
-            Adresse e-mail
+            E-mail ou identifiant EduNova
             <input
-              type="email"
+              type="text"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setTouched({...touched, email: false}); }}
               onBlur={() => { setTouched({...touched, email: true}); setEmailError(validateEmail(email)); }}

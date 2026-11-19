@@ -9,11 +9,12 @@ import type { AuthenticatedUser } from '../auth/services/auth.service'
 import { listStudents } from '../students/services/student.service'
 import type { Student } from '../students/types/student.types'
 import FinancePage from './FinancePage'
-import { correctPayment, downloadReceiptPdf, getBillingSummary, type BillingSummary } from './finance.service'
+import { correctPayment, downloadReceiptPdf, getBillingSummary, listPayments, type BillingSummary } from './finance.service'
 
 vi.mock('./FeeCatalogPanel', () => ({ default: () => null }))
 vi.mock('./finance.service', () => ({
   getBillingSummary: vi.fn(),
+  listPayments: vi.fn(),
   createCharge: vi.fn(),
   recordPayment: vi.fn(),
   correctPayment: vi.fn(),
@@ -63,7 +64,7 @@ async function renderWithStudent() {
     root?.render(createElement(CurrentUserContext.Provider, { value: user }, createElement(FinancePage)))
   })
   await flush()
-  setValue(host.querySelector('select') as HTMLSelectElement, 's1')
+  setValue(host.querySelector('#finance-student-select') as HTMLSelectElement, 's1')
   await flush()
 }
 
@@ -72,6 +73,7 @@ beforeEach(() => {
     { id: 's1', firstName: 'Marie', lastName: 'Kabila' } as unknown as Student,
   ])
   vi.mocked(getBillingSummary).mockResolvedValue(summary)
+  vi.mocked(listPayments).mockResolvedValue({ items: [], total: 0, limit: 50, offset: 0 })
 })
 
 afterEach(() => {

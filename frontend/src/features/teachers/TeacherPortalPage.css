@@ -38,3 +38,18 @@
   min-height: 2.75rem;
   padding: 0.6rem 0.9rem;
 }
+
+.teacher-workbench { margin-top: .85rem; }
+.teacher-workbench__toggle, .teacher-workbench button { min-height: 2.7rem; padding: .55rem .8rem; border: 1px solid #14544f; border-radius: .5rem; background: #14544f; color: #fff; font-weight: 650; }
+.teacher-workbench__content { display: grid; gap: .8rem; margin-top: .85rem; padding: 1rem; border-radius: .75rem; background: #f5f8f7; }
+.teacher-workbench__field { display: grid; gap: .35rem; max-width: 26rem; }
+.teacher-workbench__field select, .teacher-workbench__students input { min-height: 2.65rem; padding: .45rem .6rem; border: 1px solid #aebfc1; border-radius: .45rem; background: #fff; }
+.teacher-workbench__scope { margin: 0; color: #40575d; font-weight: 650; }
+.teacher-workbench__students { display: grid; gap: .65rem; padding: 0; list-style: none; }
+.teacher-workbench__students > li { display: grid; gap: .65rem; padding: .85rem; border: 1px solid #d9e4df; border-radius: .65rem; background: #fff; }
+.teacher-workbench__students > li > div { display: grid; gap: .25rem; }
+.teacher-workbench__students > li > div span { color: #52646a; font-size: .88rem; }
+.teacher-workbench__students form { display: flex; flex-wrap: wrap; align-items: end; gap: .55rem; }
+.teacher-workbench__students form label { flex-basis: 100%; }
+.teacher-workbench__students input { width: min(9rem, 100%); }
+.teacher-workbench__students p { margin: 0; }

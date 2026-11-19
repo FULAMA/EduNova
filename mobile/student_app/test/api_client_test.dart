@@ -21,7 +21,7 @@ void main() {
     }, session: session);
 
     await client.login(
-      email: 'student@example.test',
+      identifier: 'student@example.test',
       password: 'password',
       tenantId: 'tenant-1',
     );

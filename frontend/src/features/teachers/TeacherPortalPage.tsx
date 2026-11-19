@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { ApiError } from '../../shared/api/client'
+import { PageHeader } from '../../shared/components/PageHeader/PageHeader'
 import { getMyTeacherAssignments, type TeacherAssignment } from './teacher-portal.service'
+import { TeacherClassWorkPanel } from './TeacherClassWorkPanel'
+import '../../shared/styles/portals.css'
 
 import './TeacherPortalPage.css'
 
@@ -32,10 +35,8 @@ export default function TeacherPortalPage() {
   }
 
   return (
-    <section className="teacher-portal" aria-labelledby="teacher-portal-title">
-      <p className="teacher-portal__eyebrow">EduNova · Équipe pédagogique</p>
-      <h1 id="teacher-portal-title">Espace enseignant</h1>
-      <p>Vos affectations dans l’établissement actif.</p>
+    <section className="portal-content" aria-labelledby="teacher-portal-title">
+      <PageHeader titleId="teacher-portal-title" eyebrow="Enseignant - EduNova" title="Espace enseignant" description="Consultez vos affectations dans l'etablissement actif." />
       {status === 'loading' ? <p aria-busy="true">Chargement des affectations…</p> : null}
       {status === 'error' ? (
         <div role="alert">
@@ -49,13 +50,14 @@ export default function TeacherPortalPage() {
       {status === 'ready' && assignments.length > 0 ? (
         <>
           <p>{assignments.length} affectation{assignments.length === 1 ? '' : 's'} enregistrée{assignments.length === 1 ? '' : 's'}.</p>
-          <ul className="teacher-portal__list">
+          <ul className="portal-content__list">
             {assignments.map((assignment) => (
-              <li className="teacher-portal__card" key={`${assignment.academic_year_id}-${assignment.academic_class_id}-${assignment.subject_id}`}>
+              <li className="portal-content__item" key={`${assignment.academic_year_id}-${assignment.academic_class_id}-${assignment.subject_id}`}>
                 <h2>{assignment.subject_label ?? 'Matière indisponible'}</h2>
                 <p>Classe : {assignment.academic_class_label ?? 'Libellé indisponible'}</p>
                 <p>Année scolaire : {assignment.academic_year_label ?? 'Libellé indisponible'}</p>
                 <p>Attribuée le {new Date(assignment.assigned_at).toLocaleDateString('fr-FR')}</p>
+                <TeacherClassWorkPanel assignment={assignment} />
               </li>
             ))}
           </ul>

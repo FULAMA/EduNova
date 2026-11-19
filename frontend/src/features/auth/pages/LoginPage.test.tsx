@@ -50,7 +50,7 @@ describe('LoginPage', () => {
   })
 
   it.each([
-    [401, 'Adresse e-mail ou mot de passe incorrect.'],
+    [401, 'E-mail ou identifiant EduNova, ou mot de passe incorrect.'],
     [403, "Votre compte n'a pas accès à cet établissement."],
     [422, "L'identifiant de l'établissement doit être un UUID valide."],
     [0, "Backend inaccessible. Démarrez l'API puis réessayez."],
@@ -58,8 +58,8 @@ describe('LoginPage', () => {
     mockLogin.mockRejectedValue(new ApiError(status, 'server detail'))
     act(() => root.render(createElement(MemoryRouter, null, createElement(LoginPage))))
 
-    const emailInput = host.querySelector('input[type="email"]') as HTMLInputElement
-    const passwordInput = host.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement
+    const emailInput = host.querySelector('input[autocomplete="username"]') as HTMLInputElement
+    const passwordInput = host.querySelector('input[type="password"]') as HTMLInputElement
     const tenantInputs = host.querySelectorAll('input[type="text"]')
     // Skip the password toggle button, get the actual tenant input
     const tenantInput = Array.from(tenantInputs).find(input => input.getAttribute('placeholder')?.includes('UUID')) as HTMLInputElement

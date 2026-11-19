@@ -64,14 +64,14 @@ class ApiClient {
   }
 
   Future<String?> login({
-    required String email,
+    required String identifier,
     required String password,
     required String tenantId,
   }) async {
     final response = await _request(
       'POST',
       '/auth/login',
-      body: {'email': email, 'password': password, 'tenant_id': tenantId},
+      body: {'email': identifier, 'password': password, 'tenant_id': tenantId},
       authenticated: false,
     );
     final payload = _decodeObject(response);

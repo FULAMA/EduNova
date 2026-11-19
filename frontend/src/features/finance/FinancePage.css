@@ -5,27 +5,6 @@
   max-width: 1080px;
 }
 
-.finance-page__header {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.finance-page__eyebrow {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.finance-page h1 {
-  font-size: var(--font-size-2xl);
-  font-weight: 600;
-  line-height: var(--line-height-tight);
-}
-
-.finance-page__hint,
 .finance-card__hint {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
@@ -208,6 +187,20 @@
   border: var(--border-width) solid rgba(166, 106, 0, 0.28);
   border-radius: var(--radius-md);
 }
+
+.finance-arrears-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface-subtle);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.finance-arrears-detail h3,
+.finance-arrears-detail h4 { font-size: var(--font-size-md); font-weight: 600; }
+.finance-arrears-detail ul { padding-inline-start: var(--space-5); color: var(--color-text-muted); font-size: var(--font-size-sm); }
 
 @media (max-width: 640px) {
   .finance-card {
