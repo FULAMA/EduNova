@@ -1,5 +1,7 @@
 from src.identity.application.interfaces.rate_limiter import RateLimiter
 from src.academic.application.use_cases.add_subject_result import AddSubjectResult
+from src.academic.application.use_cases.create_academic_calendar import CreateAcademicCalendar
+from src.academic.application.use_cases.list_academic_calendars import ListAcademicCalendars
 from src.academic.application.use_cases.analyze_academic_risk import (
     AnalyzeAcademicRisk,
 )
@@ -108,6 +110,8 @@ from src.tenancy.application.interfaces.tenant_repository import TenantRepositor
 from src.tenancy.application.interfaces.membership_repository import MembershipRepository
 from src.presentation.api.container import ApplicationContainer
 from src.billing.application.service import BillingService
+from src.school.application.use_cases.get_school_profile import GetSchoolProfile
+from src.school.application.use_cases.update_school_profile import UpdateSchoolProfile
 
 
 _container: ApplicationContainer | None = None
@@ -216,6 +220,22 @@ def get_list_academic_periods_use_case() -> ListAcademicPeriods:
 
 def get_create_academic_period_use_case() -> CreateAcademicPeriod:
     return get_container().create_academic_period()
+
+
+def get_create_academic_calendar_use_case() -> CreateAcademicCalendar:
+    return get_container().create_academic_calendar()
+
+
+def get_list_academic_calendars_use_case() -> ListAcademicCalendars:
+    return get_container().list_academic_calendars()
+
+
+def get_school_profile_use_case() -> GetSchoolProfile:
+    return get_container().get_school_profile()
+
+
+def update_school_profile_use_case() -> UpdateSchoolProfile:
+    return get_container().update_school_profile()
 
 
 def get_list_eligible_student_periods_use_case() -> ListEligibleStudentPeriods:
