@@ -5,6 +5,7 @@ from src.academic.application.interfaces.academic_period_repository import Acade
 from src.academic.application.interfaces.class_subject_repository import ClassSubjectRepository
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
 from src.academic.application.interfaces.subject_repository import SubjectRepository
+from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
 
 
@@ -27,8 +28,12 @@ class ListEligibleStudentSubjects:
 
     def execute(self, student_id: UUID, period_id: UUID, tenant_id: UUID) -> tuple[EligibleStudentSubject, ...]:
         period = self._periods.find_by_id(period_id, tenant_id)
-        if period is None or period.academic_year_id is None:
-            raise ValueError("Periode introuvable ou non rattachee a une annee scolaire.")
+        if (
+            period is None
+            or period.academic_year_id is None
+            or period.status is not AcademicPeriodStatus.ACTIVE
+        ):
+            raise ValueError("Periode introuvable, inactive ou non rattachee a une annee scolaire.")
         assignment = next((
             item for item in self._assignments.list_by_student(student_id, tenant_id)
             if item.status is StudentAssignmentStatus.ACTIVE

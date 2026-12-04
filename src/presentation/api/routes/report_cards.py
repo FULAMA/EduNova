@@ -74,7 +74,14 @@ def publish_report_card(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> ReportCardResponse:
     try:
-        return _response(use_case.execute(tenant.tenant_id, report_card_id, current_user.id))
+        return _response(
+            use_case.execute(
+                tenant.tenant_id,
+                report_card_id,
+                current_user.id,
+                current_user.role,
+            )
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

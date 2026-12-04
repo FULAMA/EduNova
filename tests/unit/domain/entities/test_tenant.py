@@ -2,7 +2,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from src.tenancy.domain.entities.tenant import Tenant
+from src.tenancy.domain.entities.tenant import Tenant, TenantStatus
 
 
 def test_tenant_can_be_created():
@@ -34,3 +34,14 @@ def test_tenant_slug_cannot_be_empty():
             name="Institut Nzambe",
             slug="   ",
         )
+
+
+def test_tenant_close_is_terminal():
+    tenant = Tenant(uuid4(), "Institut Nzambe", "institut-nzambe")
+    actor_id = uuid4()
+    closed = tenant.close(actor_id, "ADMIN", "school closed")
+
+    assert closed.status is TenantStatus.CLOSED
+    assert closed.active is False
+    with pytest.raises(ValueError, match="Transition interdite"):
+        closed.reactivate(actor_id, "ADMIN")

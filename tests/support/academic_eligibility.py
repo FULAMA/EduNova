@@ -1,10 +1,17 @@
 from types import SimpleNamespace
 from uuid import uuid4
 
+from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
 
 
-def eligible_result_repositories(subject_ids, coefficient=2.0, status=StudentAssignmentStatus.ACTIVE):
+def eligible_result_repositories(
+    subject_ids,
+    coefficient=2.0,
+    status=StudentAssignmentStatus.ACTIVE,
+    student_active=True,
+    period_status=AcademicPeriodStatus.ACTIVE,
+):
     year_id = uuid4()
     class_id = uuid4()
     class_subjects = [
@@ -25,7 +32,10 @@ def eligible_result_repositories(subject_ids, coefficient=2.0, status=StudentAss
 
     class Periods:
         def find_by_id(self, period_id, tenant_id):
-            return SimpleNamespace(academic_year_id=year_id)
+            return SimpleNamespace(
+                academic_year_id=year_id,
+                status=AcademicPeriodStatus(period_status),
+            )
 
     class ClassSubjects:
         def find_by_class_and_option(self, academic_class_id, academic_option_id, tenant_id):
@@ -37,9 +47,14 @@ def eligible_result_repositories(subject_ids, coefficient=2.0, status=StudentAss
                 row.subject_id == subject_id for row in class_subjects
             ) else None
 
+    class Students:
+        def get_by_id_and_tenant(self, student_id, tenant_id):
+            return SimpleNamespace(active=student_active)
+
     return {
         "assignments": Assignments(),
         "periods": Periods(),
         "class_subjects": ClassSubjects(),
         "subjects": Subjects(),
+        "students": Students(),
     }

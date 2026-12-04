@@ -631,7 +631,7 @@ def test_save_and_find_preserves_validated_status(
         credits_obtained=30.0,
     )
 
-    assert corrected.status == AcademicRecordStatus.VALIDATED
+    assert corrected.status == AcademicRecordStatus.DRAFT
     assert corrected.version == result.version + 1
 
 

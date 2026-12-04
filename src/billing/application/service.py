@@ -107,10 +107,19 @@ class BillingService:
     def list_fee_types(self, tenant_id: UUID) -> tuple[FeeType, ...]:
         return self._repository.list_fee_types(tenant_id)
 
-    def change_fee_type_status(self, tenant_id: UUID, fee_type_id: UUID, status: str, actor_id: UUID) -> FeeType:
+    def change_fee_type_status(
+        self,
+        tenant_id: UUID,
+        fee_type_id: UUID,
+        status: str,
+        actor_id: UUID,
+        actor_role: str = "ADMIN",
+    ) -> FeeType:
         if status not in {"PUBLISHED", "ARCHIVED"}:
             raise ValueError("Statut de catalogue invalide.")
-        return self._repository.change_fee_type_status(tenant_id, fee_type_id, status, actor_id)
+        return self._repository.change_fee_type_status(
+            tenant_id, fee_type_id, status, actor_id, actor_role
+        )
 
     def assign_fee_type(self, tenant_id: UUID, fee_type_id: UUID, student_id: UUID, academic_period_id: UUID | None, actor_id: UUID) -> FeeAssignment:
         return self._repository.assign_fee_type(tenant_id, fee_type_id, student_id, academic_period_id, actor_id)
@@ -136,11 +145,17 @@ class BillingService:
         currency: Currency,
         idempotency_key: str,
         actor_id: UUID,
+        actor_role: str = "ADMIN",
     ) -> Payment:
         if not idempotency_key.strip():
             raise ValueError("La cle d idempotence est obligatoire.")
         payment = self._repository.record_payment(
-            tenant_id, charge_id, Money(amount, currency), idempotency_key.strip(), actor_id
+            tenant_id,
+            charge_id,
+            Money(amount, currency),
+            idempotency_key.strip(),
+            actor_id,
+            actor_role,
         )
         return payment
 
@@ -213,10 +228,19 @@ class BillingService:
         )
         return ArrearPage(items=items, total=total, limit=limit, offset=offset)
 
-    def reverse_payment(self, tenant_id: UUID, payment_id: UUID, reason: str, actor_id: UUID) -> CounterEntry:
+    def reverse_payment(
+        self,
+        tenant_id: UUID,
+        payment_id: UUID,
+        reason: str,
+        actor_id: UUID,
+        actor_role: str = "ADMIN",
+    ) -> CounterEntry:
         if not reason.strip():
             raise ValueError("Le motif de correction est obligatoire.")
-        return self._repository.reverse_payment(tenant_id, payment_id, reason.strip(), actor_id)
+        return self._repository.reverse_payment(
+            tenant_id, payment_id, reason.strip(), actor_id, actor_role
+        )
 
     def receipt_pdf(self, tenant_id: UUID, receipt_number: str):
         receipt = self._repository.receipt_by_number(tenant_id, receipt_number)

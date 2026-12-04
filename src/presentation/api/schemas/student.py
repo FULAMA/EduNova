@@ -17,7 +17,7 @@ class StudentUpdateRequest(BaseModel):
     email: str | None = Field(default=None, max_length=254)
     phone: str | None = Field(default=None, max_length=40)
     registration_number: str | None = Field(default=None, max_length=50)
-    active: bool = True
+    active: bool | None = None
 
 
 class StudentSummaryResponse(BaseModel):

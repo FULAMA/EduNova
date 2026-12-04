@@ -12,5 +12,12 @@ class DeliberationRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def validate(self, deliberation_id, tenant_id, expected_version, actor_id):
+    def validate(
+        self,
+        deliberation_id,
+        tenant_id,
+        expected_version,
+        actor_id,
+        actor_role: str = "ADMIN",
+    ):
         raise NotImplementedError

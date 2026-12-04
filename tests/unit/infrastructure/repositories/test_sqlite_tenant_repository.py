@@ -11,17 +11,7 @@ from src.tenancy.infrastructure.repositories.sqlite_tenant_repository import (
 
 
 def create_tenants_table(database: SQLiteDatabase) -> None:
-    with database.connect() as connection:
-        connection.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tenants (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                slug TEXT NOT NULL UNIQUE,
-                active INTEGER NOT NULL
-            )
-            """
-        )
+    database.initialize()
 
 
 def test_save_and_find_by_id(tmp_path):

@@ -4,6 +4,10 @@ from uuid import UUID
 from src.infrastructure.persistence.database import SQLiteDatabase
 from src.tenancy.application.interfaces.membership_repository import MembershipRepository
 from src.tenancy.domain.entities.membership import Membership
+from src.tenancy.domain.entities.membership import MembershipRole, MembershipStatus
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
+    SQLiteLifecycleAuditRepository,
+)
 
 
 class SQLiteMembershipRepository(MembershipRepository):
@@ -15,24 +19,55 @@ class SQLiteMembershipRepository(MembershipRepository):
         membership: Membership,
         connection: sqlite3.Connection | None = None,
     ) -> None:
-        query = (
-            "INSERT INTO memberships (id, user_id, tenant_id, role, active) "
-            "VALUES (?, ?, ?, ?, ?)"
-        )
-        params = (
-            str(membership.id),
-            str(membership.user_id),
-            str(membership.tenant_id),
-            membership.role,
-            int(membership.active),
-        )
-
         if connection is not None:
-            connection.execute(query, params)
+            self._save(membership, connection)
             return
 
         with self._database.connect() as conn:
-            conn.execute(query, params)
+            self._save(membership, conn)
+
+    @staticmethod
+    def _save(membership: Membership, connection: sqlite3.Connection) -> None:
+        status = membership.status
+        if status is None:
+            raise RuntimeError("Le statut de membership n'a pas été initialisé.")
+        role = (
+            membership.role.value
+            if isinstance(membership.role, MembershipRole)
+            else str(membership.role)
+        )
+        if membership.lifecycle_event is None:
+            connection.execute(
+                "INSERT INTO memberships "
+                "(id, user_id, tenant_id, role, active, lifecycle_status) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    str(membership.id),
+                    str(membership.user_id),
+                    str(membership.tenant_id),
+                    role,
+                    int(membership.active),
+                    status.value,
+                ),
+            )
+        else:
+            updated = connection.execute(
+                "UPDATE memberships SET role = ?, active = ?, lifecycle_status = ? "
+                "WHERE id = ? AND tenant_id = ?",
+                (
+                    role,
+                    int(membership.active),
+                    status.value,
+                    str(membership.id),
+                    str(membership.tenant_id),
+                ),
+            )
+            if updated.rowcount != 1:
+                raise LookupError("Membership introuvable dans cet établissement.")
+            SQLiteLifecycleAuditRepository.save_event(
+                membership.lifecycle_event,
+                connection,
+            )
 
     def find_by_id(
         self,
@@ -40,7 +75,7 @@ class SQLiteMembershipRepository(MembershipRepository):
         connection: sqlite3.Connection | None = None,
     ) -> Membership | None:
         query = (
-            "SELECT id, user_id, tenant_id, role, active "
+            "SELECT id, user_id, tenant_id, role, active, lifecycle_status "
             "FROM memberships WHERE id = ?"
         )
         params = (str(membership_id),)
@@ -62,7 +97,7 @@ class SQLiteMembershipRepository(MembershipRepository):
         connection: sqlite3.Connection | None = None,
     ) -> list[Membership]:
         query = (
-            "SELECT id, user_id, tenant_id, role, active "
+            "SELECT id, user_id, tenant_id, role, active, lifecycle_status "
             "FROM memberships WHERE user_id = ?"
         )
         params = (str(user_id),)
@@ -82,7 +117,7 @@ class SQLiteMembershipRepository(MembershipRepository):
         connection: sqlite3.Connection | None = None,
     ) -> Membership | None:
         query = (
-            "SELECT id, user_id, tenant_id, role, active "
+            "SELECT id, user_id, tenant_id, role, active, lifecycle_status "
             "FROM memberships "
             "WHERE user_id = ? AND tenant_id = ?"
         )
@@ -105,6 +140,7 @@ class SQLiteMembershipRepository(MembershipRepository):
             UUID(row["id"]),
             UUID(row["user_id"]),
             UUID(row["tenant_id"]),
-            row["role"],
+            MembershipRole.parse(row["role"]),
             bool(row["active"]),
+            MembershipStatus(row["lifecycle_status"]),
         )

@@ -24,7 +24,14 @@ class ReportCardRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def publish(self, report_card_id: UUID, tenant_id: UUID, actor_id: UUID, published_at) -> ReportCard:
+    def publish(
+        self,
+        report_card_id: UUID,
+        tenant_id: UUID,
+        actor_id: UUID,
+        published_at,
+        actor_role: str = "ADMIN",
+    ) -> ReportCard:
         raise NotImplementedError
 
     @abstractmethod

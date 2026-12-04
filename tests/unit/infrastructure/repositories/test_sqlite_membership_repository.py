@@ -5,6 +5,7 @@ from src.infrastructure.persistence.database import SQLiteDatabase
 from src.tenancy.infrastructure.repositories.sqlite_membership_repository import (
     SQLiteMembershipRepository,
 )
+from src.tenancy.domain.entities.membership import MembershipRole
 
 
 def create_database():
@@ -168,7 +169,7 @@ def test_find_membership_by_user_and_tenant():
 
     assert result is not None
     assert result.id == membership.id
-    assert result.role == "TEACHER"
+    assert result.role is MembershipRole.PROF
 
 
 def test_find_membership_by_user_and_unknown_tenant_returns_none():

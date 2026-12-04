@@ -186,3 +186,25 @@ def test_update_student_rejects_blank_last_name():
     )
 
     assert response.status_code == 400
+
+
+def test_student_status_cannot_be_changed_by_metadata_update():
+    client, container = create_client(role="DIRECTION")
+    student_id = insert_student(container)
+
+    response = client.put(
+        f"/students/{student_id}",
+        json={
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "active": False,
+        },
+    )
+
+    assert response.status_code == 400
+    with container._database.connect() as connection:
+        student = connection.execute(
+            "SELECT active, lifecycle_status FROM students WHERE id = ?",
+            (str(student_id),),
+        ).fetchone()
+    assert tuple(student) == (1, "ENROLLED")

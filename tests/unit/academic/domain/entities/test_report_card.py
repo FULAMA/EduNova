@@ -38,3 +38,15 @@ def test_issued_card_requires_publication_metadata():
             report_version=1, snapshot={"x": 1}, snapshot_hash="hash",
             status=ReportCardStatus.ISSUED,
         )
+
+
+def test_supersede_is_a_terminal_transition_from_issued():
+    actor_id = uuid4()
+    card = make_card(ReportCardStatus.ISSUED)
+
+    superseded = card.supersede(actor_id, "DIRECTION", datetime.now(timezone.utc))
+
+    assert superseded.status is ReportCardStatus.SUPERSEDED
+    assert superseded.lifecycle_event.to_status == "SUPERSEDED"
+    with pytest.raises(ValueError, match="emis"):
+        superseded.supersede(actor_id, "DIRECTION", datetime.now(timezone.utc))

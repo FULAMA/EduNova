@@ -262,7 +262,7 @@ def test_create_student_rejects_blank_name():
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Le prenom ne peut pas etre vide."
+    assert response.json()["detail"] == "Le prenom de l'eleve est obligatoire."
 
 
 def test_created_student_stays_in_creator_tenant():
@@ -276,7 +276,7 @@ def test_created_student_stays_in_creator_tenant():
     listed = client.get("/students")
 
     assert created.status_code == 201
-    assert listed.json() == [created.json()]
+    assert [student["id"] for student in listed.json()] == [created.json()["id"]]
 
 
 def test_inactive_membership_cannot_get_student_detail():

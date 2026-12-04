@@ -41,18 +41,25 @@ def _charge_response(charge) -> ChargeResponse:
 
 
 def _payment_response(payment) -> PaymentResponse:
+    receipt_status = getattr(payment.receipt_status, "value", payment.receipt_status)
+    if receipt_status == "AMENDED":
+        receipt_status = "REVERSED"
     return PaymentResponse(id=payment.id, charge_id=payment.charge_id, student_id=payment.student_id,
                            amount=payment.amount.amount, currency=payment.amount.currency,
                            idempotency_key=payment.idempotency_key, status=payment.status,
                            recorded_by=payment.recorded_by, recorded_at=payment.recorded_at,
-                           receipt_number=payment.receipt_number, receipt_status=payment.receipt_status)
+                           receipt_number=payment.receipt_number, receipt_status=receipt_status)
 
 
 def _fee_type_response(item) -> FeeTypeResponse:
+    status_value = getattr(item.status, "value", item.status)
+    status_value = {"ACTIVE": "PUBLISHED", "SUPERSEDED": "ARCHIVED"}.get(
+        status_value, status_value
+    )
     return FeeTypeResponse(id=item.id, name=item.name, description=item.description, category=item.category,
                            amount=item.amount.amount, currency=item.amount.currency,
                            academic_period_id=item.academic_period_id, target_class_id=item.target_class_id, applicability=item.applicability,
-                           status=item.status, version=item.version, created_by=item.created_by,
+                           status=status_value, version=item.version, created_by=item.created_by,
                            created_at=item.created_at, updated_at=item.updated_at)
 
 
@@ -76,7 +83,10 @@ def create_charge(data: ChargeCreateRequest, service: BillingService = Depends(g
 @router.post("/payments", response_model=PaymentResponse, dependencies=_finance)
 def record_payment(data: PaymentCreateRequest, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context), current_user: AuthenticatedUser = Depends(get_current_user)):
     try:
-        return _payment_response(service.record_payment(tenant.tenant_id, data.charge_id, data.amount, data.currency, data.idempotency_key, current_user.id))
+        return _payment_response(service.record_payment(
+            tenant.tenant_id, data.charge_id, data.amount, data.currency,
+            data.idempotency_key, current_user.id, current_user.role
+        ))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Frais introuvables dans cet etablissement.") from exc
     except ValueError as exc:
@@ -194,7 +204,10 @@ def create_fee_type(data: FeeTypeCreateRequest, service: BillingService = Depend
 @router.post("/fee-types/{fee_type_id}/publish", response_model=FeeTypeResponse, dependencies=[Depends(require_finance_manager_role())])
 def publish_fee_type(fee_type_id: UUID, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context), current_user: AuthenticatedUser = Depends(get_current_user)):
     try:
-        return _fee_type_response(service.change_fee_type_status(tenant.tenant_id, fee_type_id, "PUBLISHED", current_user.id))
+        return _fee_type_response(service.change_fee_type_status(
+            tenant.tenant_id, fee_type_id, "PUBLISHED", current_user.id,
+            current_user.role
+        ))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Type de frais introuvable dans cet etablissement.") from exc
     except ValueError as exc:
@@ -204,7 +217,10 @@ def publish_fee_type(fee_type_id: UUID, service: BillingService = Depends(get_bi
 @router.post("/fee-types/{fee_type_id}/archive", response_model=FeeTypeResponse, dependencies=[Depends(require_finance_manager_role())])
 def archive_fee_type(fee_type_id: UUID, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context), current_user: AuthenticatedUser = Depends(get_current_user)):
     try:
-        return _fee_type_response(service.change_fee_type_status(tenant.tenant_id, fee_type_id, "ARCHIVED", current_user.id))
+        return _fee_type_response(service.change_fee_type_status(
+            tenant.tenant_id, fee_type_id, "ARCHIVED", current_user.id,
+            current_user.role
+        ))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Type de frais introuvable dans cet etablissement.") from exc
     except ValueError as exc:
@@ -262,7 +278,10 @@ def assign_fee_type_to_class(
 @router.post("/payments/{payment_id}/correction", response_model=CounterEntryResponse, dependencies=_finance)
 def correct_payment(data: PaymentCorrectionRequest, payment_id: UUID, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context), current_user: AuthenticatedUser = Depends(get_current_user)):
     try:
-        entry = service.reverse_payment(tenant.tenant_id, payment_id, data.reason, current_user.id)
+        entry = service.reverse_payment(
+            tenant.tenant_id, payment_id, data.reason, current_user.id,
+            current_user.role
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Paiement introuvable dans cet etablissement.") from exc
     except ValueError as exc:
