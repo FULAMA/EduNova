@@ -393,50 +393,69 @@ class SQLiteBillingRepository:
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[tuple[Payment, ...], int]:
-        filters = ["p.tenant_id = ?"]
-        params: list[object] = [str(tenant_id)]
-
-        if student_id is not None:
-            filters.append("p.student_id = ?")
-            params.append(str(student_id))
-        if status is not None:
-            filters.append("p.status = ?")
-            params.append(status)
-        if recorded_from is not None:
-            filters.append("date(p.recorded_at) >= date(?)")
-            params.append(recorded_from.isoformat())
-        if recorded_to is not None:
-            filters.append("date(p.recorded_at) <= date(?)")
-            params.append(recorded_to.isoformat())
-        if class_id is not None:
-            filters.append(
-                """EXISTS (
-                    SELECT 1 FROM student_assignments sa
-                    WHERE sa.tenant_id = p.tenant_id
-                      AND sa.student_id = p.student_id
-                      AND sa.academic_class_id = ?
-                      AND sa.status = 'ACTIVE'
-                )"""
-            )
-            params.append(str(class_id))
-
-        where_clause = " AND ".join(filters)
+        student_param = str(student_id) if student_id is not None else None
+        recorded_from_param = recorded_from.isoformat() if recorded_from is not None else None
+        recorded_to_param = recorded_to.isoformat() if recorded_to is not None else None
+        class_param = str(class_id) if class_id is not None else None
+        where_params: tuple[object, ...] = (
+            str(tenant_id),
+            student_param,
+            student_param,
+            status,
+            status,
+            recorded_from_param,
+            recorded_from_param,
+            recorded_to_param,
+            recorded_to_param,
+            class_param,
+            class_param,
+        )
         with self._database.connect() as connection:
             total = connection.execute(
-                f"SELECT COUNT(*) AS total FROM billing_payments p WHERE {where_clause}",
-                params,
+                """
+                SELECT COUNT(*) AS total
+                FROM billing_payments p
+                WHERE p.tenant_id = ?
+                  AND (? IS NULL OR p.student_id = ?)
+                  AND (? IS NULL OR p.status = ?)
+                  AND (? IS NULL OR date(p.recorded_at) >= date(?))
+                  AND (? IS NULL OR date(p.recorded_at) <= date(?))
+                  AND (
+                      ? IS NULL OR EXISTS (
+                          SELECT 1 FROM student_assignments sa
+                          WHERE sa.tenant_id = p.tenant_id
+                            AND sa.student_id = p.student_id
+                            AND sa.academic_class_id = ?
+                            AND sa.status = 'ACTIVE'
+                      )
+                  )
+                """,
+                where_params,
             ).fetchone()["total"]
             rows = connection.execute(
-                f"""
+                """
                 SELECT p.*, COALESCE(r.status, 'ISSUED') AS receipt_status
                 FROM billing_payments p
                 LEFT JOIN billing_receipts r
                   ON r.tenant_id = p.tenant_id AND r.payment_id = p.id
-                WHERE {where_clause}
+                WHERE p.tenant_id = ?
+                  AND (? IS NULL OR p.student_id = ?)
+                  AND (? IS NULL OR p.status = ?)
+                  AND (? IS NULL OR date(p.recorded_at) >= date(?))
+                  AND (? IS NULL OR date(p.recorded_at) <= date(?))
+                  AND (
+                      ? IS NULL OR EXISTS (
+                          SELECT 1 FROM student_assignments sa
+                          WHERE sa.tenant_id = p.tenant_id
+                            AND sa.student_id = p.student_id
+                            AND sa.academic_class_id = ?
+                            AND sa.status = 'ACTIVE'
+                      )
+                  )
                 ORDER BY p.recorded_at DESC, p.id DESC
                 LIMIT ? OFFSET ?
                 """,
-                [*params, limit, offset],
+                (*where_params, limit, offset),
             ).fetchall()
         return tuple(self._payment(row) for row in rows), int(total)
 
@@ -452,28 +471,18 @@ class SQLiteBillingRepository:
         offset: int = 0,
     ) -> tuple[tuple[ArrearItem, ...], int]:
         reference = as_of or date.today()
-        filters = ["c.tenant_id = ?", "c.status = 'OPEN'"]
-        params: list[object] = [str(tenant_id)]
-
-        if student_id is not None:
-            filters.append("c.student_id = ?")
-            params.append(str(student_id))
-        if class_id is not None:
-            filters.append(
-                """EXISTS (
-                    SELECT 1 FROM student_assignments sa
-                    WHERE sa.tenant_id = c.tenant_id
-                      AND sa.student_id = c.student_id
-                      AND sa.academic_class_id = ?
-                      AND sa.status = 'ACTIVE'
-                )"""
-            )
-            params.append(str(class_id))
-
-        where_clause = " AND ".join(filters)
+        student_param = str(student_id) if student_id is not None else None
+        class_param = str(class_id) if class_id is not None else None
+        params: tuple[object, ...] = (
+            str(tenant_id),
+            student_param,
+            student_param,
+            class_param,
+            class_param,
+        )
         with self._database.connect() as connection:
             rows = connection.execute(
-                f"""
+                """
                 SELECT
                     c.id AS charge_id,
                     c.student_id,
@@ -506,7 +515,18 @@ class SQLiteBillingRepository:
                           AND p.charge_id = c.id
                     ), 0) AS amount_paid
                 FROM billing_charges c
-                WHERE {where_clause}
+                WHERE c.tenant_id = ?
+                  AND c.status = 'OPEN'
+                  AND (? IS NULL OR c.student_id = ?)
+                  AND (
+                      ? IS NULL OR EXISTS (
+                          SELECT 1 FROM student_assignments sa
+                          WHERE sa.tenant_id = c.tenant_id
+                            AND sa.student_id = c.student_id
+                            AND sa.academic_class_id = ?
+                            AND sa.status = 'ACTIVE'
+                      )
+                  )
                 ORDER BY c.due_date IS NULL, c.due_date, c.id
                 """,
                 params,

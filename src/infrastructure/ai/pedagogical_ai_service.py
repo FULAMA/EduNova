@@ -1,9 +1,9 @@
+import http.client
 import json
 import logging
 import os
 from typing import Any
-import urllib.error
-import urllib.request
+from urllib.parse import quote
 
 from src.academic.application.interfaces.ai_pedagogical_service import AIPedagogicalService
 
@@ -248,7 +248,6 @@ class EduNovaAIPedagogicalService(AIPedagogicalService):
     # =========================================================================
 
     def _call_gemini_feedback(self, student_name: str, avg: float, results: list[dict], decision: str) -> dict[str, str] | None:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent?key={self._api_key}"
         prompt = f"""Tu es un conseiller pédagogique expert dans un établissement scolaire d'excellence.
 Rédige 3 variantes d'appréciations de bulletin pour l'élève {student_name} (Moyenne : {avg}/20, Décision conseil : {decision}).
 Résultats par discipline : {json.dumps(results, ensure_ascii=False)}.
@@ -256,10 +255,9 @@ Réponds STRICTEMENT sous format JSON avec ces 3 clés :
 - "encouraging": appréciation bienveillante et motivante
 - "analytical": appréciation équilibrée avec points forts et points d'appui
 - "demanding": appréciation exigeante orientée vers le travail à fournir"""
-        return self._post_gemini(url, prompt)
+        return self._post_gemini(prompt)
 
     def _call_gemini_risk(self, name: str, level: str, score: int, reasons: list[str], avg: float, att: float, absences: int) -> dict[str, Any] | None:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent?key={self._api_key}"
         prompt = f"""Tu es le préfet des études d'un établissement scolaire.
 Établis un diagnostic pédagogique de risque d'échec pour {name} :
 Niveau de risque : {level} (Score : {score}/100), Moyenne : {avg}/20, Taux présence : {att}%, Absences injustifiées : {absences}.
@@ -268,10 +266,9 @@ Réponds STRICTEMENT sous format JSON avec ces 3 clés :
 - "diagnostic_summary": paragraphe d'analyse clair de la situation de l'élève
 - "root_causes": liste des causes probables
 - "action_plan": liste de 3 à 4 actions de remédiation concrètes"""
-        return self._post_gemini(url, prompt)
+        return self._post_gemini(prompt)
 
     def _call_gemini_parent(self, name: str, period: str, avg: float, decision: str, strong: list, focus: list, att: str) -> dict[str, Any] | None:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent?key={self._api_key}"
         prompt = f"""Tu rédiges une synthèse de bulletin bienveillante et compréhensible destinée aux parents de l'élève {name} pour le {period}.
 Moyenne : {avg}/20, Décision : {decision}.
 Points forts : {strong}. Points d'effort : {focus}. Présence : {att}.
@@ -279,15 +276,33 @@ Réponds STRICTEMENT sous format JSON avec ces 3 clés :
 - "headline": titre valorisant et clair
 - "summary": paragraphe chaleureux et explicatif sans jargon scolaire
 - "tips_for_home": liste de 3 conseils pratiques à appliquer à la maison"""
-        return self._post_gemini(url, prompt)
+        return self._post_gemini(prompt)
 
-    def _post_gemini(self, url: str, prompt: str) -> dict[str, Any] | None:
+    def _post_gemini(self, prompt: str) -> dict[str, Any] | None:
+        if not self._api_key:
+            return None
         body = json.dumps({
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json"},
         }).encode("utf-8")
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=5) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        path = f"/v1beta/models/{quote(self._model, safe='')}:generateContent"
+        conn = http.client.HTTPSConnection("generativelanguage.googleapis.com", timeout=5)
+        try:
+            conn.request(
+                "POST",
+                path,
+                body=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": self._api_key,
+                },
+            )
+            response = conn.getresponse()
+            raw = response.read().decode("utf-8")
+            if response.status >= 400:
+                raise RuntimeError(f"Gemini HTTP {response.status}")
+            payload = json.loads(raw)
             candidate = payload["candidates"][0]["content"]["parts"][0]["text"]
             return json.loads(candidate)
+        finally:
+            conn.close()

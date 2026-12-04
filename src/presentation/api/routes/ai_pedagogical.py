@@ -53,7 +53,13 @@ def generate_report_card_feedback(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    return ReportCardAIFeedbackResponse(**data)
+    return ReportCardAIFeedbackResponse(
+        report_card_id=data.report_card_id,
+        student_name=data.student_name,
+        encouraging=data.encouraging,
+        analytical=data.analytical,
+        demanding=data.demanding,
+    )
 
 
 @router.post(
@@ -75,7 +81,16 @@ def generate_student_risk_diagnosis(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    return EarlyWarningAIDiagnosisResponse(**data)
+    return EarlyWarningAIDiagnosisResponse(
+        student_id=data.student_id,
+        student_name=data.student_name,
+        academic_period_id=data.academic_period_id,
+        risk_level=data.risk_level,
+        risk_score=data.risk_score,
+        diagnostic_summary=data.diagnostic_summary,
+        root_causes=data.root_causes,
+        action_plan=data.action_plan,
+    )
 
 
 @router.get(
@@ -100,4 +115,11 @@ def generate_parent_portal_summary(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
-    return ParentPortalAISummaryResponse(**data)
+    return ParentPortalAISummaryResponse(
+        student_id=data.student_id,
+        report_card_id=data.report_card_id,
+        period_name=data.period_name,
+        headline=data.headline,
+        summary=data.summary,
+        tips_for_home=data.tips_for_home,
+    )

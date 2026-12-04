@@ -276,7 +276,9 @@ def test_created_student_stays_in_creator_tenant():
     listed = client.get("/students")
 
     assert created.status_code == 201
-    assert listed.json() == [created.json()]
+    created_payload = created.json()
+    assert created_payload.pop("potential_duplicates") == []
+    assert listed.json() == [created_payload]
 
 
 def test_inactive_membership_cannot_get_student_detail():
@@ -301,3 +303,25 @@ def test_student_detail_requires_authentication():
     response = client.get(f"/students/{uuid4()}")
 
     assert response.status_code == 401
+
+
+def test_create_student_warns_about_same_tenant_potential_duplicates():
+    client, container, _ = create_client()
+    existing_id = insert_student(container)
+    insert_student(container, uuid4())
+
+    response = client.post(
+        "/students",
+        json={"first_name": "Ada", "last_name": "Lovelace"},
+    )
+
+    assert response.status_code == 201
+    payload = response.json()
+    assert payload["potential_duplicates"] == [
+        {
+            "id": str(existing_id),
+            "first_name": "Ada",
+            "last_name": "Lovelace",
+            "registration_number": None,
+        }
+    ]

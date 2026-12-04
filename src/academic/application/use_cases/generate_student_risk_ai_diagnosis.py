@@ -1,6 +1,6 @@
-from typing import Any
 from uuid import UUID
 
+from src.academic.application.dto.ai_pedagogical import EarlyWarningAIDiagnosis
 from src.academic.application.interfaces.ai_pedagogical_service import AIPedagogicalService
 from src.academic.application.interfaces.attendance_repository import AttendanceRepository
 from src.academic.application.interfaces.student_academic_record_repository import (
@@ -32,7 +32,7 @@ class GenerateStudentRiskAIDiagnosis:
 
     def execute(
         self, tenant_id: UUID, student_id: UUID, academic_period_id: UUID
-    ) -> dict[str, Any]:
+    ) -> EarlyWarningAIDiagnosis:
         student = self._students.get_by_id_and_tenant(student_id, tenant_id)
         if student is None:
             raise LookupError("Eleve introuvable dans cet etablissement.")
@@ -59,13 +59,13 @@ class GenerateStudentRiskAIDiagnosis:
             unjustified_absences=int(absences),
         )
 
-        return {
-            "student_id": str(student_id),
-            "student_name": student_name,
-            "academic_period_id": str(academic_period_id),
-            "risk_level": diagnosis["risk_level"],
-            "risk_score": diagnosis["risk_score"],
-            "diagnostic_summary": diagnosis["diagnostic_summary"],
-            "root_causes": diagnosis["root_causes"],
-            "action_plan": diagnosis["action_plan"],
-        }
+        return EarlyWarningAIDiagnosis(
+            student_id=student_id,
+            student_name=student_name,
+            academic_period_id=academic_period_id,
+            risk_level=diagnosis["risk_level"],
+            risk_score=diagnosis["risk_score"],
+            diagnostic_summary=diagnosis["diagnostic_summary"],
+            root_causes=diagnosis["root_causes"],
+            action_plan=diagnosis["action_plan"],
+        )
