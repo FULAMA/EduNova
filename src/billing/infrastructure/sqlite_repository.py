@@ -9,14 +9,20 @@ from src.billing.application.service import (
 )
 from src.billing.domain.entities import (
     Charge,
+    ChargeStatus,
     CounterEntry,
     FeeAssignment,
     FeeReminder,
     FeeType,
+    FeeTypeStatus,
     Payment,
 )
 from src.billing.domain.money import Currency, Money
 from src.infrastructure.persistence.database import SQLiteDatabase
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
+    SQLiteLifecycleAuditRepository,
+)
+from src.shared.domain.lifecycle import create_lifecycle_event
 
 
 class SQLiteBillingRepository:
@@ -34,11 +40,14 @@ class SQLiteBillingRepository:
         with self._database.connect() as connection:
             connection.execute(
                 """INSERT INTO billing_charges
-                (id, tenant_id, student_id, description, amount, currency, due_date, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (id, tenant_id, student_id, description, amount, currency,
+                 due_date, status, lifecycle_status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (str(charge.id), str(charge.tenant_id), str(charge.student_id),
                  charge.description, str(charge.amount.amount), charge.amount.currency.value,
-                 charge.due_date.isoformat() if charge.due_date else None, charge.status),
+                 charge.due_date.isoformat() if charge.due_date else None,
+                 "CANCELLED" if charge.status is ChargeStatus.CANCELLED else "OPEN",
+                 charge.status.value),
             )
 
     def create_fee_type(
@@ -69,13 +78,14 @@ class SQLiteBillingRepository:
             connection.execute("""INSERT INTO billing_fee_types
                 (id, tenant_id, name, description, category, amount, currency,
                  academic_period_id, applicability, target_class_id, status,
+                 lifecycle_status,
                  version, created_by, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (str(fee_type.id), str(tenant_id), name, description, category,
                  str(money.amount), money.currency.value,
                  str(academic_period_id) if academic_period_id else None,
                  applicability, str(target_class_id) if target_class_id else None,
-                 fee_type.status, fee_type.version, str(actor_id),
+                 "DRAFT", fee_type.status.value, fee_type.version, str(actor_id),
                  now.isoformat(), now.isoformat()))
         return fee_type
 
@@ -84,15 +94,46 @@ class SQLiteBillingRepository:
             rows = connection.execute("SELECT * FROM billing_fee_types WHERE tenant_id = ? ORDER BY created_at, id", (str(tenant_id),)).fetchall()
         return tuple(self._fee_type(row) for row in rows)
 
-    def change_fee_type_status(self, tenant_id, fee_type_id, status, actor_id):
+    def change_fee_type_status(
+        self, tenant_id, fee_type_id, status, actor_id, actor_role="ADMIN"
+    ):
         with self._database.connect() as connection:
             row = connection.execute("SELECT * FROM billing_fee_types WHERE tenant_id = ? AND id = ?", (str(tenant_id), str(fee_type_id))).fetchone()
             if row is None:
                 raise LookupError("Type de frais introuvable dans cet etablissement.")
-            if row["status"] == "ARCHIVED":
+            current = self._fee_type(row)
+            if status == "PUBLISHED":
+                transitioned = current.activate(actor_id, actor_role)
+                legacy_status = "PUBLISHED"
+            elif status == "ARCHIVED":
+                transitioned = current.supersede(actor_id, actor_role)
+                legacy_status = "ARCHIVED"
+            else:
+                raise ValueError("Statut de catalogue invalide.")
+            if current.status is FeeTypeStatus.SUPERSEDED:
                 raise ValueError("Un type de frais archive ne peut pas etre reutilise.")
             now = datetime.now().astimezone()
-            connection.execute("UPDATE billing_fee_types SET status = ?, version = version + 1, updated_at = ? WHERE tenant_id = ? AND id = ?", (status, now.isoformat(), str(tenant_id), str(fee_type_id)))
+            connection.execute(
+                """
+                UPDATE billing_fee_types
+                SET status = ?, lifecycle_status = ?, version = ?,
+                    updated_at = ?
+                WHERE tenant_id = ? AND id = ?
+                """,
+                (
+                    legacy_status,
+                    transitioned.status.value,
+                    transitioned.version,
+                    now.isoformat(),
+                    str(tenant_id),
+                    str(fee_type_id),
+                ),
+            )
+            if transitioned.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    transitioned.lifecycle_event,
+                    connection,
+                )
             updated = connection.execute("SELECT * FROM billing_fee_types WHERE tenant_id = ? AND id = ?", (str(tenant_id), str(fee_type_id))).fetchone()
         return self._fee_type(updated)
 
@@ -172,8 +213,9 @@ class SQLiteBillingRepository:
             assignment_id, charge_id = uuid4(), uuid4()
             connection.execute(
                 """INSERT INTO billing_charges
-                (id, tenant_id, student_id, description, amount, currency, due_date, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN')""",
+                (id, tenant_id, student_id, description, amount, currency,
+                 due_date, status, lifecycle_status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', 'OPEN')""",
                 (str(charge_id), str(tenant_id), str(student_id), fee["name"],
                  fee["amount"], fee["currency"], None),
             )
@@ -273,8 +315,9 @@ class SQLiteBillingRepository:
                 assignment_id, charge_id = uuid4(), uuid4()
                 connection.execute(
                     """INSERT INTO billing_charges
-                    (id, tenant_id, student_id, description, amount, currency, due_date, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN')""",
+                    (id, tenant_id, student_id, description, amount, currency,
+                     due_date, status, lifecycle_status)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', 'OPEN')""",
                     (str(charge_id), str(tenant_id), str(st_id), fee["name"],
                      fee["amount"], fee["currency"], now.date().isoformat()),
                 )
@@ -306,8 +349,15 @@ class SQLiteBillingRepository:
                 assignments=tuple(assignments),
             )
 
-    def record_payment(self, tenant_id: UUID, charge_id: UUID, money: Money,
-                       key: str, actor_id: UUID) -> Payment:
+    def record_payment(
+        self,
+        tenant_id: UUID,
+        charge_id: UUID,
+        money: Money,
+        key: str,
+        actor_id: UUID,
+        actor_role: str = "ADMIN",
+    ) -> Payment:
         with self._database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             charge_row = connection.execute(
@@ -320,7 +370,17 @@ class SQLiteBillingRepository:
                 raise ValueError("La devise du paiement ne correspond pas aux frais.")
 
             existing = connection.execute(
-                "SELECT * FROM billing_payments WHERE tenant_id = ? AND idempotency_key = ?",
+                """
+                SELECT p.*,
+                    CASE WHEN EXISTS (
+                        SELECT 1 FROM billing_counter_entries e
+                        WHERE e.tenant_id = p.tenant_id
+                          AND e.original_payment_id = p.id
+                    ) THEN 'CORRECTED'
+                    ELSE COALESCE(p.lifecycle_status, p.status) END AS resolved_status
+                FROM billing_payments p
+                WHERE p.tenant_id = ? AND p.idempotency_key = ?
+                """,
                 (str(tenant_id), key),
             ).fetchone()
             if existing is not None:
@@ -329,6 +389,17 @@ class SQLiteBillingRepository:
                 ):
                     raise ValueError("La cle d idempotence est deja utilisee avec une autre operation.")
                 return self._payment(existing)
+
+            charge_status = ChargeStatus(
+                charge_row["lifecycle_status"]
+                if "lifecycle_status" in charge_row.keys()
+                else charge_row["status"]
+            )
+            if charge_status not in {
+                ChargeStatus.OPEN,
+                ChargeStatus.PARTIALLY_PAID,
+            }:
+                raise ValueError("Cette obligation ne peut plus recevoir de paiement.")
 
             payment_rows = connection.execute(
                 "SELECT amount FROM billing_payments "
@@ -354,6 +425,22 @@ class SQLiteBillingRepository:
 
             payment_id = uuid4()
             recorded_at = datetime.now().astimezone()
+            charge = Charge(
+                UUID(charge_row["id"]),
+                UUID(charge_row["tenant_id"]),
+                UUID(charge_row["student_id"]),
+                charge_row["description"],
+                Money(Decimal(charge_row["amount"]), Currency(charge_row["currency"])),
+                date.fromisoformat(charge_row["due_date"])
+                if charge_row["due_date"]
+                else None,
+                charge_status,
+            ).apply_payment(
+                Money(Decimal(str(paid)) + money.amount, money.currency),
+                actor_id,
+                actor_role,
+                occurred_at=recorded_at,
+            )
             receipt_number = f"REC-{tenant_id.hex[:8]}-{payment_id.hex[:12]}"
             connection.execute(
                 """INSERT INTO billing_payments
@@ -371,6 +458,32 @@ class SQLiteBillingRepository:
                 (receipt_number, str(tenant_id), str(payment_id), str(money.amount),
                  money.currency.value, recorded_at.isoformat()),
             )
+            connection.execute(
+                "UPDATE billing_charges SET lifecycle_status = ? "
+                "WHERE tenant_id = ? AND id = ?",
+                (charge.status.value, str(tenant_id), str(charge_id)),
+            )
+            if charge.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    charge.lifecycle_event,
+                    connection,
+                )
+            SQLiteLifecycleAuditRepository.save_event(
+                create_lifecycle_event(
+                    aggregate_type="PAYMENT",
+                    aggregate_id=payment_id,
+                    tenant_id=tenant_id,
+                    from_status="PENDING",
+                    to_status="CONFIRMED",
+                    actor_id=actor_id,
+                    actor_role=actor_role,
+                    allowed_roles=frozenset(
+                        {"ADMIN", "DIRECTION", "ACCOUNTANT", "CASHIER"}
+                    ),
+                    occurred_at=recorded_at,
+                ),
+                connection,
+            )
             row = connection.execute(
                 "SELECT * FROM billing_payments WHERE id = ?", (str(payment_id),)
             ).fetchone()
@@ -383,7 +496,14 @@ class SQLiteBillingRepository:
                 (str(tenant_id), str(student_id)),
             ).fetchall()
             payments = connection.execute(
-                """SELECT p.*, COALESCE(r.status, 'ISSUED') AS receipt_status
+                """SELECT p.*,
+                    CASE WHEN EXISTS (
+                        SELECT 1 FROM billing_counter_entries e
+                        WHERE e.tenant_id = p.tenant_id
+                          AND e.original_payment_id = p.id
+                    ) THEN 'CORRECTED'
+                    ELSE COALESCE(p.lifecycle_status, p.status) END AS resolved_status,
+                    COALESCE(r.status, 'ISSUED') AS receipt_status
                 FROM billing_payments p LEFT JOIN billing_receipts r
                 ON r.tenant_id = p.tenant_id AND r.payment_id = p.id
                 WHERE p.tenant_id = ? AND p.student_id = ? ORDER BY p.recorded_at, p.id""",
@@ -427,7 +547,16 @@ class SQLiteBillingRepository:
                 FROM billing_payments p
                 WHERE p.tenant_id = ?
                   AND (? IS NULL OR p.student_id = ?)
-                  AND (? IS NULL OR p.status = ?)
+                  AND (
+                      ? IS NULL OR (
+                          CASE WHEN EXISTS (
+                              SELECT 1 FROM billing_counter_entries e
+                              WHERE e.tenant_id = p.tenant_id
+                                AND e.original_payment_id = p.id
+                          ) THEN 'CORRECTED'
+                          ELSE COALESCE(p.lifecycle_status, p.status) END
+                      ) = ?
+                  )
                   AND (? IS NULL OR date(p.recorded_at) >= date(?))
                   AND (? IS NULL OR date(p.recorded_at) <= date(?))
                   AND (
@@ -444,13 +573,29 @@ class SQLiteBillingRepository:
             ).fetchone()["total"]
             rows = connection.execute(
                 """
-                SELECT p.*, COALESCE(r.status, 'ISSUED') AS receipt_status
+                SELECT p.*,
+                    CASE WHEN EXISTS (
+                        SELECT 1 FROM billing_counter_entries e
+                        WHERE e.tenant_id = p.tenant_id
+                          AND e.original_payment_id = p.id
+                    ) THEN 'CORRECTED'
+                    ELSE COALESCE(p.lifecycle_status, p.status) END AS resolved_status,
+                    COALESCE(r.status, 'ISSUED') AS receipt_status
                 FROM billing_payments p
                 LEFT JOIN billing_receipts r
                   ON r.tenant_id = p.tenant_id AND r.payment_id = p.id
                 WHERE p.tenant_id = ?
                   AND (? IS NULL OR p.student_id = ?)
-                  AND (? IS NULL OR p.status = ?)
+                  AND (
+                      ? IS NULL OR (
+                          CASE WHEN EXISTS (
+                              SELECT 1 FROM billing_counter_entries e
+                              WHERE e.tenant_id = p.tenant_id
+                                AND e.original_payment_id = p.id
+                          ) THEN 'CORRECTED'
+                          ELSE COALESCE(p.lifecycle_status, p.status) END
+                      ) = ?
+                  )
                   AND (? IS NULL OR date(p.recorded_at) >= date(?))
                   AND (? IS NULL OR date(p.recorded_at) <= date(?))
                   AND (
@@ -500,7 +645,7 @@ class SQLiteBillingRepository:
                     c.currency,
                     CAST(c.amount AS DECIMAL) AS amount_due,
                     c.due_date,
-                    c.status AS charge_status,
+                    COALESCE(c.lifecycle_status, c.status) AS charge_status,
                     (
                         SELECT sa.academic_class_id
                         FROM student_assignments sa
@@ -575,7 +720,14 @@ class SQLiteBillingRepository:
         page = tuple(items[offset : offset + limit])
         return page, total
 
-    def reverse_payment(self, tenant_id: UUID, payment_id: UUID, reason: str, actor_id: UUID) -> CounterEntry:
+    def reverse_payment(
+        self,
+        tenant_id: UUID,
+        payment_id: UUID,
+        reason: str,
+        actor_id: UUID,
+        actor_role: str = "ADMIN",
+    ) -> CounterEntry:
         with self._database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             payment = connection.execute("SELECT * FROM billing_payments WHERE id = ? AND tenant_id = ?", (str(payment_id), str(tenant_id))).fetchone()
@@ -591,6 +743,89 @@ class SQLiteBillingRepository:
                 (id, tenant_id, original_payment_id, amount, currency, reason, recorded_by, recorded_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", (str(entry_id), str(tenant_id), str(payment_id), payment["amount"], payment["currency"], reason, str(actor_id), recorded_at.isoformat()))
             connection.execute("UPDATE billing_receipts SET status = 'REVERSED', reversed_by_entry_id = ? WHERE tenant_id = ? AND payment_id = ?", (str(entry_id), str(tenant_id), str(payment_id)))
+            charge = connection.execute(
+                "SELECT * FROM billing_charges WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), payment["charge_id"]),
+            ).fetchone()
+            if charge is None:
+                raise LookupError("Frais associes au paiement introuvables.")
+            paid = connection.execute(
+                """
+                SELECT COALESCE((
+                    SELECT SUM(CAST(p.amount AS DECIMAL))
+                    FROM billing_payments p
+                    WHERE p.tenant_id = ? AND p.charge_id = ?
+                      AND p.status = 'CONFIRMED'
+                ), 0) - COALESCE((
+                    SELECT SUM(CAST(e.amount AS DECIMAL))
+                    FROM billing_counter_entries e
+                    JOIN billing_payments p
+                      ON p.tenant_id = e.tenant_id
+                     AND p.id = e.original_payment_id
+                    WHERE e.tenant_id = ? AND p.charge_id = ?
+                ), 0) AS total
+                """,
+                (
+                    str(tenant_id),
+                    charge["id"],
+                    str(tenant_id),
+                    charge["id"],
+                ),
+            ).fetchone()["total"]
+            total_paid = Decimal(str(paid))
+            charge_status = (
+                ChargeStatus.OPEN
+                if total_paid == 0
+                else ChargeStatus.SETTLED
+                if total_paid >= Decimal(str(charge["amount"]))
+                else ChargeStatus.PARTIALLY_PAID
+            )
+            previous_status = ChargeStatus(
+                charge["lifecycle_status"]
+                if "lifecycle_status" in charge.keys()
+                else charge["status"]
+            )
+            if previous_status is not charge_status:
+                connection.execute(
+                    "UPDATE billing_charges SET lifecycle_status = ? "
+                    "WHERE tenant_id = ? AND id = ?",
+                    (charge_status.value, str(tenant_id), charge["id"]),
+                )
+                SQLiteLifecycleAuditRepository.save_event(
+                    create_lifecycle_event(
+                        aggregate_type="CHARGE",
+                        aggregate_id=UUID(charge["id"]),
+                        tenant_id=tenant_id,
+                        from_status=previous_status.value,
+                        to_status=charge_status.value,
+                        actor_id=actor_id,
+                        actor_role=actor_role,
+                        allowed_roles=frozenset(
+                            {"ADMIN", "DIRECTION", "ACCOUNTANT", "CASHIER"}
+                        ),
+                        reason=reason,
+                        occurred_at=recorded_at,
+                    ),
+                    connection,
+                )
+            SQLiteLifecycleAuditRepository.save_event(
+                create_lifecycle_event(
+                    aggregate_type="PAYMENT",
+                    aggregate_id=payment_id,
+                    tenant_id=tenant_id,
+                    from_status="CONFIRMED",
+                    to_status="CORRECTED",
+                    actor_id=actor_id,
+                    actor_role=actor_role,
+                    allowed_roles=frozenset(
+                        {"ADMIN", "DIRECTION", "ACCOUNTANT", "CASHIER"}
+                    ),
+                    reason=reason,
+                    reason_required=True,
+                    occurred_at=recorded_at,
+                ),
+                connection,
+            )
         return CounterEntry(entry_id, tenant_id, payment_id, Money(Decimal(payment["amount"]), Currency(payment["currency"])), reason, actor_id, recorded_at)
 
     def receipt_by_number(self, tenant_id: UUID, number: str):
@@ -601,7 +836,26 @@ class SQLiteBillingRepository:
 
     @staticmethod
     def _fee_type(row):
-        return FeeType(UUID(row["id"]), UUID(row["tenant_id"]), row["name"], row["description"], row["category"], Money(Decimal(row["amount"]), Currency(row["currency"])), UUID(row["academic_period_id"]) if row["academic_period_id"] else None, UUID(row["target_class_id"]) if row["target_class_id"] else None, row["applicability"], row["status"], row["version"], UUID(row["created_by"]), datetime.fromisoformat(row["created_at"]), datetime.fromisoformat(row["updated_at"]))
+        return FeeType(
+            UUID(row["id"]),
+            UUID(row["tenant_id"]),
+            row["name"],
+            row["description"],
+            row["category"],
+            Money(Decimal(row["amount"]), Currency(row["currency"])),
+            UUID(row["academic_period_id"])
+            if row["academic_period_id"]
+            else None,
+            UUID(row["target_class_id"]) if row["target_class_id"] else None,
+            row["applicability"],
+            row["lifecycle_status"]
+            if "lifecycle_status" in row.keys()
+            else row["status"],
+            row["version"],
+            UUID(row["created_by"]),
+            datetime.fromisoformat(row["created_at"]),
+            datetime.fromisoformat(row["updated_at"]),
+        )
 
     @staticmethod
     def _fee_assignment(row):
@@ -609,11 +863,37 @@ class SQLiteBillingRepository:
 
     @staticmethod
     def _charge(row) -> Charge:
-        return Charge(UUID(row["id"]), UUID(row["tenant_id"]), UUID(row["student_id"]), row["description"], Money(Decimal(row["amount"]), Currency(row["currency"])), date.fromisoformat(row["due_date"]) if row["due_date"] else None, row["status"])
+        return Charge(
+            UUID(row["id"]),
+            UUID(row["tenant_id"]),
+            UUID(row["student_id"]),
+            row["description"],
+            Money(Decimal(row["amount"]), Currency(row["currency"])),
+            date.fromisoformat(row["due_date"]) if row["due_date"] else None,
+            row["lifecycle_status"]
+            if "lifecycle_status" in row.keys()
+            else row["status"],
+        )
 
     @staticmethod
     def _payment(row) -> Payment:
-        return Payment(UUID(row["id"]), UUID(row["tenant_id"]), UUID(row["charge_id"]), UUID(row["student_id"]), Money(Decimal(row["amount"]), Currency(row["currency"])), row["idempotency_key"], row["status"], UUID(row["recorded_by"]), datetime.fromisoformat(row["recorded_at"]), row["receipt_number"], row["receipt_status"] if "receipt_status" in row.keys() else "ISSUED")
+        return Payment(
+            UUID(row["id"]),
+            UUID(row["tenant_id"]),
+            UUID(row["charge_id"]),
+            UUID(row["student_id"]),
+            Money(Decimal(row["amount"]), Currency(row["currency"])),
+            row["idempotency_key"],
+            row["resolved_status"]
+            if "resolved_status" in row.keys()
+            else row["lifecycle_status"]
+            if "lifecycle_status" in row.keys()
+            else row["status"],
+            UUID(row["recorded_by"]),
+            datetime.fromisoformat(row["recorded_at"]),
+            row["receipt_number"],
+            row["receipt_status"] if "receipt_status" in row.keys() else "ISSUED",
+        )
 
     @staticmethod
     def _fee_reminder(row) -> FeeReminder:

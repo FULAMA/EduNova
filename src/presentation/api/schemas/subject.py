@@ -2,6 +2,7 @@ from uuid import UUID
 from datetime import date
 
 from pydantic import BaseModel, ConfigDict, Field
+from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 
 
 class SubjectInput(BaseModel):
@@ -32,6 +33,7 @@ class AcademicPeriodResponse(BaseModel):
     end_date: date
     academic_year_id: UUID | None = None
     academic_calendar_id: UUID | None = None
+    status: AcademicPeriodStatus
 
 
 class AcademicPeriodInput(BaseModel):

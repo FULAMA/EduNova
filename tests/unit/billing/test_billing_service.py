@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from src.billing.application.service import BillingService
+from src.billing.domain.entities import ChargeStatus, FeeTypeStatus, PaymentStatus
 from src.billing.domain.money import Currency
 from src.infrastructure.persistence.database import SQLiteDatabase
 from src.infrastructure.repositories.sqlite_billing_repository import SQLiteBillingRepository
@@ -47,6 +48,89 @@ def test_rejects_currency_mismatch_and_overpayment():
 
     with pytest.raises(ValueError, match="solde"):
         service.record_payment(TENANT, charge.id, Decimal("100.01"), Currency.CDF, "cdf-1", uuid4())
+
+
+def test_charge_and_payment_lifecycles_are_persisted_and_audited():
+    service, student_id = service_with_student()
+    actor_id = uuid4()
+    charge = service.create_charge(
+        TENANT, student_id, "Frais scolaires", Decimal("100.00"), Currency.USD, None
+    )
+
+    first = service.record_payment(
+        TENANT, charge.id, Decimal("40.00"), Currency.USD, "lifecycle-1",
+        actor_id, "CASHIER",
+    )
+    assert service.summary(TENANT, student_id).charges[0].status is ChargeStatus.PARTIALLY_PAID
+    assert first.status is PaymentStatus.CONFIRMED
+
+    second = service.record_payment(
+        TENANT, charge.id, Decimal("60.00"), Currency.USD, "lifecycle-2",
+        actor_id, "CASHIER",
+    )
+    assert service.summary(TENANT, student_id).charges[0].status is ChargeStatus.SETTLED
+
+    service.reverse_payment(
+        TENANT, second.id, "Correction de saisie", actor_id, "ACCOUNTANT"
+    )
+    summary = service.summary(TENANT, student_id)
+    assert summary.charges[0].status is ChargeStatus.PARTIALLY_PAID
+    assert summary.payments[1].status is PaymentStatus.CORRECTED
+    retry = service.record_payment(
+        TENANT, charge.id, Decimal("60.00"), Currency.USD, "lifecycle-2",
+        actor_id, "CASHIER",
+    )
+    assert retry.status is PaymentStatus.CORRECTED
+
+    with service._repository._database.connect() as connection:
+        events = connection.execute(
+            "SELECT aggregate_type, from_status, to_status FROM lifecycle_audit_events "
+            "WHERE tenant_id = ? ORDER BY occurred_at, rowid",
+            (str(TENANT),),
+        ).fetchall()
+    assert [(event["aggregate_type"], event["to_status"]) for event in events] == [
+        ("CHARGE", "PARTIALLY_PAID"),
+        ("PAYMENT", "CONFIRMED"),
+        ("CHARGE", "SETTLED"),
+        ("PAYMENT", "CONFIRMED"),
+        ("CHARGE", "PARTIALLY_PAID"),
+        ("PAYMENT", "CORRECTED"),
+    ]
+
+
+def test_fee_type_persisted_lifecycle_uses_canonical_status_and_audit():
+    service, _ = service_with_student()
+    actor_id = uuid4()
+    fee = service.create_fee_type(
+        TENANT, "Travaux", "Travaux pratiques", "ACTIVITY",
+        Decimal("75.00"), Currency.CDF, None, "STUDENT", actor_id,
+    )
+
+    active = service.change_fee_type_status(
+        TENANT, fee.id, "PUBLISHED", actor_id, "DIRECTION"
+    )
+    superseded = service.change_fee_type_status(
+        TENANT, fee.id, "ARCHIVED", actor_id, "DIRECTION"
+    )
+
+    assert active.status is FeeTypeStatus.ACTIVE
+    assert superseded.status is FeeTypeStatus.SUPERSEDED
+    assert superseded.version == 3
+    with service._repository._database.connect() as connection:
+        states = connection.execute(
+            "SELECT lifecycle_status FROM billing_fee_types WHERE id = ?",
+            (str(fee.id),),
+        ).fetchone()
+        events = connection.execute(
+            "SELECT from_status, to_status, actor_role FROM lifecycle_audit_events "
+            "WHERE aggregate_id = ? ORDER BY occurred_at, rowid",
+            (str(fee.id),),
+        ).fetchall()
+    assert states["lifecycle_status"] == "SUPERSEDED"
+    assert [(event["from_status"], event["to_status"], event["actor_role"]) for event in events] == [
+        ("DRAFT", "ACTIVE", "DIRECTION"),
+        ("ACTIVE", "SUPERSEDED", "DIRECTION"),
+    ]
 
 
 def test_rejects_cross_tenant_student_and_charge_access():

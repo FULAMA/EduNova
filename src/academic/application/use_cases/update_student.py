@@ -24,12 +24,16 @@ class UpdateStudent:
         last_name: str,
         email: str | None = None,
         phone: str | None = None,
-        active: bool = True,
+        active: bool | None = None,
         registration_number: str | None = None,
     ) -> StudentSummary:
         existing = self._repository.get_by_id_and_tenant(student_id, tenant_id)
         if existing is None:
             raise LookupError("Eleve introuvable.")
+        if active is not None and active != existing.active:
+            raise ValueError(
+                "Le statut d'un élève doit être modifié par une transition dédiée."
+            )
 
         clean_reg = _optional_text(registration_number)
         if clean_reg:
@@ -45,7 +49,7 @@ class UpdateStudent:
             email=_optional_text(email),
             phone=_optional_text(phone),
             registration_number=clean_reg,
-            active=active,
+            active=existing.active,
         )
         self._repository.update(student)
         return StudentSummary(

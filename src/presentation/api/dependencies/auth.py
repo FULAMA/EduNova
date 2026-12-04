@@ -136,6 +136,10 @@ def get_tenant_context(
 def require_role(*allowed_roles: str):
     if not allowed_roles:
         raise ValueError("Au moins un role est requis.")
+    normalized_allowed_roles = {
+        "PROF" if role.strip().upper() == "TEACHER" else role.strip().upper()
+        for role in allowed_roles
+    }
 
     def role_dependency(
         current_user: AuthenticatedUser = Depends(get_current_user),
@@ -155,7 +159,8 @@ def require_role(*allowed_roles: str):
                 detail="Acces tenant refuse.",
             )
 
-        if membership.role not in allowed_roles:
+        membership_role = getattr(membership.role, "value", membership.role)
+        if membership_role not in normalized_allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Acces interdit.",

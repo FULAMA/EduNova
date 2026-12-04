@@ -21,7 +21,7 @@ from src.presentation.api.dependencies import (
 from src.academic.application.use_cases.list_student_academic_periods import (
     ListStudentAcademicPeriods,
 )
-from src.presentation.api.dependencies.auth import get_current_user, require_role
+from src.presentation.api.dependencies.auth import get_active_membership_role, get_current_user, require_role
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.presentation.api.schemas.academic_record import (
     AcademicRecordResponse,
@@ -224,7 +224,7 @@ class ValidateDeliberationRequest(BaseModel):
 @router.post(
     "/deliberations/{deliberation_id}/validate",
     response_model=DeliberationResponse,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def validate_deliberation(
     deliberation_id: UUID,
@@ -232,6 +232,7 @@ def validate_deliberation(
     use_case: ValidateDeliberation = Depends(get_validate_deliberation_use_case),
     tenant_context: TenantContext = Depends(get_tenant_context),
     current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
 ) -> DeliberationResponse:
     try:
         result = use_case.execute(
@@ -239,6 +240,7 @@ def validate_deliberation(
             deliberation_id,
             data.expected_version,
             current_user.id,
+            actor_role,
         )
     except DeliberationConcurrencyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc

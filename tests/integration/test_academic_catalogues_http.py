@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
@@ -9,6 +9,9 @@ from src.presentation.api.container import ApplicationContainer
 from tests.support.security import TEST_JWT_SECRET
 from tests.support.tenant import TEST_TENANT_ID, seed_membership
 from src.academic.domain.entities.academic_class import AcademicClass
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
+    SQLiteLifecycleAuditRepository,
+)
 from src.infrastructure.repositories.sqlite_academic_class_repository import SQLiteAcademicClassRepository
 
 
@@ -47,6 +50,7 @@ def test_admin_manages_subjects_and_reads_tenant_periods():
     assert client.get("/academic-catalogues/periods").json() == [{
         "id": str(period_id), "name": "Trimestre 1",
         "start_date": "2026-09-01", "end_date": "2026-12-20",
+        "status": "DRAFT",
     }]
 
     changed = client.put(f"/academic-catalogues/subjects/{subject_id}", json={
@@ -88,7 +92,7 @@ def create_calendar(client, name: str = "Calendrier principal"):
 
 
 def test_period_creation_requires_tenant_year_and_dates_inside_school_year():
-    client, _, _ = client_for()
+    client, container, _ = client_for()
     calendar_id = create_calendar(client)
     year = client.post("/academic-years", json={
         "label": "2026-2027", "start_date": "2026-09-01", "end_date": "2027-06-30",
@@ -100,6 +104,24 @@ def test_period_creation_requires_tenant_year_and_dates_inside_school_year():
     })
     assert period.status_code == 201
     assert period.json()["academic_year_id"] == year.json()["id"]
+    period_id = period.json()["id"]
+    activated = client.post(
+        f"/academic-catalogues/periods/{period_id}/activate"
+    )
+    assert activated.status_code == 200
+    assert activated.json()["status"] == "ACTIVE"
+    closed = client.post(f"/academic-catalogues/periods/{period_id}/close")
+    assert closed.status_code == 200
+    assert closed.json()["status"] == "CLOSED"
+    events = SQLiteLifecycleAuditRepository(container._database).list_for_aggregate(
+        "ACADEMIC_PERIOD",
+        UUID(period_id),
+        TEST_TENANT_ID,
+    )
+    assert [event.to_status for event in events] == ["ACTIVE", "CLOSED"]
+    assert client.post(
+        f"/academic-catalogues/periods/{period_id}/activate"
+    ).status_code == 400
     assert client.post("/academic-catalogues/periods", json={
         "academic_year_id": str(uuid4()), "academic_calendar_id": calendar_id, "name": "Autre tenant",
         "start_date": "2026-09-01", "end_date": "2026-12-20",
@@ -139,6 +161,9 @@ def test_academic_record_returns_real_subject_and_period_labels():
     })
     assert created_period.status_code == 201
     period_id = created_period.json()["id"]
+    assert client.post(
+        f"/academic-catalogues/periods/{period_id}/activate"
+    ).status_code == 200
     assert client.post(f"/classes/{class_id}/subjects", json={"subject_id": subject["id"], "coefficient": 3}).status_code == 201
     assert client.post("/academic-records", json={
         "student_id": str(student_id), "academic_period_id": str(period_id), "total_credits": 30,

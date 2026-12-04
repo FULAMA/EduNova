@@ -16,7 +16,7 @@ from src.presentation.api.dependencies import (
     get_publish_report_card_use_case,
     get_student_portal_profile_use_case,
 )
-from src.presentation.api.dependencies.auth import get_current_user, get_tenant_context, require_role
+from src.presentation.api.dependencies.auth import get_active_membership_role, get_current_user, get_tenant_context, require_role
 from src.presentation.api.schemas.report_card import PrepareReportCardRequest, ReportCardResponse
 from src.academic.application.interfaces.report_card_renderer import ReportCardRenderer
 from src.shared.application.context.tenant_context import TenantContext
@@ -72,9 +72,17 @@ def publish_report_card(
     use_case: PublishReportCard = Depends(get_publish_report_card_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
     current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
 ) -> ReportCardResponse:
     try:
-        return _response(use_case.execute(tenant.tenant_id, report_card_id, current_user.id))
+        return _response(
+            use_case.execute(
+                tenant.tenant_id,
+                report_card_id,
+                current_user.id,
+                actor_role,
+            )
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

@@ -13,7 +13,10 @@ from src.academic.domain.events.subject_result_added import SubjectResultAdded
 from src.shared.application.events.event_handler import EventHandler
 from src.shared.domain.events.domain_event import DomainEvent
 from src.academic.domain.entities.academic_year import AcademicYear, AcademicYearStatus
-from src.academic.domain.entities.academic_period import AcademicPeriod
+from src.academic.domain.entities.academic_period import (
+    AcademicPeriod,
+    AcademicPeriodStatus,
+)
 from src.academic.domain.entities.academic_class import AcademicClass
 from src.academic.domain.entities.class_subject import ClassSubject
 from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
@@ -35,7 +38,8 @@ def seed_eligible_context(container, user_id, student_id, period_id, subject_cou
     ))
     SQLiteAcademicClassRepository(container._database).save(AcademicClass(class_id, TEST_TENANT_ID, "6e"))
     SQLiteAcademicPeriodRepository(container._database).save(AcademicPeriod(
-        period_id, TEST_TENANT_ID, "Trimestre 1", date(2026, 9, 1), date(2026, 12, 20), year_id,
+        period_id, TEST_TENANT_ID, "Trimestre 1", date(2026, 9, 1),
+        date(2026, 12, 20), year_id, AcademicPeriodStatus.ACTIVE,
     ))
     now = datetime.now(timezone.utc)
     SQLiteStudentAssignmentRepository(container._database).save(StudentAssignment(
@@ -374,7 +378,7 @@ def test_academic_record_validation_correction_and_version_conflict():
         },
     )
     assert corrected.status_code == 200
-    assert corrected.json()["status"] == "VALIDATED"
+    assert corrected.json()["status"] == "DRAFT"
     assert corrected.json()["version"] == 3
 
     history = client.get(

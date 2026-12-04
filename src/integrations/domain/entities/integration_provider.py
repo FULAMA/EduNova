@@ -4,9 +4,15 @@ Integration Provider Entity
 Represents an external service provider with configuration.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from enum import Enum
+from datetime import datetime
 from uuid import UUID
+
+from src.shared.domain.lifecycle import (
+    LifecycleAuditEvent,
+    create_lifecycle_event,
+)
 
 
 class ProviderName(Enum):
@@ -36,13 +42,13 @@ class ProviderType(Enum):
     ANALYTICS = "analytics"  # Analytics (PostHog)
 
 
-class ProviderStatus(Enum):
+class ProviderStatus(str, Enum):
     """Status of an integration provider."""
     
-    DISABLED = "disabled"
-    ENABLED = "enabled"
-    SUSPENDED = "suspended"
-    ERROR = "error"
+    DISABLED = "DISABLED"
+    ENABLED = "ENABLED"
+    SUSPENDED = "SUSPENDED"
+    ERROR = "ERROR"
 
 
 @dataclass(frozen=True)
@@ -69,9 +75,116 @@ class IntegrationProvider:
     config: dict | None = None
     webhook_url: str | None = None
     webhook_secret: str | None = None
+    lifecycle_event: LifecycleAuditEvent | None = field(
+        default=None,
+        compare=False,
+        repr=False,
+    )
     
     def __post_init__(self) -> None:
         if not self.provider_name.strip():
             raise ValueError("Provider name cannot be empty.")
         if self.config is None:
             object.__setattr__(self, 'config', {})
+
+    def enable(
+        self,
+        actor_id: UUID,
+        actor_role: str,
+        *,
+        occurred_at: datetime | None = None,
+    ) -> "IntegrationProvider":
+        if self.provider_type is ProviderType.PAYMENT:
+            raise ValueError("Les fournisseurs de paiement externes sont désactivés en V1.")
+        if self.status not in {ProviderStatus.DISABLED, ProviderStatus.ERROR}:
+            raise ValueError("Seul un fournisseur désactivé ou en erreur peut être activé.")
+        return self._transition(
+            ProviderStatus.ENABLED,
+            actor_id,
+            actor_role,
+            occurred_at=occurred_at,
+        )
+
+    def suspend(
+        self,
+        actor_id: UUID,
+        actor_role: str,
+        reason: str,
+        *,
+        occurred_at: datetime | None = None,
+    ) -> "IntegrationProvider":
+        if self.status is not ProviderStatus.ENABLED:
+            raise ValueError("Seul un fournisseur activé peut être suspendu.")
+        return self._transition(
+            ProviderStatus.SUSPENDED,
+            actor_id,
+            actor_role,
+            reason=reason,
+            reason_required=True,
+            occurred_at=occurred_at,
+        )
+
+    def disable(
+        self,
+        actor_id: UUID,
+        actor_role: str,
+        *,
+        occurred_at: datetime | None = None,
+    ) -> "IntegrationProvider":
+        if self.status not in {
+            ProviderStatus.ENABLED,
+            ProviderStatus.SUSPENDED,
+            ProviderStatus.ERROR,
+        }:
+            raise ValueError("Le fournisseur est déjà désactivé.")
+        return self._transition(
+            ProviderStatus.DISABLED,
+            actor_id,
+            actor_role,
+            occurred_at=occurred_at,
+        )
+
+    def mark_error(
+        self,
+        system_actor_id: UUID,
+        reason: str,
+        *,
+        occurred_at: datetime | None = None,
+    ) -> "IntegrationProvider":
+        if self.status is not ProviderStatus.ENABLED:
+            raise ValueError("Seul un fournisseur activé peut passer en erreur.")
+        return self._transition(
+            ProviderStatus.ERROR,
+            system_actor_id,
+            "SYSTEM",
+            reason=reason,
+            reason_required=True,
+            allowed_roles=frozenset({"SYSTEM"}),
+            occurred_at=occurred_at,
+        )
+
+    def _transition(
+        self,
+        target: ProviderStatus,
+        actor_id: UUID,
+        actor_role: str,
+        *,
+        reason: str | None = None,
+        reason_required: bool = False,
+        allowed_roles: frozenset[str] = frozenset({"ADMIN"}),
+        occurred_at: datetime | None = None,
+    ) -> "IntegrationProvider":
+        event = create_lifecycle_event(
+            aggregate_type="INTEGRATION_PROVIDER",
+            aggregate_id=self.id,
+            tenant_id=self.tenant_id,
+            from_status=self.status.value,
+            to_status=target.value,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            allowed_roles=allowed_roles,
+            reason=reason,
+            reason_required=reason_required,
+            occurred_at=occurred_at,
+        )
+        return replace(self, status=target, lifecycle_event=event)

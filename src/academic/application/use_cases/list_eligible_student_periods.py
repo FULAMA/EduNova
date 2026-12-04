@@ -5,6 +5,7 @@ from src.academic.application.interfaces.academic_period_repository import Acade
 from src.academic.application.interfaces.academic_year_repository import AcademicYearRepository
 from src.academic.application.interfaces.student_academic_record_repository import StudentAcademicRecordRepository
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
+from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
 
 
@@ -36,6 +37,8 @@ class ListEligibleStudentPeriods:
         existing_period_ids = set(self._records.list_period_ids_by_student(student_id, tenant_id))
         result = []
         for period in self._periods.list_by_tenant(tenant_id):
+            if period.status is not AcademicPeriodStatus.ACTIVE:
+                continue
             if period.academic_year_id not in active_year_ids:
                 continue
             year = self._years.find_by_id(period.academic_year_id, tenant_id)

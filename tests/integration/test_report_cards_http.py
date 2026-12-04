@@ -128,9 +128,28 @@ def test_direction_role_can_prepare_publish_and_correct_report_card():
     assert published.json()["status"] == "ISSUED"
 
     # DIRECTION corrige le bulletin (BUL-TECH-02 validé)
+    correction_deliberation = SQLiteDeliberationRepository(container._database).save(
+        Deliberation(
+            student_id=student_id,
+            average=16,
+            failed_subjects=0,
+            decision=DeliberationDecision.ADMITTED,
+            tenant_id=TEST_TENANT_ID,
+            academic_period_id=period_id,
+            record_version=1,
+            id=uuid4(),
+            status="VALIDATED",
+            version=3,
+            created_by=direction.id,
+            created_at=datetime.now(timezone.utc),
+            validated_by=direction.id,
+            validated_at=datetime.now(timezone.utc),
+            previous_version_id=deliberation.id,
+        )
+    )
     corrected = direction_client.post(
         f"/report-cards/{rc_id}/correct",
-        json={"deliberation_id": str(deliberation.id)},
+        json={"deliberation_id": str(correction_deliberation.id)},
     )
     assert corrected.status_code == 200
     assert corrected.json()["status"] == "ISSUED"

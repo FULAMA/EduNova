@@ -5,7 +5,11 @@ from src.identity.application.interfaces.user_repository import (
     UserRepository,
 )
 from src.identity.domain.entities.user import User
+from src.identity.domain.entities.user import UserStatus
 from src.infrastructure.persistence.database import SQLiteDatabase
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
+    SQLiteLifecycleAuditRepository,
+)
 
 
 class SQLiteUserRepository(UserRepository):
@@ -19,6 +23,9 @@ class SQLiteUserRepository(UserRepository):
         connection: sqlite3.Connection | None = None,
     ) -> None:
         def _execute(conn: sqlite3.Connection) -> None:
+            lifecycle_status = user.status
+            if lifecycle_status is None:
+                raise RuntimeError("Le statut du compte n'a pas été initialisé.")
             existing = conn.execute(
                 """
                 SELECT id
@@ -37,10 +44,11 @@ class SQLiteUserRepository(UserRepository):
                         password_hash,
                         role,
                         is_active,
+                        lifecycle_status,
                         two_factor_enabled,
                         two_factor_secret
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         str(user.id),
@@ -48,6 +56,7 @@ class SQLiteUserRepository(UserRepository):
                         user.password_hash,
                         user.role,
                         int(user.is_active),
+                        lifecycle_status.value,
                         int(user.two_factor_enabled),
                         user.two_factor_secret,
                     ),
@@ -61,6 +70,7 @@ class SQLiteUserRepository(UserRepository):
                         password_hash = ?,
                         role = ?,
                         is_active = ?,
+                        lifecycle_status = ?,
                         two_factor_enabled = ?,
                         two_factor_secret = ?
                     WHERE id = ?
@@ -70,10 +80,17 @@ class SQLiteUserRepository(UserRepository):
                         user.password_hash,
                         user.role,
                         int(user.is_active),
+                        lifecycle_status.value,
                         int(user.two_factor_enabled),
                         user.two_factor_secret,
                         str(user.id),
                     ),
+                )
+
+            if user.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    user.lifecycle_event,
+                    conn,
                 )
 
         if connection is not None:
@@ -96,6 +113,7 @@ class SQLiteUserRepository(UserRepository):
                 password_hash,
                 role,
                 is_active,
+                lifecycle_status,
                 two_factor_enabled,
                 two_factor_secret
             FROM users
@@ -128,6 +146,7 @@ class SQLiteUserRepository(UserRepository):
                 password_hash,
                 role,
                 is_active,
+                lifecycle_status,
                 two_factor_enabled,
                 two_factor_secret
             FROM users
@@ -149,12 +168,16 @@ class SQLiteUserRepository(UserRepository):
 
     @staticmethod
     def _to_domain(row) -> User:
+        status = UserStatus(row["lifecycle_status"])
+        if not row["is_active"] and status is UserStatus.ACTIVE:
+            status = UserStatus.SUSPENDED
         return User(
             id=UUID(row["id"]),
             email=row["email"],
             password_hash=row["password_hash"],
             role=row["role"],
-            is_active=bool(row["is_active"]),
+            is_active=status.can_login,
+            status=status,
             two_factor_enabled=bool(
                 row["two_factor_enabled"]
             ),
