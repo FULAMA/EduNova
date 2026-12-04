@@ -10,6 +10,7 @@ from src.presentation.api.schemas.billing import (
     ArrearItemResponse,
     ArrearListResponse,
     BillingSummaryResponse,
+    CurrencyBalanceResponse,
     ChargeCreateRequest,
     ChargeResponse,
     PaymentCreateRequest,
@@ -172,7 +173,20 @@ def get_billing_summary(student_id: UUID, service: BillingService = Depends(get_
         summary = service.summary(tenant.tenant_id, student_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Eleve introuvable dans cet etablissement.") from exc
-    return BillingSummaryResponse(charges=[_charge_response(item) for item in summary.charges], payments=[_payment_response(item) for item in summary.payments])
+    balances = service.calculate_balances(summary)
+    return BillingSummaryResponse(
+        charges=[_charge_response(item) for item in summary.charges],
+        payments=[_payment_response(item) for item in summary.payments],
+        balances=[
+            CurrencyBalanceResponse(
+                currency=item.currency,
+                total_charged=item.total_charged,
+                total_paid=item.total_paid,
+                outstanding=item.outstanding,
+            )
+            for item in balances
+        ],
+    )
 
 
 @router.get("/fee-types", response_model=list[FeeTypeResponse], dependencies=_finance)
