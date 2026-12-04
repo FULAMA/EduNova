@@ -3,8 +3,15 @@ from uuid import UUID, uuid4
 
 from src.academic.application.interfaces.deliberation_repository import DeliberationRepository
 from src.academic.application.exceptions import DeliberationConcurrencyError
-from src.academic.domain.entities.deliberation import Deliberation, DeliberationDecision
+from src.academic.domain.entities.deliberation import (
+    Deliberation,
+    DeliberationDecision,
+    DeliberationStatus,
+)
 from src.infrastructure.persistence.database import SQLiteDatabase
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
+    SQLiteLifecycleAuditRepository,
+)
 
 
 class SQLiteDeliberationRepository(DeliberationRepository):
@@ -21,20 +28,35 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             status=deliberation.status, version=deliberation.version,
             created_by=deliberation.created_by, created_at=now,
             validated_by=deliberation.validated_by, validated_at=deliberation.validated_at,
+            rejected_by=deliberation.rejected_by, rejected_at=deliberation.rejected_at,
+            rejection_reason=deliberation.rejection_reason,
+            report_card_id=deliberation.report_card_id,
+            previous_version_id=deliberation.previous_version_id,
         )
         with self._database.connect() as connection:
             connection.execute("""INSERT INTO academic_deliberations
                 (id, tenant_id, student_id, academic_period_id, record_version, average,
                  failed_subjects, decision, status, version, created_by, created_at,
-                 validated_by, validated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
+                 validated_by, validated_at, lifecycle_status, rejected_by,
+                 rejected_at, rejection_reason, report_card_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
                     str(saved.id), str(saved.tenant_id), str(saved.student_id),
                     str(saved.academic_period_id), saved.record_version, saved.average,
-                    saved.failed_subjects, saved.decision.value, saved.status, saved.version,
+                    saved.failed_subjects, saved.decision.value, saved.status.value, saved.version,
                     str(saved.created_by), now.isoformat(),
                     str(saved.validated_by) if saved.validated_by else None,
                     saved.validated_at.isoformat() if saved.validated_at else None,
+                    saved.status.value,
+                    str(saved.rejected_by) if saved.rejected_by else None,
+                    saved.rejected_at.isoformat() if saved.rejected_at else None,
+                    saved.rejection_reason,
+                    str(saved.report_card_id) if saved.report_card_id else None,
                 ))
+            if saved.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    saved.lifecycle_event,
+                    connection,
+                )
         return saved
 
     def find_by_id(self, deliberation_id, tenant_id):
@@ -53,21 +75,54 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             tenant_id=UUID(row["tenant_id"]),
             academic_period_id=UUID(row["academic_period_id"]),
             record_version=row["record_version"], id=UUID(row["id"]),
-            status=row["status"], version=row["version"],
+            status=DeliberationStatus(
+                row["lifecycle_status"]
+                if "lifecycle_status" in row.keys()
+                else (
+                    "ISSUED" if row["status"] == "SUPERSEDED" else row["status"]
+                )
+            ),
+            version=row["version"],
             created_by=UUID(row["created_by"]),
             created_at=datetime.fromisoformat(row["created_at"]),
             validated_by=UUID(row["validated_by"]) if row["validated_by"] else None,
             validated_at=datetime.fromisoformat(row["validated_at"]) if row["validated_at"] else None,
+            rejected_by=UUID(row["rejected_by"]) if row["rejected_by"] else None,
+            rejected_at=datetime.fromisoformat(row["rejected_at"]) if row["rejected_at"] else None,
+            rejection_reason=row["rejection_reason"] if "rejection_reason" in row.keys() else None,
+            report_card_id=UUID(row["report_card_id"]) if row["report_card_id"] else None,
         )
 
-    def validate(self, deliberation_id, tenant_id, expected_version, actor_id):
+    def validate(
+        self,
+        deliberation_id,
+        tenant_id,
+        expected_version,
+        actor_id,
+        actor_role: str = "ADMIN",
+    ):
         validated_at = datetime.now(timezone.utc)
         with self._database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT * FROM academic_deliberations "
+                "WHERE id = ? AND tenant_id = ?",
+                (str(deliberation_id), str(tenant_id)),
+            ).fetchone()
+            if current is None:
+                raise DeliberationConcurrencyError(
+                    "La délibération est introuvable."
+                )
+            transitioned = self._from_row(current).validate(
+                actor_id,
+                actor_role,
+                validated_at,
+            )
             updated = connection.execute(
                 """
                 UPDATE academic_deliberations
                 SET status = 'VALIDATED', version = version + 1,
+                    lifecycle_status = 'VALIDATED',
                     validated_by = ?, validated_at = ?
                 WHERE id = ? AND tenant_id = ?
                   AND status = 'PREPARED' AND version = ?
@@ -80,6 +135,11 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             if updated.rowcount != 1:
                 raise DeliberationConcurrencyError(
                     "La délibération a déjà été validée ou modifiée."
+                )
+            if transitioned.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    transitioned.lifecycle_event,
+                    connection,
                 )
             row = connection.execute(
                 "SELECT * FROM academic_deliberations WHERE id = ? AND tenant_id = ?",

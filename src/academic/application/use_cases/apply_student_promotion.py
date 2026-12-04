@@ -7,7 +7,10 @@ from src.academic.application.interfaces.deliberation_repository import Delibera
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
 from src.academic.application.interfaces.student_academic_record_repository import StudentAcademicRecordRepository
 from src.academic.domain.entities.academic_year import AcademicYearStatus
-from src.academic.domain.entities.deliberation import DeliberationDecision
+from src.academic.domain.entities.deliberation import (
+    DeliberationDecision,
+    DeliberationStatus,
+)
 from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
 
 
@@ -37,7 +40,7 @@ class ApplyStudentPromotion:
         deliberation = self._deliberations.find_by_id(deliberation_id, tenant_id)
         if deliberation is None or deliberation.student_id != source.student_id:
             raise ValueError("Deliberation introuvable ou incompatible.")
-        if deliberation.status != "VALIDATED" or deliberation.decision is not DeliberationDecision.ADMITTED:
+        if deliberation.status is not DeliberationStatus.VALIDATED or deliberation.decision is not DeliberationDecision.ADMITTED:
             raise ValueError("La deliberation ne permet pas ce passage.")
         if self._records is not None:
             record = self._records.find_by_student_and_period(

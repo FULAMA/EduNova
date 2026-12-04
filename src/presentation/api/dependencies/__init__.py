@@ -29,6 +29,7 @@ from src.academic.application.use_cases.create_subject import CreateSubject
 from src.academic.application.use_cases.update_subject import UpdateSubject
 from src.academic.application.use_cases.list_academic_periods import ListAcademicPeriods
 from src.academic.application.use_cases.create_academic_period import CreateAcademicPeriod
+from src.academic.application.use_cases.change_academic_period_status import ChangeAcademicPeriodStatus
 from src.academic.application.use_cases.list_eligible_student_periods import ListEligibleStudentPeriods
 from src.academic.application.use_cases.list_eligible_student_subjects import ListEligibleStudentSubjects
 from src.academic.application.use_cases.list_academic_classes import ListAcademicClasses
@@ -215,6 +216,9 @@ def get_list_academic_periods_use_case() -> ListAcademicPeriods:
 
 def get_create_academic_period_use_case() -> CreateAcademicPeriod:
     return get_container().create_academic_period()
+
+def get_change_academic_period_status_use_case() -> ChangeAcademicPeriodStatus:
+    return get_container().change_academic_period_status()
 
 
 def get_list_eligible_student_periods_use_case() -> ListEligibleStudentPeriods:

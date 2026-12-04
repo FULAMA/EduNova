@@ -1,10 +1,15 @@
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import Enum
 import hashlib
 import json
 from typing import Any
 from uuid import UUID
+
+from src.shared.domain.lifecycle import (
+    LifecycleAuditEvent,
+    create_lifecycle_event,
+)
 
 
 class ReportCardStatus(str, Enum):
@@ -30,6 +35,11 @@ class ReportCard:
     issued_at: datetime | None = None
     issued_by: UUID | None = None
     previous_report_card_id: UUID | None = None
+    lifecycle_event: LifecycleAuditEvent | None = field(
+        default=None,
+        compare=False,
+        repr=False,
+    )
 
     def __post_init__(self) -> None:
         for value, label in (
@@ -53,14 +63,56 @@ class ReportCard:
         ):
             raise ValueError("Un bulletin emis doit avoir un auteur et une date.")
 
-    def publish(self, actor_id: UUID, published_at: datetime) -> "ReportCard":
+    def publish(
+        self,
+        actor_id: UUID,
+        published_at: datetime,
+        actor_role: str = "ADMIN",
+    ) -> "ReportCard":
         if self.status is not ReportCardStatus.DRAFT:
             raise ValueError("Seul un bulletin prepare peut etre emis.")
+        event = create_lifecycle_event(
+            aggregate_type="REPORT_CARD",
+            aggregate_id=self.id or self.deliberation_id,
+            tenant_id=self.tenant_id,
+            from_status=self.status.value,
+            to_status=ReportCardStatus.ISSUED.value,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            allowed_roles=frozenset({"ADMIN", "DIRECTION"}),
+            occurred_at=published_at,
+        )
         return replace(
             self,
             status=ReportCardStatus.ISSUED,
             issued_at=published_at,
             issued_by=actor_id,
+            lifecycle_event=event,
+        )
+
+    def supersede(
+        self,
+        actor_id: UUID,
+        actor_role: str,
+        superseded_at: datetime,
+    ) -> "ReportCard":
+        if self.status is not ReportCardStatus.ISSUED:
+            raise ValueError("Seul un bulletin emis peut etre remplace.")
+        event = create_lifecycle_event(
+            aggregate_type="REPORT_CARD",
+            aggregate_id=self.id or self.deliberation_id,
+            tenant_id=self.tenant_id,
+            from_status=self.status.value,
+            to_status=ReportCardStatus.SUPERSEDED.value,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            allowed_roles=frozenset({"ADMIN", "DIRECTION"}),
+            occurred_at=superseded_at,
+        )
+        return replace(
+            self,
+            status=ReportCardStatus.SUPERSEDED,
+            lifecycle_event=event,
         )
 
     @staticmethod

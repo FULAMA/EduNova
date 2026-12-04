@@ -28,8 +28,21 @@ class FakeDeliberations:
     def find_by_id(self, deliberation_id, tenant_id):
         return self.deliberation if tenant_id == TENANT_ID else None
 
-    def validate(self, deliberation_id, tenant_id, expected_version, actor_id):
-        self.validated = (deliberation_id, tenant_id, expected_version, actor_id)
+    def validate(
+        self,
+        deliberation_id,
+        tenant_id,
+        expected_version,
+        actor_id,
+        actor_role="ADMIN",
+    ):
+        self.validated = (
+            deliberation_id,
+            tenant_id,
+            expected_version,
+            actor_id,
+            actor_role,
+        )
         return Deliberation(
             **{
                 **self.deliberation.__dict__,
@@ -74,7 +87,11 @@ def test_validate_deliberation_records_actor_and_increments_version():
     assert result.version == 2
     assert result.validated_by == actor_id
     assert deliberations.validated == (
-        deliberations.deliberation.id, TENANT_ID, 1, actor_id
+        deliberations.deliberation.id,
+        TENANT_ID,
+        1,
+        actor_id,
+        "ADMIN",
     )
 
 

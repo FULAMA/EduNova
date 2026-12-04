@@ -57,45 +57,7 @@ class DummyTwoFactorService(TwoFactorService):
 def setup_auth_environment(tmp_path):
     db_path = str(tmp_path / "test_auth_resolution.db")
     database = SQLiteDatabase(db_path)
-    with database.connect() as conn:
-        conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS tenants (
-                id TEXT PRIMARY KEY,
-                name TEXT NOT NULL,
-                slug TEXT NOT NULL UNIQUE,
-                active INTEGER NOT NULL
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id TEXT PRIMARY KEY,
-                email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                role TEXT NOT NULL,
-                is_active INTEGER NOT NULL,
-                two_factor_enabled INTEGER NOT NULL,
-                two_factor_secret TEXT
-            )
-            """
-        )
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS memberships (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                tenant_id TEXT NOT NULL,
-                role TEXT NOT NULL,
-                active INTEGER NOT NULL,
-                UNIQUE (user_id, tenant_id),
-                FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-                FOREIGN KEY (tenant_id) REFERENCES tenants (id) ON DELETE CASCADE
-            )
-            """
-        )
+    database.initialize()
 
     tenant_repo = SQLiteTenantRepository(database)
     user_repo = SQLiteUserRepository(database)

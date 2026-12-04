@@ -13,6 +13,8 @@ from src.academic.application.interfaces.academic_period_repository import Acade
 from src.academic.application.interfaces.class_subject_repository import ClassSubjectRepository
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
 from src.academic.application.interfaces.subject_repository import SubjectRepository
+from src.academic.application.interfaces.student_repository import StudentRepository
+from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
 from src.academic.domain.policies.academic_policy import AcademicPolicy
 from src.academic.domain.events.subject_result_added import SubjectResultAdded
@@ -30,6 +32,7 @@ class AddSubjectResult:
         periods: AcademicPeriodRepository,
         class_subjects: ClassSubjectRepository,
         subjects: SubjectRepository,
+        students: StudentRepository,
         policy: AcademicPolicy | None = None,
     ):
         self._repository = repository
@@ -38,12 +41,19 @@ class AddSubjectResult:
         self._periods = periods
         self._class_subjects = class_subjects
         self._subjects = subjects
+        self._students = students
         self._policy = policy or AcademicPolicy()
 
     def execute(
         self,
         request: AddSubjectResultRequest,
     ) -> AddSubjectResultResponse:
+        student = self._students.get_by_id_and_tenant(
+            request.student_id,
+            request.tenant_id,
+        )
+        if student is None or not student.active:
+            raise ValueError("Un eleve inactif ne peut pas recevoir de nouvelles notes.")
 
         record = self._repository.find_by_student_and_period(
             request.student_id,
@@ -99,6 +109,8 @@ class AddSubjectResult:
         period = self._periods.find_by_id(request.academic_period_id, request.tenant_id)
         if period is None or period.academic_year_id is None:
             raise ValueError("Cette periode historique n'est pas eligible a une nouvelle saisie.")
+        if period.status is not AcademicPeriodStatus.ACTIVE:
+            raise ValueError("Cette periode n'est pas active et ne peut pas recevoir de nouvelles notes.")
 
         assignment = next((
             item for item in self._assignments.list_by_student(request.student_id, request.tenant_id)

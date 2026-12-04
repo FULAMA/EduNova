@@ -125,6 +125,7 @@ from src.academic.application.use_cases.list_academic_classes import ListAcademi
 from src.academic.application.use_cases.create_academic_year import CreateAcademicYear
 from src.academic.application.use_cases.list_academic_years import ListAcademicYears
 from src.academic.application.use_cases.change_academic_year_status import ChangeAcademicYearStatus
+from src.academic.application.use_cases.change_academic_period_status import ChangeAcademicPeriodStatus
 from src.academic.application.use_cases.create_student_assignment import CreateStudentAssignment
 from src.academic.application.use_cases.list_student_assignments import ListStudentAssignments
 from src.academic.application.use_cases.change_student_assignment_status import ChangeStudentAssignmentStatus
@@ -610,6 +611,9 @@ class ApplicationContainer:
     def create_academic_period(self) -> CreateAcademicPeriod:
         return CreateAcademicPeriod(self._academic_period_repository(), self._academic_year_repository())
 
+    def change_academic_period_status(self) -> ChangeAcademicPeriodStatus:
+        return ChangeAcademicPeriodStatus(self._academic_period_repository())
+
     def list_eligible_student_periods(self) -> ListEligibleStudentPeriods:
         return ListEligibleStudentPeriods(
             self._student_assignment_repository(), self._academic_period_repository(),
@@ -632,7 +636,10 @@ class ApplicationContainer:
         return ListAcademicYears(self._academic_year_repository())
 
     def change_academic_year_status(self) -> ChangeAcademicYearStatus:
-        return ChangeAcademicYearStatus(self._academic_year_repository())
+        return ChangeAcademicYearStatus(
+            self._academic_year_repository(),
+            self._academic_period_repository(),
+        )
 
     def create_student_assignment(self) -> CreateStudentAssignment:
         return CreateStudentAssignment(
@@ -663,6 +670,7 @@ class ApplicationContainer:
             periods=self._academic_period_repository(),
             class_subjects=self._class_subject_repository(),
             subjects=self._subject_repository(),
+            students=self._student_repository(),
         )
 
     def create_academic_record(
@@ -672,6 +680,7 @@ class ApplicationContainer:
             self._student_academic_record_repository(),
             assignments=self._student_assignment_repository(),
             periods=self._academic_period_repository(),
+            students=self._student_repository(),
         )
 
     def validate_academic_record(self) -> ValidateAcademicRecord:

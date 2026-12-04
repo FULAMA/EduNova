@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 import pytest
@@ -68,6 +69,8 @@ def test_promotion_rejects_a_deliberation_for_an_obsolete_record():
         tenant_id=TENANT_ID,
         record_version=2,
         status="VALIDATED",
+        validated_by=uuid4(),
+        validated_at=datetime.now(timezone.utc),
     )
     records = SimpleNamespace(
         find_by_student_and_period=lambda student, period, tenant: SimpleNamespace(version=3)
@@ -99,6 +102,8 @@ def test_promotion_rejects_the_source_year_as_target():
         decision=DeliberationDecision.ADMITTED,
         tenant_id=TENANT_ID,
         status="VALIDATED",
+        validated_by=uuid4(),
+        validated_at=datetime.now(timezone.utc),
     )
     use_case = ApplyStudentPromotion(
         FakeAssignments(source),
@@ -125,6 +130,8 @@ def test_promotion_requires_an_active_source_assignment():
         decision=DeliberationDecision.ADMITTED,
         tenant_id=TENANT_ID,
         status="VALIDATED",
+        validated_by=uuid4(),
+        validated_at=datetime.now(timezone.utc),
     )
     use_case = ApplyStudentPromotion(
         FakeAssignments(source),

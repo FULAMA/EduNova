@@ -224,7 +224,7 @@ class ValidateDeliberationRequest(BaseModel):
 @router.post(
     "/deliberations/{deliberation_id}/validate",
     response_model=DeliberationResponse,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def validate_deliberation(
     deliberation_id: UUID,
@@ -239,6 +239,7 @@ def validate_deliberation(
             deliberation_id,
             data.expected_version,
             current_user.id,
+            current_user.role,
         )
     except DeliberationConcurrencyError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc

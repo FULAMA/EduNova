@@ -265,6 +265,8 @@ def test_promotion_uses_real_route_repositories_and_is_idempotent():
         record_version=1,
         status="VALIDATED",
         created_by=user.id,
+        validated_by=user.id,
+        validated_at=now,
     ))
 
     payload = {
