@@ -151,6 +151,7 @@ def make_identity(email="admin@edunova.com", verified=True):
 
 def test_google_login_returns_tokens_for_existing_member():
     user = make_user()
+    user.role = "CASHIER"
     use_case = build_use_case(user, make_identity())
 
     result = use_case.execute(

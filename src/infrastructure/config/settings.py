@@ -110,7 +110,7 @@ class Settings:
         access_token_expire_minutes = int(
             os.getenv(
                 "EDUNOVA_ACCESS_TOKEN_EXPIRE_MINUTES",
-                "15",
+                "60",
             )
         )
 

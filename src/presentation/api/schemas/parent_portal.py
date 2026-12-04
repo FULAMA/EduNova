@@ -19,6 +19,8 @@ class ParentStudentLinkResponse(BaseModel):
     relationship_type: str
     created_by: UUID
     created_at: datetime
+    status: str = "PENDING"
+    is_primary: bool = False
 
 
 class ParentChildResponse(BaseModel):

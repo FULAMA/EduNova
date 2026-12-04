@@ -76,9 +76,8 @@ def create_student(
             data.phone,
             data.registration_number,
         )
-        return StudentCreatedResponse(
-            **_student_response(student).model_dump(),
-            potential_duplicates=[
+        payload = _student_response(student).model_dump()
+        payload["potential_duplicates"] = [
                 {
                     "id": candidate.id,
                     "first_name": candidate.first_name,
@@ -86,8 +85,8 @@ def create_student(
                     "registration_number": candidate.registration_number,
                 }
                 for candidate in student.potential_duplicates
-            ],
-        )
+            ]
+        return StudentCreatedResponse(**payload)
     except ValueError as exc:
         status_code = status.HTTP_409_CONFLICT if "matricule" in str(exc).lower() else status.HTTP_400_BAD_REQUEST
         raise HTTPException(

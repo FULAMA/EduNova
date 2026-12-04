@@ -4,8 +4,10 @@ from uuid import uuid4
 import pytest
 
 from src.academic.domain.entities.attendance import (
+    AbsenceJustificationStatus,
     Attendance,
     AttendanceStatus,
+    MakeUpStatus,
 )
 
 
@@ -92,3 +94,23 @@ def test_present_student_cannot_have_justified_absence():
             status=AttendanceStatus.PRESENT,
             justified=True,
         )
+
+
+def test_absence_can_be_pending_justification_and_scheduled_make_up():
+    attendance = Attendance(
+        id=uuid4(),
+        tenant_id=uuid4(),
+        student_id=uuid4(),
+        academic_class_id=uuid4(),
+        academic_year_id=uuid4(),
+        academic_period_id=uuid4(),
+        attendance_date=date.today(),
+        status=AttendanceStatus.ABSENT,
+        justification_status=AbsenceJustificationStatus.PENDING,
+        justification_reason="Certificat en attente",
+        make_up_status=MakeUpStatus.SCHEDULED,
+        make_up_due_date=date.today(),
+    )
+
+    assert attendance.justification_status is AbsenceJustificationStatus.PENDING
+    assert attendance.make_up_status is MakeUpStatus.SCHEDULED

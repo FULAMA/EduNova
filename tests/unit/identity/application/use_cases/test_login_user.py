@@ -108,7 +108,7 @@ def create_tenant_environment(user):
     return FakeMembershipRepository(membership), FakeTenantRepository(tenant)
 
 
-def test_login_without_2fa_returns_tokens():
+def test_login_without_2fa_is_blocked_for_privileged_admin():
     user = User(
         id=uuid4(),
         email="admin@edunova.com",
@@ -128,18 +128,14 @@ def test_login_without_2fa_returns_tokens():
         jwt_service=FakeJwtService(),
     )
 
-    result = use_case.execute(
-        LoginUserRequest(
-            email="admin@edunova.com",
-            password="EduNova@2026",
-            tenant_id=TEST_TENANT_ID,
+    with pytest.raises(ValueError, match="MFA obligatoire"):
+        use_case.execute(
+            LoginUserRequest(
+                email="admin@edunova.com",
+                password="EduNova@2026",
+                tenant_id=TEST_TENANT_ID,
+            )
         )
-    )
-    assert result.authenticated is True
-    assert result.two_factor_required is False
-    assert result.two_factor_token is None
-    assert result.access_token == "access-token"
-    assert result.refresh_token == "refresh-token"
 
 
 def test_login_with_2fa_returns_pending_token():

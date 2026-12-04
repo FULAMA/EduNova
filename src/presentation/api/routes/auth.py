@@ -266,6 +266,12 @@ def login_user(
                 detail="Acces tenant refuse.",
             ) from exc
 
+        if str(exc) == "MFA obligatoire pour ce role.":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=str(exc),
+            ) from exc
+
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
@@ -322,6 +328,11 @@ def select_tenant(
                 detail=err_msg,
             )
         if err_msg == "Acces tenant refuse.":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=err_msg,
+            )
+        if err_msg == "MFA obligatoire pour ce role.":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=err_msg,
@@ -534,7 +545,7 @@ def logout_user(
 def enable_two_factor(
     user_id: UUID,
     use_case: EnableTwoFactor = Depends(get_enable_two_factor_use_case),
-    current_user=Depends(require_role("ADMIN")),
+    current_user=Depends(require_role("ADMIN", "DIRECTION")),
     tenant_context=Depends(get_tenant_context),
 ):
     try:

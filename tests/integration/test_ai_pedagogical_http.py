@@ -226,6 +226,9 @@ def test_parent_portal_ai_summary_nominal_and_par_rel_06_guard():
     container.link_parent_student().execute(
         TEST_TENANT_ID, parent_user.id, student_id, "FATHER", admin_id,
     )
+    container.verify_parent_student_link().execute(
+        TEST_TENANT_ID, parent_user.id, student_id, admin_id,
+    )
 
     # 3. Après liaison : consultation réussie du résumé IA
     resp_linked = client_parent.get(f"/parent-portal/students/{student_id}/report-cards/{rc_id}/ai-summary")

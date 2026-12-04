@@ -24,6 +24,8 @@ _DUMMY_ARGON2_HASH = (
     "SGFB3LdEVBFkW6bbruLWXOfoigU/dBkQ7n5zDVX5a1k"
 )
 
+_PRIVILEGED_2FA_ROLES = frozenset({"ADMIN", "DIRECTION"})
+
 
 @dataclass(frozen=True)
 class TenantOptionDto:
@@ -142,6 +144,12 @@ class LoginUser:
             ):
                 raise ValueError("Acces tenant refuse.")
 
+            if (
+                membership.role in _PRIVILEGED_2FA_ROLES
+                and not user.two_factor_enabled
+            ):
+                raise ValueError("MFA obligatoire pour ce role.")
+
             if user.two_factor_enabled:
                 two_factor_token = (
                     self._jwt_service.create_two_factor_token(
@@ -197,6 +205,12 @@ class LoginUser:
         if len(active_options) == 1:
             # Mono-tenant: auto-select the unique active establishment
             membership, tenant = active_options[0]
+
+            if (
+                membership.role in _PRIVILEGED_2FA_ROLES
+                and not user.two_factor_enabled
+            ):
+                raise ValueError("MFA obligatoire pour ce role.")
 
             if user.two_factor_enabled:
                 two_factor_token = (

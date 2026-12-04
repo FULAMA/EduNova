@@ -11,6 +11,10 @@ interface PendingRecord {
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB n'est pas disponible dans cet environnement."));
+      return
+    }
     const request = indexedDB.open(DB_NAME, DB_VERSION)
 
     request.onupgradeneeded = (event) => {
@@ -99,8 +103,12 @@ export async function markAsSynced(ids: string[]): Promise<void> {
 }
 
 export async function getPendingCount(): Promise<number> {
-  const records = await getPendingRecords()
-  return records.length
+  try {
+    const records = await getPendingRecords()
+    return records.length
+  } catch {
+    return 0
+  }
 }
 
 export async function cacheStudents(

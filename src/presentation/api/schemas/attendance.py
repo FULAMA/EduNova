@@ -3,7 +3,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from src.academic.domain.entities.attendance import AttendanceStatus
+from src.academic.domain.entities.attendance import (
+    AbsenceJustificationStatus,
+    AttendanceStatus,
+    MakeUpStatus,
+)
 
 
 class AttendanceInput(BaseModel):
@@ -15,6 +19,10 @@ class AttendanceInput(BaseModel):
     attendance_date: date
     status: AttendanceStatus
     justified: bool = False
+    justification_status: AbsenceJustificationStatus = AbsenceJustificationStatus.NOT_APPLICABLE
+    justification_reason: str | None = None
+    make_up_status: MakeUpStatus = MakeUpStatus.NOT_REQUIRED
+    make_up_due_date: date | None = None
 
 
 class AttendanceRosterEntryResponse(BaseModel):
@@ -23,6 +31,10 @@ class AttendanceRosterEntryResponse(BaseModel):
     last_name: str
     status: AttendanceStatus | None
     justified: bool
+    justification_status: AbsenceJustificationStatus
+    justification_reason: str | None = None
+    make_up_status: MakeUpStatus
+    make_up_due_date: date | None = None
 
 
 class AttendanceResponse(BaseModel):
@@ -34,6 +46,10 @@ class AttendanceResponse(BaseModel):
     attendance_date: date
     status: AttendanceStatus
     justified: bool
+    justification_status: AbsenceJustificationStatus
+    justification_reason: str | None = None
+    make_up_status: MakeUpStatus
+    make_up_due_date: date | None = None
     recorded_by: UUID | None
     version: int
 
@@ -43,6 +59,10 @@ class AttendanceCorrectionInput(BaseModel):
     status: AttendanceStatus
     justified: bool = False
     expected_version: int
+    justification_status: AbsenceJustificationStatus = AbsenceJustificationStatus.NOT_APPLICABLE
+    justification_reason: str | None = None
+    make_up_status: MakeUpStatus = MakeUpStatus.NOT_REQUIRED
+    make_up_due_date: date | None = None
 
 
 class AttendanceStatisticsResponse(BaseModel):

@@ -150,8 +150,14 @@ def test_parent_portal_list_children():
     container.link_parent_student().execute(
         TEST_TENANT_ID, parent_user.id, student1, "MOTHER", admin.id,
     )
+    container.verify_parent_student_link().execute(
+        TEST_TENANT_ID, parent_user.id, student1, admin.id,
+    )
     container.link_parent_student().execute(
         TEST_TENANT_ID, parent_user.id, student2, "MOTHER", admin.id,
+    )
+    container.verify_parent_student_link().execute(
+        TEST_TENANT_ID, parent_user.id, student2, admin.id,
     )
 
     resp = client_parent.get("/parent-portal/students")
@@ -173,6 +179,9 @@ def test_parent_portal_access_child_report_cards_and_pdf():
 
     container.link_parent_student().execute(
         TEST_TENANT_ID, parent_user.id, student_id, "LEGAL_GUARDIAN", admin.id,
+    )
+    container.verify_parent_student_link().execute(
+        TEST_TENANT_ID, parent_user.id, student_id, admin.id,
     )
 
     # Création d'un bulletin ISSUED
@@ -236,7 +245,7 @@ def test_parent_portal_access_child_report_cards_and_pdf():
 def test_parent_portal_does_not_expose_billing_data():
     client_parent, _, _ = _make_client(role="PARENT")
     response = client_parent.get(f"/parent-portal/students/{uuid4()}/billing")
-    assert response.status_code == 404
+    assert response.status_code == 403
 
 def test_par_rel_06_unassociated_student_access_is_forbidden():
     client_parent, container, _ = _make_client(role="PARENT")

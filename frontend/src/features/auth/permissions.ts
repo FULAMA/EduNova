@@ -9,6 +9,7 @@ export type AppModule =
   | 'parent-portal'
   | 'student-portal'
   | 'teacher-portal'
+  | 'platform'
 
 const FINANCE_ROLES = ['ADMIN', 'DIRECTION', 'ACCOUNTANT', 'CASHIER'] as const
 const STUDENT_DIRECTORY_ROLES = ['ADMIN', 'DIRECTION'] as const
@@ -26,6 +27,9 @@ const MODULE_ROLES: Record<AppModule, readonly string[]> = {
   'student-portal': ['STUDENT'],
   'teacher-portal': ['PROF', 'TEACHER'],
   finance: FINANCE_ROLES,
+  // Miroir de _require_platform_admin (backend, routes/platform.py) :
+  // ADMIN/DIRECTION via membership, ou rôle plateforme PLATFORM_ADMIN.
+  platform: ['ADMIN', 'DIRECTION', 'PLATFORM_ADMIN'],
 }
 
 export function canAccess(role: string | undefined, module: AppModule): boolean {

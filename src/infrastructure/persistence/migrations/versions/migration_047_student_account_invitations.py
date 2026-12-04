@@ -5,6 +5,15 @@ version = "047"
 
 
 def upgrade(connection: Connection) -> None:
+    table_names = {
+        row[0]
+        for row in connection.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        )
+    }
+    if "users" not in table_names:
+        return
+
     columns = {row[1] for row in connection.execute("PRAGMA table_info(users)")}
     if "login_identifier" not in columns:
         connection.execute("ALTER TABLE users ADD COLUMN login_identifier TEXT")

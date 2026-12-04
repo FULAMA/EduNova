@@ -286,3 +286,78 @@ def test_grade_dispute_acceptance_does_not_silently_modify_grades():
         ).fetchone()
         assert rec["general_average"] == 10.0
         assert rec["version"] == 1
+
+
+def test_grade_dispute_acceptance_with_corrected_average_creates_new_record_version():
+    client_admin, container, student_id, period_id, subject_id = _make_academic_client(role="DIRECTION")
+
+    with container._database.connect() as conn:
+        conn.execute(
+            """INSERT INTO student_academic_records
+               (tenant_id, student_id, academic_period_id, general_average, failed_subjects,
+                credits_obtained, total_credits, version, status)
+               VALUES (?, ?, ?, 10.0, 1, 0.0, 30.0, 1, 'VALIDATED')""",
+            (str(TEST_TENANT_ID), str(student_id), str(period_id)),
+        )
+        conn.execute(
+            """INSERT INTO subject_results
+               (tenant_id, student_id, academic_period_id, subject_id, average, coefficient, position)
+               VALUES (?, ?, ?, ?, 10.0, 3.0, 0)""",
+            (
+                str(TEST_TENANT_ID),
+                str(student_id),
+                str(period_id),
+                str(subject_id),
+            ),
+        )
+
+    submit_resp = client_admin.post(
+        "/academic/disputes",
+        json={
+            "student_id": str(student_id),
+            "academic_period_id": str(period_id),
+            "subject_id": str(subject_id),
+            "reason": "La copie attribue une note superieure a celle saisie.",
+        },
+    )
+    assert submit_resp.status_code == 201
+    dispute_id = submit_resp.json()["id"]
+
+    resolve_resp = client_admin.post(
+        f"/academic/disputes/{dispute_id}/resolve",
+        json={
+            "decision": "ACCEPTED",
+            "resolution_notes": "Apres verification de la copie, la note corrigee est 16 sur 20.",
+            "corrected_subject_average": 16.0,
+            "expected_record_version": 1,
+        },
+    )
+    assert resolve_resp.status_code == 200, resolve_resp.text
+    assert resolve_resp.json()["corrected_record_version"] == 2
+
+    with container._database.connect() as conn:
+        record = conn.execute(
+            """SELECT general_average, failed_subjects, version
+               FROM student_academic_records
+               WHERE tenant_id = ? AND student_id = ? AND academic_period_id = ?""",
+            (str(TEST_TENANT_ID), str(student_id), str(period_id)),
+        ).fetchone()
+        subject = conn.execute(
+            """SELECT average
+               FROM subject_results
+               WHERE tenant_id = ? AND student_id = ? AND academic_period_id = ? AND subject_id = ?""",
+            (str(TEST_TENANT_ID), str(student_id), str(period_id), str(subject_id)),
+        ).fetchone()
+        history = conn.execute(
+            """SELECT operation, snapshot_json
+               FROM student_academic_record_history
+               WHERE tenant_id = ? AND student_id = ? AND academic_period_id = ?
+               ORDER BY id DESC LIMIT 1""",
+            (str(TEST_TENANT_ID), str(student_id), str(period_id)),
+        ).fetchone()
+
+    assert record["general_average"] == 16.0
+    assert record["failed_subjects"] == 0
+    assert record["version"] == 2
+    assert subject["average"] == 16.0
+    assert history["operation"] == "GRADE_DISPUTE_CORRECTED"

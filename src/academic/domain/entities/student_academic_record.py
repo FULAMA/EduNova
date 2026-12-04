@@ -122,6 +122,50 @@ class StudentAcademicRecord:
             version=self.version + 1,
         )
 
+    def replace_subject_result(
+        self,
+        subject_id,
+        average: float,
+        *,
+        policy: AcademicPolicy | None = None,
+        average_calculator: AcademicAverageCalculator | None = None,
+    ) -> "StudentAcademicRecord":
+        replaced = False
+        subject_results = []
+        for result in self.subject_results:
+            if result.subject_id == subject_id:
+                from src.academic.domain.value_objects.subject_result import SubjectResult
+                subject_results.append(
+                    SubjectResult(
+                        subject_id=subject_id,
+                        average=average,
+                        coefficient=result.coefficient,
+                    )
+                )
+                replaced = True
+            else:
+                subject_results.append(result)
+        if not replaced:
+            raise ValueError("La matière contestée est absente du dossier académique.")
+
+        general_average, failed_subjects = self.calculate_aggregates(
+            tuple(subject_results),
+            policy=policy,
+            average_calculator=average_calculator,
+        )
+        return StudentAcademicRecord(
+            tenant_id=self.tenant_id,
+            student_id=self.student_id,
+            academic_period_id=self.academic_period_id,
+            subject_results=tuple(subject_results),
+            general_average=general_average,
+            failed_subjects=failed_subjects,
+            credits_obtained=self.credits_obtained,
+            total_credits=self.total_credits,
+            status=self.status,
+            version=self.version + 1,
+        )
+
     @staticmethod
     def calculate_aggregates(
         subject_results: tuple[SubjectResult, ...],

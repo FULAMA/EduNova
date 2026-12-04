@@ -20,7 +20,9 @@ import {
 import type { AcademicPeriod, AcademicRecord, AcademicRecordHistory, Deliberation, EligibleSubject } from '../../types/student-detail.types'
 import type { Student } from '../../types/student.types'
 import { StudentAccountPanel } from '../../components/StudentAccountPanel'
+import { CertificateGeneratorPanel } from '../../../certificates/CertificateGeneratorPanel'
 import { StudentRiskAIDiagnosisPanel } from '../../../ai/components/StudentRiskAIDiagnosisPanel'
+import { StudentParentLinksPanel } from '../../components/StudentParentLinksPanel'
 
 import './StudentDetailPage.css'
 
@@ -399,6 +401,10 @@ function StudentDetailPage() {
       </header>
 
       <StudentAccountPanel studentId={student.id} />
+
+      <StudentParentLinksPanel studentId={student.id} />
+
+      <CertificateGeneratorPanel studentId={student.id} />
 
       <section className="student-detail-page__card">
         <header className="student-detail-page__card-header">

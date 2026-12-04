@@ -20,6 +20,7 @@ import ClassesPage from '../../features/classes/ClassesPage'
 import EnrollmentsPage from '../../features/enrollments/EnrollmentsPage'
 import AttendancePage from '../../features/attendance/AttendancePage'
 import FinancePage from '../../features/finance/FinancePage'
+import PlatformDashboardPage from '../../features/platform/PlatformDashboardPage'
 import { NotFoundPage } from '../../shared/components/NotFoundPage/NotFoundPage'
 import { HomePage } from './HomePage'
 
@@ -68,6 +69,10 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <HomePage /> },
+      {
+        path: 'platform',
+        element: guarded('platform', <PlatformDashboardPage />),
+      },
       { path: 'students', element: guarded('students', <StudentsPage />) },
       { path: 'students/:studentId', element: guarded('students', <StudentDetailPage />) },
       { path: 'academic-catalogues', element: guarded('academic-catalogues', <AcademicCataloguesPage />) },

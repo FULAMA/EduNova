@@ -51,5 +51,16 @@ class LinkParentStudent:
             relationship_type=relationship_type,
             created_by=actor_id,
         )
+        existing = self._link_repository.list_by_student(tenant_id, student_id)
+        link = ParentStudentLink(
+            tenant_id=link.tenant_id,
+            parent_user_id=link.parent_user_id,
+            student_id=link.student_id,
+            relationship_type=link.relationship_type,
+            created_by=link.created_by,
+            created_at=link.created_at,
+            status=link.status,
+            is_primary=not any(existing),
+        )
         self._link_repository.save(link)
         return link

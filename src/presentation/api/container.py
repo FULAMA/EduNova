@@ -78,6 +78,11 @@ from src.identity.application.interfaces.parent_student_link_repository import P
 from src.infrastructure.repositories.sqlite_parent_student_link_repository import SQLiteParentStudentLinkRepository
 from src.identity.application.use_cases.link_parent_student import LinkParentStudent
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
+from src.identity.application.use_cases.verify_parent_student_link import VerifyParentStudentLink
+from src.identity.application.use_cases.revoke_parent_student_link import RevokeParentStudentLink
+from src.academic.application.use_cases.manage_academic_governance import ManageAcademicGovernance
+from src.academic.application.interfaces.academic_governance_repository import AcademicGovernanceRepository
+from src.infrastructure.repositories.sqlite_academic_governance_repository import SQLiteAcademicGovernanceRepository
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
 from src.infrastructure.repositories.sqlite_teacher_assignment_repository import SQLiteTeacherAssignmentRepository
 from src.academic.application.use_cases.assign_teacher import AssignTeacher
@@ -319,7 +324,11 @@ class ApplicationContainer:
         return ListStudentAttendance(self._attendance_repository())
 
     def prepare_deliberation(self) -> PrepareDeliberation:
-        return PrepareDeliberation(self._student_academic_record_repository(), deliberations=SQLiteDeliberationRepository(self._database))
+        return PrepareDeliberation(
+            self._student_academic_record_repository(),
+            deliberations=SQLiteDeliberationRepository(self._database),
+            governance=self._academic_governance_repository(),
+        )
 
     def apply_student_promotion(self) -> ApplyStudentPromotion:
         return ApplyStudentPromotion(
@@ -374,7 +383,10 @@ class ApplicationContainer:
         return ReviewGradeDispute(self._grade_dispute_repository())
 
     def resolve_grade_dispute(self) -> ResolveGradeDispute:
-        return ResolveGradeDispute(self._grade_dispute_repository())
+        return ResolveGradeDispute(
+            self._grade_dispute_repository(),
+            self._student_academic_record_repository(),
+        )
 
     def list_grade_disputes(self) -> ListGradeDisputes:
         return ListGradeDisputes(self._grade_dispute_repository())
@@ -394,6 +406,18 @@ class ApplicationContainer:
             self._parent_student_link_repository(),
             self._student_repository(),
         )
+
+    def verify_parent_student_link(self) -> VerifyParentStudentLink:
+        return VerifyParentStudentLink(self._parent_student_link_repository())
+
+    def revoke_parent_student_link(self) -> RevokeParentStudentLink:
+        return RevokeParentStudentLink(self._parent_student_link_repository())
+
+    def _academic_governance_repository(self) -> AcademicGovernanceRepository:
+        return SQLiteAcademicGovernanceRepository(self._database)
+
+    def manage_academic_governance(self) -> ManageAcademicGovernance:
+        return ManageAcademicGovernance(self._academic_governance_repository())
 
     def _teacher_assignment_repository(self) -> TeacherAssignmentRepository:
         return SQLiteTeacherAssignmentRepository(self._database)

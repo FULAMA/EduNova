@@ -31,3 +31,28 @@ export async function suspendTenant(tenantId: string): Promise<void> {
 export async function activateTenant(tenantId: string): Promise<void> {
   await apiRequest<unknown>(`/platform/tenants/${encodeURIComponent(tenantId)}/activate`, { method: "POST", authenticated: true })
 }
+
+export type CreateTenantPayload = {
+  school_name: string
+  admin_name: string
+  email: string
+  password: string
+}
+
+export type CreatedTenant = {
+  tenant_id: string
+  tenant_name: string
+  tenant_slug: string
+  user_id: string
+  admin_name: string
+  email: string
+  role: string
+}
+
+export async function createTenant(payload: CreateTenantPayload): Promise<CreatedTenant> {
+  return apiRequest<CreatedTenant>("/platform/tenants", {
+    method: "POST",
+    authenticated: true,
+    body: JSON.stringify(payload),
+  })
+}

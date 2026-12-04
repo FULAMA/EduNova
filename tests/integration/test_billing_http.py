@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -148,4 +149,126 @@ def test_billing_rejects_invalid_amount_and_currency_mismatch():
     assert client.post("/billing/payments", json={
         "charge_id": charge["id"], "amount": "0", "currency": "CDF", "idempotency_key": "zero",
     }).status_code == 422
+
+
+def test_cash_closure_reconciles_confirmed_payments_and_is_immutable():
+    client, student_id = make_client(role="DIRECTION")
+    charge = client.post(
+        "/billing/charges",
+        json={
+            "student_id": str(student_id),
+            "description": "Scolarite",
+            "amount": "100.00",
+            "currency": "USD",
+        },
+    ).json()
+    client.post(
+        "/billing/payments",
+        json={
+            "charge_id": charge["id"],
+            "amount": "40.00",
+            "currency": "USD",
+            "idempotency_key": "closure-payment",
+        },
+    )
+
+    today = date.today().isoformat()
+    balanced = client.post(
+        "/billing/cash-closures",
+        json={
+            "closure_date": today,
+            "usd_declared": "40.00",
+            "cdf_declared": "0.00",
+        },
+    )
+    assert balanced.status_code == 201, balanced.text
+    payload = balanced.json()
+    assert payload["status"] == "BALANCED"
+    assert payload["usd_net"] == "40.00"
+    assert payload["usd_difference"] == "0.00"
+
+    retry = client.post(
+        "/billing/cash-closures",
+        json={
+            "closure_date": today,
+            "usd_declared": "41.00",
+            "cdf_declared": "0.00",
+        },
+    )
+    assert retry.status_code == 409
+
+    fetched = client.get(f"/billing/cash-closures/{today}")
+    assert fetched.status_code == 200
+    assert fetched.json()["id"] == payload["id"]
+
+
+def test_cash_closure_marks_difference_when_declared_total_differs():
+    client, student_id = make_client(role="ADMIN")
+    charge = client.post(
+        "/billing/charges",
+        json={
+            "student_id": str(student_id),
+            "description": "Inscription",
+            "amount": "80.00",
+            "currency": "CDF",
+        },
+    ).json()
+    client.post(
+        "/billing/payments",
+        json={
+            "charge_id": charge["id"],
+            "amount": "25.00",
+            "currency": "CDF",
+            "idempotency_key": "closure-difference",
+        },
+    )
+
+    response = client.post(
+        "/billing/cash-closures",
+        json={
+            "closure_date": date.today().isoformat(),
+            "usd_declared": "0.00",
+            "cdf_declared": "20.00",
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["status"] == "DIFFERENCE"
+    assert response.json()["cdf_net"] == "25.00"
+    assert response.json()["cdf_difference"] == "-5.00"
+
+
+def test_cash_closure_and_journal_export_respect_finance_roles():
+    cashier, student_id = make_client(role="CASHIER")
+    charge = cashier.post(
+        "/billing/charges",
+        json={
+            "student_id": str(student_id),
+            "description": "Export",
+            "amount": "20.00",
+            "currency": "USD",
+        },
+    ).json()
+    cashier.post(
+        "/billing/payments",
+        json={
+            "charge_id": charge["id"],
+            "amount": "10.00",
+            "currency": "USD",
+            "idempotency_key": "journal-export",
+        },
+    )
+
+    assert cashier.post(
+        "/billing/cash-closures",
+        json={
+            "closure_date": date.today().isoformat(),
+            "usd_declared": "10.00",
+            "cdf_declared": "0.00",
+        },
+    ).status_code == 403
+
+    export = cashier.get("/billing/payments/export.csv")
+    assert export.status_code == 200
+    assert export.headers["content-type"].startswith("text/csv")
+    assert "payment_id,recorded_at" in export.text
 

@@ -55,6 +55,9 @@ from src.academic.application.use_cases.list_grade_disputes import ListGradeDisp
 from src.identity.application.interfaces.parent_student_link_repository import ParentStudentLinkRepository
 from src.identity.application.use_cases.link_parent_student import LinkParentStudent
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
+from src.identity.application.use_cases.verify_parent_student_link import VerifyParentStudentLink
+from src.identity.application.use_cases.revoke_parent_student_link import RevokeParentStudentLink
+from src.academic.application.use_cases.manage_academic_governance import ManageAcademicGovernance
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
 from src.academic.application.interfaces.academic_period_repository import AcademicPeriodRepository
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
@@ -119,6 +122,10 @@ from src.academic.application.use_cases.generate_certificate import GenerateCert
 from src.academic.application.use_cases.verify_certificate import VerifyCertificate
 from src.academic.application.interfaces.certificate_repository import CertificateRepository
 from src.application.sync_service import SyncService
+from src.infrastructure.persistence.database import SQLiteDatabase
+from src.platform.application.interfaces.subscription_repository import (
+    SubscriptionRepository,
+)
 
 
 _container: ApplicationContainer | None = None
@@ -150,6 +157,14 @@ def get_tenant_repository() -> TenantRepository:
 
 def get_membership_repository() -> MembershipRepository:
     return get_container()._membership_repository()
+
+
+def get_subscription_repository() -> SubscriptionRepository:
+    return get_container()._subscription_repository()
+
+
+def get_database() -> SQLiteDatabase:
+    return get_container()._database
 
 
 def get_link_student_account_use_case() -> LinkStudentAccount:
@@ -417,6 +432,18 @@ def get_list_parent_children_use_case() -> ListParentChildren:
     return get_container().list_parent_children()
 
 
+def get_verify_parent_student_link_use_case() -> VerifyParentStudentLink:
+    return get_container().verify_parent_student_link()
+
+
+def get_revoke_parent_student_link_use_case() -> RevokeParentStudentLink:
+    return get_container().revoke_parent_student_link()
+
+
+def get_manage_academic_governance_use_case() -> ManageAcademicGovernance:
+    return get_container().manage_academic_governance()
+
+
 def get_teacher_assignment_repository() -> TeacherAssignmentRepository:
     return get_container()._teacher_assignment_repository()
 
@@ -475,6 +502,10 @@ def get_verify_certificate_use_case() -> VerifyCertificate:
 
 def get_certificate_repository() -> CertificateRepository:
     return get_container()._certificate_repository()
+
+
+def get_student_user_link_repository():
+    return get_container()._student_user_link_repository()
 
 
 def get_sync_service() -> SyncService:

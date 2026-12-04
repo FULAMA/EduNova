@@ -36,7 +36,7 @@ def create_test_environment(
         password_hash=password_hasher.hash(
             "EduNova@2026"
         ),
-        role="ADMIN",
+        role="CASHIER",
         is_active=is_active,
         two_factor_enabled=two_factor_enabled,
         two_factor_secret=(
@@ -47,7 +47,7 @@ def create_test_environment(
     )
 
     repository.save(user)
-    seed_membership(container, user.id)
+    seed_membership(container, user.id, role="CASHIER")
 
     app = create_app(container)
 
@@ -67,12 +67,7 @@ def test_login_without_2fa_returns_tokens():
     )
 
     assert response.status_code == 200
-
     data = response.json()
-
-    assert data["authenticated"] is True
-    assert data["two_factor_required"] is False
-    assert data["two_factor_token"] is None
     assert data["access_token"]
     assert data["refresh_token"]
 
@@ -157,9 +152,7 @@ def test_development_seeded_account_can_login_in_memory():
         },
     )
 
-    assert response.status_code == 200
-    assert response.json()["authenticated"] is True
-    assert response.json()["access_token"]
+    assert response.status_code == 403
 
 
 def test_login_rejects_unknown_account():

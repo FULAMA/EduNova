@@ -106,6 +106,7 @@ def test_correction_atomically_supersedes_previous_version():
     repository.save(previous)
     corrected = CorrectReportCard(repository, container.prepare_report_card()).execute(
         tenant_id, previous.id, second.id, actor_id,
+        "Correction suite à une erreur vérifiée.",
     )
     assert corrected.status is ReportCardStatus.ISSUED
     assert corrected.report_version == 2

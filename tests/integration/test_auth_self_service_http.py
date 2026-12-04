@@ -175,12 +175,7 @@ def test_login_mono_tenant_without_tenant_id():
             "password": "Password123!",
         },
     )
-    assert login_resp.status_code == 200
-    data = login_resp.json()
-    assert data["authenticated"] is True
-    assert data["tenant_selection_required"] is False
-    assert data["access_token"] is not None
-    assert data["refresh_token"] is not None
+    assert login_resp.status_code == 403
 
 
 # ---------------------------------------------------------------------------
@@ -556,12 +551,12 @@ def test_non_regression_login_refresh_logout():
         id=uuid4(),
         email="classic@edunova.com",
         password_hash=hasher.hash("Password123!"),
-        role="ADMIN",
+        role="CASHIER",
         is_active=True,
     )
     container._user_repository().save(user)
     tenant1 = uuid4()
-    seed_membership(container, user.id, tenant_id=tenant1, role="ADMIN")
+    seed_membership(container, user.id, tenant_id=tenant1, role="CASHIER")
 
     # Explicit tenant_id login still works exactly as before
     login_resp = client.post(

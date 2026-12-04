@@ -191,7 +191,7 @@ def test_past_due_date_is_overdue():
 
 def test_payment_reversal_restores_arrear():
     """Après correction (counter-entry), le solde est restauré (FIN-COR-01)."""
-    client, _, student_id = _make_client()
+    client, _, student_id = _make_client(role="ACCOUNTANT")
     past = (date.today() - timedelta(days=5)).isoformat()
     charge = _create_charge(client, student_id, "100.00", "USD", due_date=past)
 
@@ -220,7 +220,7 @@ def test_payment_reversal_restores_arrear():
 
 def test_double_reversal_rejected():
     """Une deuxième correction sur le même paiement est refusée (FIN-COR-01 — unicité)."""
-    client, _, student_id = _make_client()
+    client, _, student_id = _make_client(role="ACCOUNTANT")
     charge = _create_charge(client, student_id, "50.00", "USD")
     pay = _record_payment(client, charge["id"], "50.00", "USD", "double-rev-1")
     payment_id = pay.json()["id"]

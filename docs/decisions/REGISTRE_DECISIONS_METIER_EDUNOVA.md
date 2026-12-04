@@ -333,7 +333,84 @@ Cette section précise les décisions canoniques sans modifier l'historique num�
 Les décisions suivantes complètent les options historiques D8, D11 et D12 sans les effacer :
 
 | Identifiant | Décision | Statut |
-|---|---|---|
+|## 6. Décisions ERP validées — lot 46 à 70
+
+### Décision 46 — Une seule année ACTIVE
+VALIDÉE. Une seule année scolaire peut être ACTIVE par tenant.
+
+### Décision 47 — Clôture annuelle
+VALIDÉE. La clôture conserve les données provisoires avec état non officiel.
+
+### Décision 48 — Absences aux évaluations
+VALIDÉE. Une absence justifiée est exclue du calcul; une absence non justifiée vaut zéro.
+
+### Décision 49 — Rattrapage
+VALIDÉE. Un rattrapage exige une décision explicite de la direction.
+
+### Décision 50 — Bulletin erroné
+VALIDÉE. Édition directe autorisée avec nouvelle version, auteur, motif et historique.
+
+### Décision 51 — Publication officielle
+VALIDÉE. ADMIN et DIRECTION peuvent publier.
+
+### Décision 52 — Délai de contestation
+VALIDÉE. La contestation est limitée à 7 jours après publication.
+
+### Décision 53 — Correction après émission
+VALIDÉE. ADMIN seul, avec motif obligatoire.
+
+### Décision 54 — Confirmation du paiement
+VALIDÉE. Le caissier confirme immédiatement un encaissement.
+
+### Décision 55 — Annulation financière
+VALIDÉE. Comptable ou direction seulement.
+
+### Décision 56 — Devises
+VALIDÉE. USD et CDF restent strictement séparés.
+
+### Décision 57 — Surpaiement
+VALIDÉE. Refus du surpaiement avec remboursement séparé, sans crédit automatique.
+
+### Décision 58 — Remboursement
+VALIDÉE. Comptable ou direction autorise le remboursement.
+
+### Décision 59 — Modification du barème
+VALIDÉE. Les obligations existantes conservent leur snapshot tarifaire.
+
+### Décision 60 — Compte élève
+VALIDÉE. Un seul compte élève actif par dossier élève.
+
+### Décision 61 — Responsables légaux
+VALIDÉE. Un seul responsable principal.
+
+### Décision 62 — Accès du responsable
+VALIDÉE. Accès scolaire et financier.
+
+### Décision 63 — Rétention des dossiers
+VALIDÉE. Conservation jusqu'à transfert ou exigence légale.
+
+### Décision 64 — RPO
+VALIDÉE. Sauvegarde horaire, perte maximale ciblée à une heure.
+
+### Décision 65 — Mode hors ligne
+VALIDÉE. Consultation et saisie de présences uniquement.
+
+### Décision 66 — Conflit hors ligne
+VALIDÉE. La version serveur gagne.
+
+### Décision 67 — Notifications
+VALIDÉE. Centre interne et email.
+
+### Décision 68 — Contenu des emails
+VALIDÉE. Résumé minimal et lien sécurisé.
+
+### Décision 69 — MFA
+VALIDÉE. Obligatoire pour ADMIN et DIRECTION.
+
+### Décision 70 — Session inactive
+VALIDÉE. Déconnexion après 60 minutes d'inactivité.
+
+---|---|---|
 | `FIN-ROLE-01` | La finance est accessible à la direction et aux rôles `ACCOUNTANT` ou `CASHIER` explicitement affectés au tenant ; le contrôle est côté serveur. | VALIDÉE |
 | `FIN-COR-01` | Un paiement confirmé n'est jamais supprimé ni écrasé. Une correction est une contre-écriture traçable, liée au paiement original, avec motif, auteur, date, unicité et contrôle de concurrence. | VALIDÉE |
 | `FIN-REC-01` | Le reçu reste consultable et traçable. Il est générable/téléchargeable en PDF ; une contre-écriture ne supprime pas le reçu original. Stockage, rétention et conformité légale restent à confirmer. | VALIDÉE AVEC RÉSERVES |

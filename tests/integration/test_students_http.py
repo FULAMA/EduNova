@@ -276,7 +276,9 @@ def test_created_student_stays_in_creator_tenant():
     listed = client.get("/students")
 
     assert created.status_code == 201
-    assert listed.json() == [created.json()]
+    created_data = created.json()
+    created_data.pop("potential_duplicates", None)
+    assert listed.json() == [created_data]
 
 
 def test_inactive_membership_cannot_get_student_detail():

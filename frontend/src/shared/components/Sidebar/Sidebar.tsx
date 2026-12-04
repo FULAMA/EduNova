@@ -32,6 +32,8 @@ const navigationItems: NavigationItem[] = [
   },
   { label: 'Espace parent', to: '/app/parent-portal', module: 'parent-portal', icon: 'Parent' },
   { label: 'Espace enseignant', to: '/app/teacher-portal', module: 'teacher-portal', icon: 'Prof' },
+  { label: 'Espace élève', to: '/app/student-portal', module: 'student-portal', icon: 'Eleve' },
+  { label: 'Cockpit plateforme', to: '/app/platform', module: 'platform', icon: '🏢' },
 ]
 
 export function Sidebar({

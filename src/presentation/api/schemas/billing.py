@@ -172,3 +172,24 @@ class ArrearReminderResponse(BaseModel):
     notes: str | None
     sent_at: datetime
     sent_by: UUID
+
+
+class CashClosureCreateRequest(BaseModel):
+    closure_date: date
+    usd_declared: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+    cdf_declared: Decimal = Field(ge=0, max_digits=18, decimal_places=2)
+
+
+class CashClosureResponse(BaseModel):
+    id: UUID
+    tenant_id: UUID
+    closure_date: date
+    usd_declared: Decimal
+    cdf_declared: Decimal
+    usd_net: Decimal
+    cdf_net: Decimal
+    usd_difference: Decimal
+    cdf_difference: Decimal
+    status: str
+    created_by: UUID
+    created_at: datetime

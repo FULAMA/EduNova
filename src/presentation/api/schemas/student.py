@@ -20,6 +20,13 @@ class StudentUpdateRequest(BaseModel):
     active: bool = True
 
 
+class StudentDuplicateCandidateResponse(BaseModel):
+    id: UUID
+    first_name: str
+    last_name: str
+    registration_number: str | None = None
+
+
 class StudentSummaryResponse(BaseModel):
     id: UUID
     first_name: str
@@ -27,13 +34,6 @@ class StudentSummaryResponse(BaseModel):
     email: str | None
     registration_number: str | None = None
     active: bool
-
-
-class StudentDuplicateCandidateResponse(BaseModel):
-    id: UUID
-    first_name: str
-    last_name: str
-    registration_number: str | None = None
 
 
 class StudentCreatedResponse(StudentSummaryResponse):

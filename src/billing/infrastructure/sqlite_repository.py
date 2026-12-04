@@ -8,6 +8,7 @@ from src.billing.application.service import (
     ClassFeeAssignmentResult,
 )
 from src.billing.domain.entities import (
+    CashClosure,
     Charge,
     CounterEntry,
     FeeAssignment,
@@ -548,6 +549,160 @@ class SQLiteBillingRepository:
         total = len(items)
         page = tuple(items[offset : offset + limit])
         return page, total
+
+    def close_cash(
+        self,
+        tenant_id: UUID,
+        closure_date: date,
+        usd_declared: Decimal,
+        cdf_declared: Decimal,
+        actor_id: UUID,
+    ) -> CashClosure:
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            existing = connection.execute(
+                "SELECT * FROM billing_cash_closures WHERE tenant_id = ? AND closure_date = ?",
+                (str(tenant_id), closure_date.isoformat()),
+            ).fetchone()
+            if existing is not None:
+                if (
+                    Decimal(existing["usd_declared"]) != usd_declared
+                    or Decimal(existing["cdf_declared"]) != cdf_declared
+                ):
+                    raise ValueError("Une clôture immuable existe déjà pour cette date.")
+                return self._cash_closure(existing)
+
+            totals: dict[str, Decimal] = {"USD": Decimal("0"), "CDF": Decimal("0")}
+            for currency in totals:
+                paid_row = connection.execute(
+                    """
+                    SELECT COALESCE(SUM(CAST(amount AS DECIMAL)), 0) AS total
+                    FROM billing_payments
+                    WHERE tenant_id = ? AND currency = ?
+                      AND substr(recorded_at, 1, 10) = ?
+                      AND status = 'CONFIRMED'
+                    """,
+                    (str(tenant_id), currency, closure_date.isoformat()),
+                ).fetchone()
+                reversed_row = connection.execute(
+                    """
+                    SELECT COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0) AS total
+                    FROM billing_counter_entries e
+                    JOIN billing_payments p
+                      ON p.tenant_id = e.tenant_id
+                     AND p.id = e.original_payment_id
+                    WHERE e.tenant_id = ? AND p.currency = ?
+                      AND substr(e.recorded_at, 1, 10) = ?
+                    """,
+                    (str(tenant_id), currency, closure_date.isoformat()),
+                ).fetchone()
+                totals[currency] = (
+                    Decimal(str(paid_row["total"]))
+                    - Decimal(str(reversed_row["total"]))
+                ).quantize(Decimal("0.01"))
+
+            usd_difference = (
+                usd_declared - totals["USD"]
+            ).quantize(Decimal("0.01"))
+            cdf_difference = (
+                cdf_declared - totals["CDF"]
+            ).quantize(Decimal("0.01"))
+            status_value = (
+                "BALANCED"
+                if usd_difference == 0 and cdf_difference == 0
+                else "DIFFERENCE"
+            )
+            closure_id = uuid4()
+            created_at = datetime.now().astimezone()
+            connection.execute(
+                """
+                INSERT INTO billing_cash_closures (
+                    id, tenant_id, closure_date,
+                    usd_declared, cdf_declared,
+                    usd_net, cdf_net,
+                    usd_difference, cdf_difference,
+                    status, created_by, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(closure_id),
+                    str(tenant_id),
+                    closure_date.isoformat(),
+                    str(usd_declared),
+                    str(cdf_declared),
+                    str(totals["USD"]),
+                    str(totals["CDF"]),
+                    str(usd_difference),
+                    str(cdf_difference),
+                    status_value,
+                    str(actor_id),
+                    created_at.isoformat(),
+                ),
+            )
+            row = connection.execute(
+                "SELECT * FROM billing_cash_closures WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), str(closure_id)),
+            ).fetchone()
+        return self._cash_closure(row)
+
+    def get_cash_closure(
+        self,
+        tenant_id: UUID,
+        closure_date: date,
+    ) -> CashClosure | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM billing_cash_closures WHERE tenant_id = ? AND closure_date = ?",
+                (str(tenant_id), closure_date.isoformat()),
+            ).fetchone()
+        return self._cash_closure(row) if row else None
+
+    def export_payment_journal(
+        self,
+        tenant_id: UUID,
+        *,
+        recorded_from: date | None = None,
+        recorded_to: date | None = None,
+    ) -> tuple[Payment, ...]:
+        filters = ["p.tenant_id = ?"]
+        params: list[object] = [str(tenant_id)]
+        if recorded_from is not None:
+            filters.append("substr(p.recorded_at, 1, 10) >= ?")
+            params.append(recorded_from.isoformat())
+        if recorded_to is not None:
+            filters.append("substr(p.recorded_at, 1, 10) <= ?")
+            params.append(recorded_to.isoformat())
+        where_clause = " AND ".join(filters)
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                f"""
+                SELECT p.*, COALESCE(r.status, 'ISSUED') AS receipt_status
+                FROM billing_payments p
+                LEFT JOIN billing_receipts r
+                  ON r.tenant_id = p.tenant_id AND r.payment_id = p.id
+                WHERE {where_clause}
+                ORDER BY p.recorded_at, p.id
+                """,
+                params,
+            ).fetchall()
+        return tuple(self._payment(row) for row in rows)
+
+    @staticmethod
+    def _cash_closure(row) -> CashClosure:
+        return CashClosure(
+            id=UUID(row["id"]),
+            tenant_id=UUID(row["tenant_id"]),
+            closure_date=date.fromisoformat(row["closure_date"]),
+            usd_declared=Decimal(row["usd_declared"]).quantize(Decimal("0.01")),
+            cdf_declared=Decimal(row["cdf_declared"]).quantize(Decimal("0.01")),
+            usd_net=Decimal(row["usd_net"]).quantize(Decimal("0.01")),
+            cdf_net=Decimal(row["cdf_net"]).quantize(Decimal("0.01")),
+            usd_difference=Decimal(row["usd_difference"]).quantize(Decimal("0.01")),
+            cdf_difference=Decimal(row["cdf_difference"]).quantize(Decimal("0.01")),
+            status=row["status"],
+            created_by=UUID(row["created_by"]),
+            created_at=datetime.fromisoformat(row["created_at"]),
+        )
 
     def reverse_payment(self, tenant_id: UUID, payment_id: UUID, reason: str, actor_id: UUID) -> CounterEntry:
         with self._database.connect() as connection:

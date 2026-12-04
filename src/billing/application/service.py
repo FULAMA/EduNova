@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from src.billing.domain.money import Currency, Money
 from src.billing.domain.entities import (
+    CashClosure,
     Charge,
     CounterEntry,
     FeeAssignment,
@@ -253,3 +254,69 @@ class BillingService:
         charge_id: UUID,
     ) -> tuple[FeeReminder, ...]:
         return self._repository.list_arrear_reminders(tenant_id, charge_id)
+
+    def close_cash(
+        self,
+        tenant_id: UUID,
+        closure_date: date,
+        usd_declared: Decimal,
+        cdf_declared: Decimal,
+        actor_id: UUID,
+    ) -> CashClosure:
+        if usd_declared < 0 or cdf_declared < 0:
+            raise ValueError("Les montants declares ne peuvent pas etre negatifs.")
+        return self._repository.close_cash(
+            tenant_id,
+            closure_date,
+            usd_declared,
+            cdf_declared,
+            actor_id,
+        )
+
+    def get_cash_closure(
+        self,
+        tenant_id: UUID,
+        closure_date: date,
+    ) -> CashClosure | None:
+        return self._repository.get_cash_closure(tenant_id, closure_date)
+
+    def export_payment_journal_csv(
+        self,
+        tenant_id: UUID,
+        recorded_from: date | None = None,
+        recorded_to: date | None = None,
+    ) -> str:
+        page = self._repository.export_payment_journal(
+            tenant_id,
+            recorded_from=recorded_from,
+            recorded_to=recorded_to,
+        )
+        import csv
+        import io
+
+        stream = io.StringIO(newline="")
+        writer = csv.writer(stream)
+        writer.writerow([
+            "payment_id",
+            "recorded_at",
+            "student_id",
+            "charge_id",
+            "amount",
+            "currency",
+            "receipt_number",
+            "receipt_status",
+            "status",
+        ])
+        for payment in page:
+            writer.writerow([
+                payment.id,
+                payment.recorded_at.isoformat(),
+                payment.student_id,
+                payment.charge_id,
+                str(payment.amount.amount),
+                payment.amount.currency.value,
+                payment.receipt_number,
+                payment.receipt_status,
+                payment.status,
+            ])
+        return stream.getvalue()

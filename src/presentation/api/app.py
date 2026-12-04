@@ -90,6 +90,7 @@ from src.presentation.api.dependencies import (
     get_verify_two_factor_use_case,
     get_link_student_account_use_case,
     get_student_portal_profile_use_case,
+    get_student_user_link_repository,
     get_prepare_report_card_use_case,
     get_publish_report_card_use_case,
     get_submit_grade_dispute_use_case,
@@ -137,6 +138,12 @@ from src.presentation.api.routes.ai_pedagogical import router as ai_pedagogical_
 from src.presentation.api.routes.platform import router as platform_router
 from src.presentation.api.routes.certificates import router as certificates_router
 from src.presentation.api.routes.sync import router as sync_router
+from src.presentation.api.routes.academic_governance import router as academic_governance_router
+from src.presentation.api.dependencies import (
+    get_verify_parent_student_link_use_case,
+    get_revoke_parent_student_link_use_case,
+    get_manage_academic_governance_use_case,
+)
 
 
 def create_app(
@@ -193,7 +200,11 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(container._settings.cors_allowed_origins),
-        allow_origin_regex=r"http://127\.0\.0\.1:\d+",
+        allow_origin_regex=(
+            r"http://127\.0\.0\.1:\d+"
+            if container._settings.environment in ("development", "test")
+            else None
+        ),
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Origin"],
@@ -290,8 +301,6 @@ def create_app(
     app.dependency_overrides[get_academic_period_repository] = container._academic_period_repository
     app.dependency_overrides[get_student_assignment_repository] = container._student_assignment_repository
     app.dependency_overrides[get_student_repository] = container._student_repository
-    app.dependency_overrides[get_add_subject_result_use_case] = container.add_subject_result
-
     if get_student_use_case is not None:
         app.dependency_overrides[
             get_get_student_use_case
@@ -428,8 +437,12 @@ def create_app(
     app.dependency_overrides[get_resolve_grade_dispute_use_case] = container.resolve_grade_dispute
     app.dependency_overrides[get_list_grade_disputes_use_case] = container.list_grade_disputes
     app.dependency_overrides[get_parent_student_link_repository] = container._parent_student_link_repository
+    app.dependency_overrides[get_student_user_link_repository] = container._student_user_link_repository
     app.dependency_overrides[get_link_parent_student_use_case] = container.link_parent_student
     app.dependency_overrides[get_list_parent_children_use_case] = container.list_parent_children
+    app.dependency_overrides[get_verify_parent_student_link_use_case] = container.verify_parent_student_link
+    app.dependency_overrides[get_revoke_parent_student_link_use_case] = container.revoke_parent_student_link
+    app.dependency_overrides[get_manage_academic_governance_use_case] = container.manage_academic_governance
     app.dependency_overrides[get_teacher_assignment_repository] = container._teacher_assignment_repository
     app.dependency_overrides[get_assign_teacher_use_case] = container.assign_teacher
     app.dependency_overrides[get_list_teacher_assignments_use_case] = container.list_teacher_assignments
@@ -445,6 +458,7 @@ def create_app(
     app.include_router(parent_portal_router)
     app.include_router(teacher_assignments_router)
     app.include_router(ai_pedagogical_router)
+    app.include_router(academic_governance_router)
 
 
     # Feature #9: Platform SaaS Cockpit
@@ -456,6 +470,7 @@ def create_app(
     app.dependency_overrides[_pf_dash] = container.get_platform_dashboard
     app.dependency_overrides[_pf_sub] = container.manage_subscription
     app.dependency_overrides[_pf_suspend] = container.suspend_tenant
+    app.dependency_overrides[get_register_establishment_use_case] = container.register_establishment
     app.include_router(platform_router)
 
     # Feature #10: AI Certificate Generator

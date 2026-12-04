@@ -83,6 +83,9 @@ class LoginWithGoogle:
         if tenant is None or not tenant.active or membership is None or not membership.active:
             raise ValueError("Acces tenant refuse.")
 
+        if membership.role in {"ADMIN", "DIRECTION"} and not user.two_factor_enabled:
+            raise ValueError("MFA obligatoire pour ce role.")
+
         if user.two_factor_enabled:
             return LoginUserResponse(
                 authenticated=False,

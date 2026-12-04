@@ -162,6 +162,12 @@
   gap: var(--space-4);
 }
 
+.dashboard-page__metrics .stat-card,
+.dashboard-page__panel,
+.quick-link-card {
+  min-height: 112px;
+}
+
 /* Quick links cards */
 .dashboard-page__quick-links {
   display: grid;

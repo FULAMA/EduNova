@@ -10,6 +10,13 @@ class RelationshipType(str, Enum):
     LEGAL_GUARDIAN = "LEGAL_GUARDIAN"
 
 
+class ParentStudentLinkStatus(str, Enum):
+    PENDING = "PENDING"
+    VERIFIED = "VERIFIED"
+    REVOKED = "REVOKED"
+    REJECTED = "REJECTED"
+
+
 @dataclass(frozen=True)
 class ParentStudentLink:
     tenant_id: UUID
@@ -18,6 +25,13 @@ class ParentStudentLink:
     relationship_type: RelationshipType
     created_by: UUID
     created_at: datetime
+    status: ParentStudentLinkStatus = ParentStudentLinkStatus.PENDING
+    verified_by: UUID | None = None
+    verified_at: datetime | None = None
+    revoked_by: UUID | None = None
+    revoked_at: datetime | None = None
+    rejection_reason: str | None = None
+    is_primary: bool = False
 
     @classmethod
     def create(

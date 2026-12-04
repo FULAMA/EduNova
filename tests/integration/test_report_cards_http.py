@@ -90,6 +90,10 @@ def test_direction_role_can_prepare_publish_and_correct_report_card():
     container._user_repository().save(direction)
     seed_membership(container, direction.id, role="DIRECTION")
     direction_client = authenticated_client(container, direction)
+    admin = User(uuid4(), "admin-bulletin@example.test", "hash", "ADMIN")
+    container._user_repository().save(admin)
+    seed_membership(container, admin.id, role="ADMIN")
+    admin_client = authenticated_client(container, admin)
 
     student_id, period_id, deliberation_id = uuid4(), uuid4(), uuid4()
     with container._database.connect() as connection:
@@ -127,10 +131,13 @@ def test_direction_role_can_prepare_publish_and_correct_report_card():
     assert published.status_code == 200
     assert published.json()["status"] == "ISSUED"
 
-    # DIRECTION corrige le bulletin (BUL-TECH-02 validé)
-    corrected = direction_client.post(
+    # ADMIN corrige le bulletin après émission (Décision 53)
+    corrected = admin_client.post(
         f"/report-cards/{rc_id}/correct",
-        json={"deliberation_id": str(deliberation.id)},
+        json={
+            "deliberation_id": str(deliberation.id),
+            "reason": "Correction officielle après vérification du dossier.",
+        },
     )
     assert corrected.status_code == 200
     assert corrected.json()["status"] == "ISSUED"

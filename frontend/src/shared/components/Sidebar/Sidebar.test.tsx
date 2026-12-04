@@ -29,7 +29,7 @@ describe('Sidebar', () => {
     const page = renderSidebar()
     const links = Array.from(page.querySelectorAll('nav a'))
 
-    expect(links).toHaveLength(9)
+    expect(links).toHaveLength(11)
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
       'Tableau de bord',
       'Élèves',
@@ -40,6 +40,8 @@ describe('Sidebar', () => {
       'Configuration scolaire',
       'Espace parent',
       'Espace enseignant',
+      'Espace élève',
+      'Cockpit plateforme',
     ])
     expect(links.every((link) => link.textContent?.includes(link.getAttribute('aria-label') ?? ''))).toBe(true)
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -52,6 +54,8 @@ describe('Sidebar', () => {
       '/app/academic-catalogues',
       '/app/parent-portal',
       '/app/teacher-portal',
+      '/app/student-portal',
+      '/app/platform',
     ])
   })
 

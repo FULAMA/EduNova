@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 
 import { ApiError } from '../../shared/api/client'
 import { PageHeader } from '../../shared/components/PageHeader/PageHeader'
-import { ParentAISummaryCard } from '../ai/components/ParentAISummaryCard'
 import {
   downloadChildReportCardPdf,
   getChildReportCards,
+  getChildBilling,
   getParentChildren,
   type ParentChild,
   type ParentReportCard,
+  type ParentBillingSummary,
 } from './parent-portal.service'
 
 import './ParentPortalPage.css'
@@ -49,6 +50,8 @@ export default function ParentPortalPage() {
   const [cardsStatus, setCardsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [error, setError] = useState('')
   const [downloadError, setDownloadError] = useState('')
+  const [billing, setBilling] = useState<ParentBillingSummary | null>(null)
+  const [billingStatus, setBillingStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
 
   useEffect(() => {
     let active = true
@@ -71,6 +74,7 @@ export default function ParentPortalPage() {
   useEffect(() => {
     if (!selectedStudentId) return
     let active = true
+    setBillingStatus('loading')
     void getChildReportCards(selectedStudentId)
       .then((loaded) => {
         if (!active) return
@@ -81,6 +85,16 @@ export default function ParentPortalPage() {
         if (!active) return
         setError(accessError(reason))
         setCardsStatus('error')
+      })
+    void getChildBilling(selectedStudentId)
+      .then((loaded) => {
+        if (!active) return
+        setBilling(loaded)
+        setBillingStatus('ready')
+      })
+      .catch(() => {
+        if (!active) return
+        setBillingStatus('error')
       })
     return () => { active = false }
   }, [selectedStudentId])
@@ -150,12 +164,38 @@ export default function ParentPortalPage() {
                     <button type="button" onClick={() => void download(card.id)}>
                       Télécharger le PDF
                     </button>
-                    <ParentAISummaryCard studentId={selectedStudentId} reportCardId={card.id} />
                   </li>
                 ))}
               </ul>
             ) : null}
             {downloadError ? <p role="alert">{downloadError}</p> : null}
+          </section>
+
+          <section className="portal-content__section" aria-labelledby="parent-billing-title">
+            <h2 id="parent-billing-title">Situation financière</h2>
+            {billingStatus === 'loading' ? <p aria-busy="true">Chargement de la situation financière…</p> : null}
+            {billingStatus === 'error' ? <p role="alert">Les données financières sont temporairement indisponibles.</p> : null}
+            {billingStatus === 'ready' && billing ? (
+              <>
+                {billing.charges.length === 0 ? (
+                  <p>Aucune obligation financière enregistrée pour cet élève.</p>
+                ) : (
+                  <ul className="portal-content__list">
+                    {billing.charges.map((charge) => (
+                      <li className="portal-content__item" key={charge.id}>
+                        <div>
+                          <h3>{charge.description}</h3>
+                          <p>{charge.amount} {charge.currency} · {charge.status === 'OPEN' ? 'À régler' : 'Clôturé'}</p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {billing.payments.length > 0 ? (
+                  <p>{billing.payments.length} paiement{billing.payments.length > 1 ? 's' : ''} confirmé{billing.payments.length > 1 ? 's' : ''} enregistré{billing.payments.length > 1 ? 's' : ''}.</p>
+                ) : null}
+              </>
+            ) : null}
           </section>
         </>
       )}

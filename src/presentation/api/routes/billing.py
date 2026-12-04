@@ -2,10 +2,11 @@ from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import PlainTextResponse
 
 from src.billing.application.service import BillingService
 from src.presentation.api.dependencies import get_billing_service
-from src.presentation.api.dependencies.auth import get_current_user, get_tenant_context, require_finance_manager_role, require_finance_role
+from src.presentation.api.dependencies.auth import get_current_user, get_tenant_context, require_finance_manager_role, require_finance_role, require_role
 from src.presentation.api.schemas.billing import (
     ArrearItemResponse,
     ArrearListResponse,
@@ -25,6 +26,8 @@ from src.presentation.api.schemas.billing import (
     ClassFeeAssignmentResponse,
     CreateArrearReminderRequest,
     ArrearReminderResponse,
+    CashClosureCreateRequest,
+    CashClosureResponse,
 )
 from src.shared.application.context.tenant_context import TenantContext
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
@@ -71,6 +74,97 @@ def create_charge(data: ChargeCreateRequest, service: BillingService = Depends(g
         raise HTTPException(status_code=404, detail="Eleve introuvable dans cet etablissement.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post(
+    "/cash-closures",
+    response_model=CashClosureResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_finance_manager_role())],
+)
+def close_cash(
+    data: CashClosureCreateRequest,
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> CashClosureResponse:
+    try:
+        closure = service.close_cash(
+            tenant.tenant_id,
+            data.closure_date,
+            data.usd_declared,
+            data.cdf_declared,
+            current_user.id,
+        )
+        return CashClosureResponse(
+            id=closure.id,
+            tenant_id=closure.tenant_id,
+            closure_date=closure.closure_date,
+            usd_declared=closure.usd_declared,
+            cdf_declared=closure.cdf_declared,
+            usd_net=closure.usd_net,
+            cdf_net=closure.cdf_net,
+            usd_difference=closure.usd_difference,
+            cdf_difference=closure.cdf_difference,
+            status=closure.status,
+            created_by=closure.created_by,
+            created_at=closure.created_at,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.get(
+    "/cash-closures/{closure_date}",
+    response_model=CashClosureResponse,
+    dependencies=_finance,
+)
+def get_cash_closure(
+    closure_date: date,
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> CashClosureResponse:
+    closure = service.get_cash_closure(tenant.tenant_id, closure_date)
+    if closure is None:
+        raise HTTPException(status_code=404, detail="Cloture introuvable.")
+    return CashClosureResponse(
+        id=closure.id,
+        tenant_id=closure.tenant_id,
+        closure_date=closure.closure_date,
+        usd_declared=closure.usd_declared,
+        cdf_declared=closure.cdf_declared,
+        usd_net=closure.usd_net,
+        cdf_net=closure.cdf_net,
+        usd_difference=closure.usd_difference,
+        cdf_difference=closure.cdf_difference,
+        status=closure.status,
+        created_by=closure.created_by,
+        created_at=closure.created_at,
+    )
+
+
+@router.get(
+    "/payments/export.csv",
+    dependencies=_finance,
+)
+def export_payment_journal_csv(
+    recorded_from: date | None = Query(default=None),
+    recorded_to: date | None = Query(default=None),
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+):
+    csv_text = service.export_payment_journal_csv(
+        tenant.tenant_id,
+        recorded_from,
+        recorded_to,
+    )
+    return PlainTextResponse(
+        csv_text,
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="journal-paiements.csv"',
+        },
+    )
 
 
 @router.post("/payments", response_model=PaymentResponse, dependencies=_finance)
@@ -261,7 +355,11 @@ def assign_fee_type_to_class(
         raise HTTPException(status_code=409 if "publie" in str(exc) or "cible" in str(exc) else 400, detail=str(exc)) from exc
 
 
-@router.post("/payments/{payment_id}/correction", response_model=CounterEntryResponse, dependencies=_finance)
+@router.post(
+    "/payments/{payment_id}/correction",
+    response_model=CounterEntryResponse,
+    dependencies=[Depends(require_role("ACCOUNTANT", "DIRECTION"))],
+)
 def correct_payment(data: PaymentCorrectionRequest, payment_id: UUID, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context), current_user: AuthenticatedUser = Depends(get_current_user)):
     try:
         entry = service.reverse_payment(tenant.tenant_id, payment_id, data.reason, current_user.id)

@@ -110,7 +110,7 @@ def test_list_payments_filters_by_student_and_status():
 
 
 def test_list_payments_can_filter_issued_and_reversed_receipts():
-    client, _, student_id = make_client(role="ADMIN")
+    client, _, student_id = make_client(role="ACCOUNTANT")
     charge = client.post(
         "/billing/charges",
         json={"student_id": str(student_id), "description": "Frais", "amount": "80.00", "currency": "CDF"},

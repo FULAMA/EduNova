@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from src.billing.domain.money import Money
@@ -86,3 +87,19 @@ class FeeReminder:
     notes: str | None
     sent_at: datetime
     sent_by: UUID
+
+
+@dataclass(frozen=True)
+class CashClosure:
+    id: UUID
+    tenant_id: UUID
+    closure_date: date
+    usd_declared: Decimal
+    cdf_declared: Decimal
+    usd_net: Decimal
+    cdf_net: Decimal
+    usd_difference: Decimal
+    cdf_difference: Decimal
+    status: str
+    created_by: UUID
+    created_at: datetime

@@ -49,6 +49,25 @@ describe('LoginPage', () => {
     vi.resetAllMocks()
   })
 
+  it('pre-fills the tenant from a PWA distribution link', async () => {
+    act(() =>
+      root.render(
+        createElement(
+          MemoryRouter,
+          { initialEntries: ['/login?tenant=00000000-0000-0000-0000-000000000001'] },
+          createElement(LoginPage),
+        ),
+      ),
+    )
+
+    await settle()
+    const tenantInput = Array.from(host.querySelectorAll('input[type="text"]')).find(
+      (input) => input.getAttribute('placeholder')?.includes('UUID'),
+    ) as HTMLInputElement
+
+    expect(tenantInput.value).toBe('00000000-0000-0000-0000-000000000001')
+  })
+
   it.each([
     [401, 'E-mail ou identifiant EduNova, ou mot de passe incorrect.'],
     [403, "Votre compte n'a pas accès à cet établissement."],

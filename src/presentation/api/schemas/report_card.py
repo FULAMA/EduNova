@@ -3,6 +3,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel
+from pydantic import Field
 
 
 class ReportCardResponse(BaseModel):
@@ -22,3 +23,8 @@ class ReportCardResponse(BaseModel):
 
 class PrepareReportCardRequest(BaseModel):
     deliberation_id: UUID
+
+
+class CorrectReportCardRequest(BaseModel):
+    deliberation_id: UUID
+    reason: str = Field(min_length=5, max_length=1000)

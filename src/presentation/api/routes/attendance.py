@@ -22,6 +22,8 @@ from src.presentation.api.schemas.attendance import (
     AttendanceInput, AttendanceResponse, AttendanceRosterEntryResponse, AttendanceStatisticsResponse,
     AttendanceCorrectionInput,
 )
+from src.academic.domain.entities.attendance import AbsenceJustificationStatus
+from src.academic.domain.entities.attendance import MakeUpStatus
 from src.shared.application.context.tenant_context import TenantContext
 
 
@@ -54,11 +56,33 @@ def record_attendance(
     tenant: TenantContext = Depends(get_tenant_context),
 ):
     try:
-        result = use_case.execute(
-            tenant.tenant_id, data.student_id, data.academic_class_id,
-            data.academic_year_id, data.academic_period_id, data.attendance_date,
-            data.status, data.justified, current_user.id,
-        )
+        if (
+            data.make_up_status != MakeUpStatus.NOT_REQUIRED
+            and current_user.role != "DIRECTION"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Seule la direction peut autoriser un rattrapage.",
+            )
+        if (
+            data.justification_status != AbsenceJustificationStatus.NOT_APPLICABLE
+            or data.justification_reason is not None
+            or data.make_up_status.value != "NOT_REQUIRED"
+            or data.make_up_due_date is not None
+        ):
+            result = use_case.execute(
+                tenant.tenant_id, data.student_id, data.academic_class_id,
+                data.academic_year_id, data.academic_period_id, data.attendance_date,
+                data.status, data.justified, current_user.id,
+                data.justification_status, data.justification_reason,
+                data.make_up_status, data.make_up_due_date,
+            )
+        else:
+            result = use_case.execute(
+                tenant.tenant_id, data.student_id, data.academic_class_id,
+                data.academic_year_id, data.academic_period_id, data.attendance_date,
+                data.status, data.justified, current_user.id,
+            )
     except sqlite3.IntegrityError as exc:
         raise HTTPException(status_code=409, detail="Un relevé existe déjà pour cet élève et cette date.") from exc
     except ValueError as exc:
@@ -98,10 +122,31 @@ def correct_attendance(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     try:
-        result = use_case.execute(
-            tenant.tenant_id, attendance_id, data.status, data.justified,
-            data.expected_version, current_user.id,
-        )
+        if (
+            data.make_up_status != MakeUpStatus.NOT_REQUIRED
+            and current_user.role != "DIRECTION"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Seule la direction peut autoriser un rattrapage.",
+            )
+        if (
+            data.justification_status.value != "NOT_APPLICABLE"
+            or data.justification_reason is not None
+            or data.make_up_status.value != "NOT_REQUIRED"
+            or data.make_up_due_date is not None
+        ):
+            result = use_case.execute(
+                tenant.tenant_id, attendance_id, data.status, data.justified,
+                data.expected_version, current_user.id,
+                data.justification_status, data.justification_reason,
+                data.make_up_status, data.make_up_due_date,
+            )
+        else:
+            result = use_case.execute(
+                tenant.tenant_id, attendance_id, data.status, data.justified,
+                data.expected_version, current_user.id,
+            )
     except ValueError as exc:
         detail = str(exc)
         code = 409 if "modifi" in detail else 400

@@ -1,10 +1,8 @@
-from uuid import uuid4
 from unittest.mock import MagicMock
 import pytest
 from fastapi import HTTPException
 
 from src.identity.application.use_cases.login_user import LoginUserResponse
-from src.identity.application.use_cases.register_user import RegisterUserResponse as AppRegisterResponse
 from src.identity.infrastructure.security.in_memory_rate_limiter import InMemoryRateLimiter
 from src.presentation.api.routes.auth import (
     login_user,
@@ -12,7 +10,6 @@ from src.presentation.api.routes.auth import (
     verify_login_two_factor,
 )
 from src.presentation.api.schemas.login_user_request import LoginUserRequest
-from src.presentation.api.schemas.register_user_request import RegisterUserRequest
 from src.presentation.api.schemas.verify_login_two_factor_request import (
     VerifyLoginTwoFactorRequest,
 )
@@ -130,34 +127,14 @@ def test_login_successful_resets_target_counter():
     assert exc_info.value.status_code == 401  # Not 429!
 
 
-def test_register_rate_limiting_blocks_after_five_attempts():
-    rate_limiter = InMemoryRateLimiter()
-    http_request = build_mock_http_request(ip="10.0.0.3")
-    use_case = MagicMock()
-    use_case.execute.return_value = AppRegisterResponse(
-        id=uuid4(),
-        email="new@edunova.com",
-        role="STUDENT",
-        is_active=True,
-        two_factor_enabled=False,
-    )
+def test_public_user_registration_is_disabled():
+    request = MagicMock()
 
-    req = RegisterUserRequest(
-        email="new@edunova.com",
-        password="SecretPassword123!",
-    )
-
-    # 5 successful registrations
-    for _ in range(5):
-        register_user(req, http_request, use_case, rate_limiter)
-
-    # 6th registration from same IP is rate limited
     with pytest.raises(HTTPException) as exc_info:
-        register_user(req, http_request, use_case, rate_limiter)
+        register_user(request)
 
-    assert exc_info.value.status_code == 429
-    assert "Trop de tentatives d inscription" in exc_info.value.detail
-    assert "Retry-After" in exc_info.value.headers
+    assert exc_info.value.status_code == 403
+    assert "invitation" in exc_info.value.detail
 
 
 def test_verify_2fa_rate_limiting_ip():

@@ -8,6 +8,7 @@ from src.presentation.api.dependencies.auth import (
     AuthenticatedUser,
     get_current_user,
     get_tenant_context,
+    require_role,
 )
 from src.shared.application.context.tenant_context import TenantContext
 from src.presentation.api.schemas.certificate import (
@@ -23,6 +24,8 @@ from src.academic.application.use_cases.verify_certificate import VerifyCertific
 
 
 router = APIRouter(tags=["certificates"])
+_cert_generation_roles = [Depends(require_role("ADMIN", "DIRECTION"))]
+_cert_read_roles = [Depends(require_role("ADMIN", "DIRECTION", "STUDENT", "PARENT"))]
 
 
 def get_generate_certificate_use_case() -> GenerateCertificate:
@@ -41,6 +44,7 @@ def get_certificate_repository():
     "/students/{student_id}/certificates",
     response_model=CertificateResponse,
     status_code=201,
+    dependencies=_cert_generation_roles,
 )
 async def generate_certificate(
     student_id: UUID,
@@ -72,7 +76,10 @@ async def generate_certificate(
         raise HTTPException(status_code=404, detail=str(e))
 
 
-@router.get("/certificates/{certificate_id}/pdf")
+@router.get(
+    "/certificates/{certificate_id}/pdf",
+    dependencies=_cert_read_roles,
+)
 async def download_certificate_pdf(
     certificate_id: UUID,
     tenant_context: TenantContext = Depends(get_tenant_context),

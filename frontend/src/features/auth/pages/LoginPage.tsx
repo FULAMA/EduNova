@@ -23,7 +23,9 @@ function LoginPage() {
   const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [tenantId, setTenantId] = useState('')
+  const [tenantId, setTenantId] = useState(
+    new URLSearchParams(location.search).get('tenant') ?? '',
+  )
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -198,7 +200,7 @@ function LoginPage() {
           <p className="login-card__eyebrow">EduNova</p>
           <h1 id="login-title">Connexion</h1>
           <p className="login-card__description">
-            Accédez à l\'espace de votre établissement.
+            Accédez à l&apos;espace de votre établissement.
           </p>
         </div>
 
@@ -254,7 +256,7 @@ function LoginPage() {
           </label>
 
           <label className="login-form__label">
-            Identifiant de l\'établissement (optionnel)
+            Identifiant de l&apos;établissement (optionnel)
             <input
               type="text"
               value={tenantId}

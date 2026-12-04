@@ -39,19 +39,27 @@ class SQLiteGradeDisputeRepository(GradeDisputeRepository):
 
     def save(self, dispute: GradeDispute) -> None:
         with self._database.connect() as connection:
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(academic_grade_disputes)")}
+            if "corrected_record_version" not in columns:
+                connection.execute(
+                    "ALTER TABLE academic_grade_disputes "
+                    "ADD COLUMN corrected_record_version INTEGER"
+                )
             connection.execute(
                 """
                 INSERT INTO academic_grade_disputes (
                     id, tenant_id, student_id, academic_period_id, subject_id,
                     reason, status, submitted_by, submitted_at,
-                    reviewed_by, reviewed_at, resolution_notes, resolved_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    reviewed_by, reviewed_at, resolution_notes, resolved_at,
+                    corrected_record_version
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(tenant_id, id) DO UPDATE SET
                     status = excluded.status,
                     reviewed_by = excluded.reviewed_by,
                     reviewed_at = excluded.reviewed_at,
                     resolution_notes = excluded.resolution_notes,
-                    resolved_at = excluded.resolved_at
+                    resolved_at = excluded.resolved_at,
+                    corrected_record_version = excluded.corrected_record_version
                 """,
                 (
                     str(dispute.id),
@@ -67,6 +75,7 @@ class SQLiteGradeDisputeRepository(GradeDisputeRepository):
                     dispute.reviewed_at.isoformat() if dispute.reviewed_at else None,
                     dispute.resolution_notes,
                     dispute.resolved_at.isoformat() if dispute.resolved_at else None,
+                    dispute.corrected_record_version,
                 ),
             )
 
@@ -136,4 +145,9 @@ class SQLiteGradeDisputeRepository(GradeDisputeRepository):
             reviewed_at=datetime.fromisoformat(row["reviewed_at"]) if row["reviewed_at"] else None,
             resolution_notes=row["resolution_notes"],
             resolved_at=datetime.fromisoformat(row["resolved_at"]) if row["resolved_at"] else None,
+            corrected_record_version=(
+                int(row["corrected_record_version"])
+                if "corrected_record_version" in row.keys() and row["corrected_record_version"] is not None
+                else None
+            ),
         )

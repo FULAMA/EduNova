@@ -1,24 +1,40 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import { CurrentUserContext } from '../../../features/auth/components/current-user.context'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { Topbar } from '../Topbar/Topbar'
+import { OfflineIndicator } from '../OfflineIndicator/OfflineIndicator'
+import { clearSession, SESSION_EXPIRED_EVENT } from '../../../features/auth/services/auth.storage'
 
 import './AppShell.css'
 
 export function AppShell() {
   const user = useContext(CurrentUserContext)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
-  const [isOffline, setIsOffline] = useState(() => !navigator.onLine)
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    const updateConnection = () => setIsOffline(!navigator.onLine)
-    window.addEventListener('online', updateConnection)
-    window.addEventListener('offline', updateConnection)
+    const expireAfterIdle = () => {
+      clearSession()
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+    }
+    const resetIdleTimer = () => {
+      if (idleTimer.current) clearTimeout(idleTimer.current)
+      idleTimer.current = setTimeout(expireAfterIdle, 60 * 60 * 1000)
+    }
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'touchstart',
+      'scroll',
+    ]
+    resetIdleTimer()
+    events.forEach((event) => window.addEventListener(event, resetIdleTimer, { passive: true }))
     return () => {
-      window.removeEventListener('online', updateConnection)
-      window.removeEventListener('offline', updateConnection)
+      if (idleTimer.current) clearTimeout(idleTimer.current)
+      events.forEach((event) => window.removeEventListener(event, resetIdleTimer))
     }
   }, [])
 
@@ -41,11 +57,7 @@ export function AppShell() {
       <div className="app-shell__content">
         <Topbar onMenuOpen={openMobileMenu} />
 
-        {isOffline ? (
-          <p className="app-shell__offline-banner" role="status" aria-live="polite">
-            Hors connexion. Les informations scolaires privées ne sont pas enregistrées sur cet appareil.
-          </p>
-        ) : null}
+        <OfflineIndicator />
 
         <main className="app-shell__main">
           <Outlet />

@@ -11,7 +11,7 @@ def test_development_uses_default_jwt_secret(monkeypatch):
 
     assert settings.environment == "development"
     assert settings.jwt_secret
-    assert settings.access_token_expire_minutes == 15
+    assert settings.access_token_expire_minutes == 60
     assert settings.refresh_token_expire_days == 7
     assert settings.database_path == "edunova.db"
 

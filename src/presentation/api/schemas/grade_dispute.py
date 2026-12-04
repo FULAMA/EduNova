@@ -16,6 +16,8 @@ class CreateGradeDisputeRequest(BaseModel):
 class ResolveGradeDisputeRequest(BaseModel):
     decision: GradeDisputeStatus = Field(..., description="ACCEPTED ou REJECTED")
     resolution_notes: str = Field(..., min_length=5, max_length=1000, description="Motivation de la décision")
+    corrected_subject_average: float | None = Field(default=None, ge=0, le=20)
+    expected_record_version: int | None = Field(default=None, ge=1)
 
 
 class GradeDisputeResponse(BaseModel):
@@ -32,3 +34,4 @@ class GradeDisputeResponse(BaseModel):
     reviewed_at: datetime | None = None
     resolution_notes: str | None = None
     resolved_at: datetime | None = None
+    corrected_record_version: int | None = None

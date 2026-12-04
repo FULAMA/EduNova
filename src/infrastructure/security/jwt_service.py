@@ -10,7 +10,7 @@ class JwtService(JwtServiceInterface):
     def __init__(
         self,
         secret_key: str,
-        access_token_expire_minutes: int = 15,
+        access_token_expire_minutes: int = 60,
         refresh_token_expire_days: int = 7,
     ):
         if not secret_key.strip():

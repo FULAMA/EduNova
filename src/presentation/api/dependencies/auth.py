@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
@@ -12,9 +13,12 @@ from src.presentation.api.dependencies import (
     get_membership_repository,
     get_tenant_repository,
     get_user_repository,
+    get_subscription_repository,
+    get_database,
 )
 from src.shared.application.context.tenant_context import TenantContext
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
+from src.platform.domain.entities.subscription import Subscription
 
 
 FINANCE_ROLES = ("ADMIN", "DIRECTION", "ACCOUNTANT", "CASHIER")
@@ -172,3 +176,74 @@ def require_finance_role():
 
 def require_finance_manager_role():
     return require_role(*FINANCE_MANAGEMENT_ROLES)
+
+
+def _is_expired(expires_at: str | None) -> bool:
+    if not expires_at:
+        return False
+    try:
+        expiry = datetime.fromisoformat(expires_at)
+    except ValueError:
+        return False
+    if expiry.tzinfo is None:
+        expiry = expiry.replace(tzinfo=timezone.utc)
+    return expiry < datetime.now(timezone.utc)
+
+
+def get_subscription_gate():
+    """Choke point SaaS : un tenant avec un abonnement SUSPENDED/CANCELLED ou
+    expire est refuse. Sans abonnement (clients historiques / compatibilite),
+    l'acces reste possible."""
+    def subscription_dependency(
+        tenant_context: TenantContext = Depends(get_tenant_context),
+        subscription_repository=Depends(get_subscription_repository),
+    ) -> Subscription:
+        subscription = subscription_repository.get_by_tenant(tenant_context.tenant_id)
+        if subscription is not None:
+            if not subscription.is_active:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Abonnement de l'etablissement inactif. Contactez l'operateur EduNova.",
+                )
+            if _is_expired(subscription.expires_at):
+                raise HTTPException(
+                    status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                    detail="Abonnement de l'etablissement expire. Contactez l'operateur EduNova.",
+                )
+        return subscription
+    return subscription_dependency
+
+
+def enforce_plan_quota(resource: str):
+    """Verifie le quota max_students / max_users de l'abonnement du tenant."""
+    if resource not in ("students", "users"):
+        raise ValueError("Ressource de quota inconnue.")
+
+    def quota_dependency(
+        tenant_context: TenantContext = Depends(get_tenant_context),
+        subscription_repository=Depends(get_subscription_repository),
+        database=Depends(get_database),
+    ) -> None:
+        subscription = subscription_repository.get_by_tenant(tenant_context.tenant_id)
+        if subscription is None:
+            return
+        table = "students" if resource == "students" else "users"
+        limit = subscription.max_students if resource == "students" else subscription.max_users
+        if limit <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail="Quota indisponible pour votre abonnement.",
+            )
+        row = database.fetch_one(
+            f"SELECT COUNT(*) AS total FROM {table} WHERE tenant_id = ?",  # noqa: S608 - table fixe par constante
+            (str(tenant_context.tenant_id),),
+        )
+        total = row["total"] if row is not None else 0
+        if total >= limit:
+            label = "eleves" if resource == "students" else "utilisateurs"
+            raise HTTPException(
+                status_code=status.HTTP_402_PAYMENT_REQUIRED,
+                detail=(f"Quota de {label} atteint ({total}/{limit}) "
+                        "pour votre abonnement. Mettez a niveau ou contactez l'operateur EduNova."),
+            )
+    return quota_dependency

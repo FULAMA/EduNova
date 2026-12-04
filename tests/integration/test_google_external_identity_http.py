@@ -62,13 +62,13 @@ def create_authenticated_container() -> tuple[
         id=uuid4(),
         email=f"user-{uuid4()}@example.test",
         password_hash="hashed-password",
-        role="ADMIN",
+        role="CASHIER",
     )
     container._user_repository().save(user)
-    seed_membership(container, user.id)
+    seed_membership(container, user.id, role="CASHIER")
     token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
         user_id=user.id,
-        role="ADMIN",
+        role="CASHIER",
         tenant_id=TEST_TENANT_ID,
     )
     client = TestClient(create_app(container))
@@ -115,7 +115,7 @@ def test_link_then_login_uses_persisted_google_subject():
     )
     token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
         user_id=user.id,
-        role="ADMIN",
+        role="CASHIER",
         tenant_id=TEST_TENANT_ID,
     )
     client.headers["Authorization"] = f"Bearer {token}"

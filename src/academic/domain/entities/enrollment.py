@@ -8,7 +8,7 @@ This entity is critical for implementing D12 (student transfers with history and
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 class EnrollmentStatus(str, Enum):
@@ -125,20 +125,62 @@ class Enrollment:
             raise ValueError(
                 "Seules les inscriptions actives peuvent etre transferees."
             )
+        if not isinstance(new_class_id, UUID):
+            raise TypeError("La nouvelle classe doit etre identifiee par un UUID.")
+
+        effective_date = end_date if end_date else date.today()
+        if not isinstance(effective_date, date):
+            raise TypeError("La date de transfert doit etre une date.")
+        if effective_date < self.enrollment_date:
+            raise ValueError(
+                "La date de transfert ne peut pas preceder l'inscription."
+            )
         
         # Create new enrollment in the new class
         return Enrollment(
-            id=UUID(),  # New UUID for the new enrollment
+            id=uuid4(),
             tenant_id=self.tenant_id,
             student_id=self.student_id,
             academic_year_id=self.academic_year_id,
             academic_class_id=new_class_id,
-            enrollment_date=end_date if end_date else self.enrollment_date,
+            enrollment_date=effective_date,
             end_date=None,  # New enrollment has no end date yet
             status=EnrollmentStatus.ACTIVE,
             previous_establishment=new_establishment or self.previous_establishment,
             previous_class=str(self.academic_class_id),  # Store previous class as string
             transfer_reason=reason,
+        )
+
+    def close_as_transferred(
+        self,
+        end_date: date,
+        reason: str | None = None,
+        new_establishment: str | None = None,
+    ) -> "Enrollment":
+        """Close the old enrollment while preserving transfer provenance."""
+        if self.status != EnrollmentStatus.ACTIVE:
+            raise ValueError(
+                "Seules les inscriptions actives peuvent etre transferees."
+            )
+        if not isinstance(end_date, date):
+            raise TypeError("La date de transfert doit etre une date.")
+        if end_date < self.enrollment_date:
+            raise ValueError(
+                "La date de transfert ne peut pas preceder l'inscription."
+            )
+
+        return Enrollment(
+            id=self.id,
+            tenant_id=self.tenant_id,
+            student_id=self.student_id,
+            academic_year_id=self.academic_year_id,
+            academic_class_id=self.academic_class_id,
+            enrollment_date=self.enrollment_date,
+            end_date=end_date,
+            status=EnrollmentStatus.TRANSFERRED,
+            previous_establishment=new_establishment or self.previous_establishment,
+            previous_class=self.previous_class,
+            transfer_reason=reason or self.transfer_reason,
         )
 
     def withdraw(

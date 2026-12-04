@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import {
   fetchPlatformDashboard,
   suspendTenant,
   activateTenant,
+  createTenant,
   type PlatformDashboard,
 } from "./platform.service"
 import styles from "./PlatformDashboardPage.module.css"
@@ -11,6 +12,15 @@ export default function PlatformDashboardPage() {
   const [dashboard, setDashboard] = useState<PlatformDashboard | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
+  const [creating, setCreating] = useState(false)
+  const [createMessage, setCreateMessage] = useState("")
+  const [createdTenantLink, setCreatedTenantLink] = useState("")
+  const [form, setForm] = useState({
+    school_name: "",
+    admin_name: "",
+    email: "",
+    password: "",
+  })
 
   useEffect(() => {
     fetchPlatformDashboard()
@@ -39,6 +49,34 @@ export default function PlatformDashboardPage() {
     }
   }
 
+  async function handleCreateTenant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setCreating(true)
+    setCreateMessage("")
+    setCreatedTenantLink("")
+    try {
+      const created = await createTenant(form)
+      const link = `${window.location.origin}/login?tenant=${encodeURIComponent(created.tenant_id)}`
+      setCreatedTenantLink(link)
+      setCreateMessage(`Établissement « ${created.tenant_name} » créé avec succès.`)
+      setForm({ school_name: "", admin_name: "", email: "", password: "" })
+      setDashboard(await fetchPlatformDashboard())
+    } catch (reason) {
+      setCreateMessage(reason instanceof Error ? reason.message : "Impossible de créer l’établissement.")
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function copyText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCreateMessage("Lien PWA copié dans le presse-papiers.")
+    } catch {
+      setCreateMessage("Copiez manuellement le lien affiché.")
+    }
+  }
+
   if (loading) return <div>Chargement du cockpit SaaS...</div>
   if (error) return <div className={styles.error}>{error}</div>
   if (!dashboard) return null
@@ -46,6 +84,63 @@ export default function PlatformDashboardPage() {
   return (
     <div className={styles.page} data-testid="platform-dashboard">
       <h1 className={styles.title}>🏢 Cockpit Super-Admin SaaS</h1>
+
+      <section className={styles.createPanel} aria-labelledby="create-tenant-title">
+        <div>
+          <p className={styles.createEyebrow}>Nouvel établissement</p>
+          <h2 id="create-tenant-title" className={styles.subtitle}>Créer un tenant directement</h2>
+        </div>
+        <form className={styles.createForm} onSubmit={handleCreateTenant}>
+          <label>
+            Nom de l’établissement
+            <input
+              value={form.school_name}
+              onChange={(event) => setForm((current) => ({ ...current, school_name: event.target.value }))}
+              minLength={2}
+              required
+            />
+          </label>
+          <label>
+            Nom du responsable
+            <input
+              value={form.admin_name}
+              onChange={(event) => setForm((current) => ({ ...current, admin_name: event.target.value }))}
+              minLength={2}
+              required
+            />
+          </label>
+          <label>
+            E-mail administrateur
+            <input
+              type="email"
+              value={form.email}
+              onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))}
+              required
+            />
+          </label>
+          <label>
+            Mot de passe initial
+            <input
+              type="password"
+              value={form.password}
+              onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))}
+              minLength={8}
+              required
+            />
+          </label>
+          <button type="submit" disabled={creating} className={styles.createButton}>
+            {creating ? "Création…" : "Créer l’établissement"}
+          </button>
+        </form>
+        {createMessage ? <p role="status" className={styles.createMessage}>{createMessage}</p> : null}
+        {createdTenantLink ? (
+          <div className={styles.linkBox}>
+            <span>Lien PWA prérempli pour cet établissement</span>
+            <input readOnly value={createdTenantLink} onFocus={(event) => event.currentTarget.select()} />
+            <button type="button" onClick={() => void copyText(createdTenantLink)}>Copier le lien</button>
+          </div>
+        ) : null}
+      </section>
 
       <div className={styles.statsGrid}>
         <div className={styles.statCard}>
@@ -108,6 +203,13 @@ export default function PlatformDashboardPage() {
                     Activer
                   </button>
                 )}
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() => void copyText(`${window.location.origin}/login?tenant=${encodeURIComponent(t.tenant_id)}`)}
+                >
+                  Copier lien PWA
+                </button>
               </td>
             </tr>
           ))}

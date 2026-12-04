@@ -26,6 +26,7 @@ class GradeDispute:
     reviewed_at: datetime | None = None
     resolution_notes: str | None = None
     resolved_at: datetime | None = None
+    corrected_record_version: int | None = None
 
     @classmethod
     def create(
@@ -73,9 +74,16 @@ class GradeDispute:
             reviewed_at=now,
             resolution_notes=self.resolution_notes,
             resolved_at=self.resolved_at,
+            corrected_record_version=self.corrected_record_version,
         )
 
-    def resolve(self, decision: GradeDisputeStatus, resolution_notes: str, reviewer_id: UUID) -> "GradeDispute":
+    def resolve(
+        self,
+        decision: GradeDisputeStatus,
+        resolution_notes: str,
+        reviewer_id: UUID,
+        corrected_record_version: int | None = None,
+    ) -> "GradeDispute":
         if self.status not in (GradeDisputeStatus.SUBMITTED, GradeDisputeStatus.UNDER_REVIEW):
             raise ValueError("Cette contestation a deja ete resolue.")
 
@@ -101,4 +109,5 @@ class GradeDispute:
             reviewed_at=self.reviewed_at or now,
             resolution_notes=clean_notes,
             resolved_at=now,
+            corrected_record_version=corrected_record_version,
         )

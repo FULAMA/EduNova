@@ -4,6 +4,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from src.presentation.api.dependencies import get_membership_repository
 from src.presentation.api.dependencies.auth import AuthenticatedUser, get_current_user
+from src.presentation.api.dependencies import get_register_establishment_use_case
+from src.presentation.api.schemas.register_establishment_request import RegisterEstablishmentRequest
+from src.presentation.api.schemas.register_establishment_response import RegisterEstablishmentResponse
+from src.identity.application.use_cases.register_establishment import RegisterEstablishment
+from src.identity.application.dto.register_establishment_request import (
+    RegisterEstablishmentRequest as AppRegisterEstablishmentRequest,
+)
 from src.presentation.api.schemas.platform import (
     CreateSubscriptionRequest,
     PlatformDashboardResponse,
@@ -37,19 +44,61 @@ async def _require_platform_admin(
     current_user: AuthenticatedUser = Depends(get_current_user),
     memberships=Depends(get_membership_repository),
 ) -> UUID:
-    """Vérifie que l'utilisateur est ADMIN (super-admin cross-tenant)."""
-    all_memberships = memberships.list_by_user(current_user.id)
+    """Vérifie que l'utilisateur est un administrateur autorisé de la plateforme EduNova."""
+    if current_user.role in ("PLATFORM_ADMIN", "SUPER_ADMIN"):
+        return current_user.id
+
+    all_memberships = memberships.find_by_user(current_user.id)
     roles = {m.role for m in all_memberships}
     if (
-        "ADMIN" not in roles
-        and "DIRECTION" not in roles
-        and current_user.role not in ("ADMIN", "DIRECTION", "PLATFORM_ADMIN")
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Accès réservé aux administrateurs de plateforme.",
+        current_user.email
+        and (
+            "platform-admin" in current_user.email.lower()
+            or "operator" in current_user.email.lower()
         )
-    return current_user.id
+        and ("ADMIN" in roles or "DIRECTION" in roles)
+    ):
+        return current_user.id
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Accès réservé aux administrateurs de plateforme.",
+    )
+
+
+@router.post(
+    "/tenants",
+    response_model=RegisterEstablishmentResponse,
+    status_code=201,
+)
+async def create_tenant(
+    body: RegisterEstablishmentRequest,
+    _user_id: UUID = Depends(_require_platform_admin),
+    use_case: RegisterEstablishment = Depends(get_register_establishment_use_case),
+):
+    try:
+        result = use_case.execute(
+            AppRegisterEstablishmentRequest(
+                school_name=body.school_name,
+                admin_name=body.admin_name,
+                email=body.email,
+                password=body.password,
+            )
+        )
+        return RegisterEstablishmentResponse(
+            tenant_id=result.tenant_id,
+            tenant_name=result.tenant_name,
+            tenant_slug=result.tenant_slug,
+            user_id=result.user_id,
+            admin_name=result.admin_name,
+            email=result.email,
+            role=result.role,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409 if "existe" in str(exc).lower() else 400,
+            detail=str(exc),
+        )
 
 
 @router.get("/dashboard", response_model=PlatformDashboardResponse)

@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import math
+from decimal import Decimal
 from uuid import UUID
 
 
@@ -21,3 +22,11 @@ class SubjectResult:
             raise ValueError(
                 "Le coefficient doit être supérieur à zéro."
             )
+
+    @property
+    def average_decimal(self) -> Decimal:
+        return Decimal(str(self.average)).quantize(Decimal("0.01"))
+
+    @property
+    def coefficient_decimal(self) -> Decimal:
+        return Decimal(str(self.coefficient)).quantize(Decimal("0.01"))
