@@ -8,13 +8,22 @@ from src.academic.application.use_cases.review_grade_dispute import ReviewGradeD
 from src.academic.application.use_cases.submit_grade_dispute import SubmitGradeDispute
 from src.academic.domain.entities.grade_dispute import GradeDispute, GradeDisputeStatus
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
+from src.identity.application.interfaces.parent_student_link_repository import (
+    ParentStudentLinkRepository,
+)
+from src.identity.application.interfaces.student_user_link_repository import (
+    StudentUserLinkRepository,
+)
 from src.presentation.api.dependencies import (
     get_list_grade_disputes_use_case,
+    get_parent_student_link_repository,
     get_resolve_grade_dispute_use_case,
     get_review_grade_dispute_use_case,
+    get_student_user_link_repository,
     get_submit_grade_dispute_use_case,
 )
 from src.presentation.api.dependencies.auth import (
+    get_active_membership_role,
     get_current_user,
     get_tenant_context,
     require_role,
@@ -59,7 +68,35 @@ def submit_dispute(
     use_case: SubmitGradeDispute = Depends(get_submit_grade_dispute_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
     current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+    student_link_repo: StudentUserLinkRepository = Depends(
+        get_student_user_link_repository
+    ),
+    parent_link_repo: ParentStudentLinkRepository = Depends(
+        get_parent_student_link_repository
+    ),
 ):
+    if actor_role == "STUDENT":
+        links = student_link_repo.find_by_user(current_user.id, tenant.tenant_id)
+        if not links or links[0].student_id != data.student_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Vous ne pouvez soumettre une contestation que pour votre propre dossier eleve.",
+            )
+    elif actor_role == "PARENT":
+        if not parent_link_repo.is_parent_of(
+            tenant.tenant_id, current_user.id, data.student_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Acces refuse : cet eleve n est pas associe a votre compte parent.",
+            )
+    elif actor_role not in ("ADMIN", "DIRECTION", "TEACHER", "PROF"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Role non autorise a soumettre une contestation.",
+        )
+
     try:
         dispute = use_case.execute(
             tenant_id=tenant.tenant_id,
@@ -135,16 +172,70 @@ def list_disputes(
     student_id: UUID | None = Query(None),
     academic_period_id: UUID | None = Query(None),
     subject_id: UUID | None = Query(None),
-    status: GradeDisputeStatus | None = Query(None),
+    status_filter: GradeDisputeStatus | None = Query(None, alias="status"),
     use_case: ListGradeDisputes = Depends(get_list_grade_disputes_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
     current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+    student_link_repo: StudentUserLinkRepository = Depends(
+        get_student_user_link_repository
+    ),
+    parent_link_repo: ParentStudentLinkRepository = Depends(
+        get_parent_student_link_repository
+    ),
 ):
+    if actor_role == "STUDENT":
+        links = student_link_repo.find_by_user(current_user.id, tenant.tenant_id)
+        if not links:
+            if student_id is not None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Acces interdit aux contestations d autres eleves.",
+                )
+            return []
+        own_student_id = links[0].student_id
+        if student_id is not None and student_id != own_student_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Acces interdit aux contestations d autres eleves.",
+            )
+        student_id = own_student_id
+    elif actor_role == "PARENT":
+        if student_id is not None:
+            if not parent_link_repo.is_parent_of(
+                tenant.tenant_id, current_user.id, student_id
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Acces refuse : cet eleve n est pas associe a votre compte parent.",
+                )
+        else:
+            children = parent_link_repo.list_by_parent(
+                tenant.tenant_id, current_user.id
+            )
+            active_child_ids = {c.student_id for c in children}
+            disputes = use_case.execute(
+                tenant_id=tenant.tenant_id,
+                academic_period_id=academic_period_id,
+                subject_id=subject_id,
+                status=status_filter,
+            )
+            return [
+                _to_response(d)
+                for d in disputes
+                if d.student_id in active_child_ids
+            ]
+    elif actor_role not in ("ADMIN", "DIRECTION", "TEACHER", "PROF"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acces interdit.",
+        )
+
     disputes = use_case.execute(
         tenant_id=tenant.tenant_id,
         student_id=student_id,
         academic_period_id=academic_period_id,
         subject_id=subject_id,
-        status=status,
+        status=status_filter,
     )
     return [_to_response(d) for d in disputes]

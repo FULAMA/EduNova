@@ -93,6 +93,7 @@ from src.presentation.api.dependencies import (
     get_resolve_grade_dispute_use_case,
     get_list_grade_disputes_use_case,
     get_parent_student_link_repository,
+    get_student_user_link_repository,
     get_link_parent_student_use_case,
     get_list_parent_children_use_case,
     get_teacher_assignment_repository,
@@ -182,7 +183,11 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(container._settings.cors_allowed_origins),
-        allow_origin_regex=r"http://127\.0\.0\.1:\d+",
+        allow_origin_regex=(
+            r"http://127\.0\.0\.1:\d+"
+            if container._settings.environment in {"development", "test"}
+            else None
+        ),
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Origin"],
@@ -201,6 +206,13 @@ def create_app(
         response.headers["Permissions-Policy"] = (
             "geolocation=(), microphone=(), camera=()"
         )
+        content_type = response.headers.get("content-type", "")
+        if not content_type.startswith("text/html"):
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'none'; frame-ancestors 'none'",
+            )
+            response.headers.setdefault("Cache-Control", "no-store")
 
         if container._settings.environment == "production":
             response.headers["Strict-Transport-Security"] = (
@@ -410,6 +422,7 @@ def create_app(
     app.dependency_overrides[get_resolve_grade_dispute_use_case] = container.resolve_grade_dispute
     app.dependency_overrides[get_list_grade_disputes_use_case] = container.list_grade_disputes
     app.dependency_overrides[get_parent_student_link_repository] = container._parent_student_link_repository
+    app.dependency_overrides[get_student_user_link_repository] = container._student_user_link_repository
     app.dependency_overrides[get_link_parent_student_use_case] = container.link_parent_student
     app.dependency_overrides[get_list_parent_children_use_case] = container.list_parent_children
     app.dependency_overrides[get_teacher_assignment_repository] = container._teacher_assignment_repository

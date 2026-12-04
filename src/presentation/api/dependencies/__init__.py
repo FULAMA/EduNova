@@ -53,6 +53,7 @@ from src.academic.application.use_cases.review_grade_dispute import ReviewGradeD
 from src.academic.application.use_cases.resolve_grade_dispute import ResolveGradeDispute
 from src.academic.application.use_cases.list_grade_disputes import ListGradeDisputes
 from src.identity.application.interfaces.parent_student_link_repository import ParentStudentLinkRepository
+from src.identity.application.interfaces.student_user_link_repository import StudentUserLinkRepository
 from src.identity.application.use_cases.link_parent_student import LinkParentStudent
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
@@ -391,6 +392,10 @@ def get_list_grade_disputes_use_case() -> ListGradeDisputes:
 
 def get_parent_student_link_repository() -> ParentStudentLinkRepository:
     return get_container()._parent_student_link_repository()
+
+
+def get_student_user_link_repository() -> StudentUserLinkRepository:
+    return get_container()._student_user_link_repository()
 
 
 def get_link_parent_student_use_case() -> LinkParentStudent:

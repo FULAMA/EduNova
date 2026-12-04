@@ -14,6 +14,7 @@ Scénarios vérifiés :
 10. Isolation multi-tenant stricte (404)
 """
 
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -57,6 +58,18 @@ def _make_academic_client(role: str = "ADMIN", tenant_id=TEST_TENANT_ID):
                VALUES (?, ?, 'Mathematiques', 'MATH101', 3.0, 1)""",
             (str(subject_id), str(tenant_id)),
         )
+        if role == "STUDENT":
+            conn.execute(
+                """INSERT INTO student_user_links (tenant_id, user_id, student_id, created_by, created_at)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    str(tenant_id),
+                    str(user.id),
+                    str(student_id),
+                    str(user.id),
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
 
     token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
         user_id=user.id, role=role, tenant_id=tenant_id,
@@ -286,3 +299,79 @@ def test_grade_dispute_acceptance_does_not_silently_modify_grades():
         ).fetchone()
         assert rec["general_average"] == 10.0
         assert rec["version"] == 1
+
+
+def test_grade_disputes_enforce_rbac_and_prevent_idor():
+    client_admin, container, student_id, period_id, subject_id = _make_academic_client(role="ADMIN")
+    other_student_id = uuid4()
+    with container._database.connect() as conn:
+        conn.execute(
+            "INSERT INTO students (id, tenant_id, first_name, last_name, active) VALUES (?, ?, 'Bob', 'Kabila', 1)",
+            (str(other_student_id), str(TEST_TENANT_ID)),
+        )
+
+    # Admin soumet une contestation pour Bob
+    resp_admin = client_admin.post(
+        "/academic/disputes",
+        json={
+            "student_id": str(other_student_id),
+            "academic_period_id": str(period_id),
+            "subject_id": str(subject_id),
+            "reason": "Verification note de Bob.",
+        },
+    )
+    assert resp_admin.status_code == 201
+
+    # Un élève lié à Alice ne peut ni soumettre ni lister les contestations de Bob (IDOR -> 403)
+    student_user = User(uuid4(), f"alice-{uuid4().hex[:6]}@edunova.test", "hashed-pass", "STUDENT")
+    container._user_repository().save(student_user)
+    seed_membership(container, student_user.id, tenant_id=TEST_TENANT_ID, role="STUDENT")
+    with container._database.connect() as conn:
+        conn.execute(
+            """INSERT INTO student_user_links (tenant_id, user_id, student_id, created_by, created_at)
+               VALUES (?, ?, ?, ?, ?)""",
+            (
+                str(TEST_TENANT_ID),
+                str(student_user.id),
+                str(student_id),
+                str(student_user.id),
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+    student_token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
+        user_id=student_user.id, role="STUDENT", tenant_id=TEST_TENANT_ID,
+    )
+    client_student = TestClient(create_app(container))
+    client_student.headers.update({"Authorization": f"Bearer {student_token}"})
+
+    assert client_student.post(
+        "/academic/disputes",
+        json={
+            "student_id": str(other_student_id),
+            "academic_period_id": str(period_id),
+            "subject_id": str(subject_id),
+            "reason": "Tentative IDOR sur un autre eleve.",
+        },
+    ).status_code == 403
+    assert client_student.get(f"/academic/disputes?student_id={other_student_id}").status_code == 403
+    assert client_student.get("/academic/disputes").json() == []
+
+    # Un caissier ne peut ni soumettre ni lire les contestations (RBAC -> 403)
+    cashier_user = User(uuid4(), f"cashier-{uuid4().hex[:6]}@edunova.test", "hashed-pass", "CASHIER")
+    container._user_repository().save(cashier_user)
+    seed_membership(container, cashier_user.id, tenant_id=TEST_TENANT_ID, role="CASHIER")
+    cashier_token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
+        user_id=cashier_user.id, role="CASHIER", tenant_id=TEST_TENANT_ID,
+    )
+    client_cashier = TestClient(create_app(container))
+    client_cashier.headers.update({"Authorization": f"Bearer {cashier_token}"})
+    assert client_cashier.get("/academic/disputes").status_code == 403
+    assert client_cashier.post(
+        "/academic/disputes",
+        json={
+            "student_id": str(student_id),
+            "academic_period_id": str(period_id),
+            "subject_id": str(subject_id),
+            "reason": "Role caissier non autorise.",
+        },
+    ).status_code == 403
