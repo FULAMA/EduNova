@@ -15,16 +15,17 @@
 .app-shell__main {
   flex: 1;
   min-width: 0;
-  padding: var(--space-8);
+  padding: var(--space-7) var(--space-8);
   animation: app-shell-enter var(--motion-duration-base) var(--motion-ease-standard) both;
 }
 
 .app-shell__offline-banner {
   margin: 0;
   padding: 0.7rem 1rem;
-  color: #563500;
-  background: #fff2cf;
-  border-block: 1px solid #e8ca84;
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-block: var(--border-width) solid rgba(154, 91, 0, 0.25);
+  font-size: var(--font-size-sm);
   font-weight: 600;
 }
 
