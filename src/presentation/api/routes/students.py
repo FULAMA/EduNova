@@ -21,6 +21,7 @@ from src.presentation.api.dependencies.auth import (
 from src.presentation.api.schemas.student import (
     StudentCreatedResponse,
     StudentCreateRequest,
+    StudentDuplicateCandidateResponse,
     StudentSummaryResponse,
     StudentUpdateRequest,
 )
@@ -77,14 +78,19 @@ def create_student(
             data.registration_number,
         )
         return StudentCreatedResponse(
-            **_student_response(student).model_dump(),
+            id=student.id,
+            first_name=student.first_name,
+            last_name=student.last_name,
+            email=student.email,
+            registration_number=student.registration_number,
+            active=student.active,
             potential_duplicates=[
-                {
-                    "id": candidate.id,
-                    "first_name": candidate.first_name,
-                    "last_name": candidate.last_name,
-                    "registration_number": candidate.registration_number,
-                }
+                StudentDuplicateCandidateResponse(
+                    id=candidate.id,
+                    first_name=candidate.first_name,
+                    last_name=candidate.last_name,
+                    registration_number=candidate.registration_number,
+                )
                 for candidate in student.potential_duplicates
             ],
         )

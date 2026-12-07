@@ -7,6 +7,7 @@ from src.academic.application.exceptions import ActiveConflictError
 from src.academic.application.interfaces.academic_class_repository import AcademicClassRepository
 from src.academic.application.interfaces.academic_option_repository import AcademicOptionRepository
 from src.academic.application.interfaces.academic_year_repository import AcademicYearRepository
+from src.academic.application.interfaces.academic_period_repository import AcademicPeriodRepository
 from src.academic.application.interfaces.class_option_repository import ClassOptionRepository
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
 from src.academic.application.interfaces.student_repository import StudentRepository
@@ -15,6 +16,7 @@ from src.academic.application.use_cases.change_student_assignment_status import 
 from src.academic.application.use_cases.create_academic_year import CreateAcademicYear
 from src.academic.application.use_cases.create_student_assignment import CreateStudentAssignment
 from src.academic.domain.entities.academic_class import AcademicClass
+from src.academic.domain.entities.academic_period import AcademicPeriod, AcademicPeriodStatus
 from src.academic.domain.entities.academic_year import AcademicYear, AcademicYearStatus
 from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
 
@@ -38,6 +40,23 @@ class FakeAcademicYearRepository(AcademicYearRepository):
     def update_status(self, year: AcademicYear) -> AcademicYear:
         self.years[year.id] = year
         return year
+
+
+class FakeAcademicPeriodRepository(AcademicPeriodRepository):
+    def __init__(self, periods=()) -> None:
+        self.periods = list(periods)
+
+    def save(self, period: AcademicPeriod) -> None:
+        self.periods.append(period)
+
+    def find_by_id(self, period_id: UUID, tenant_id: UUID):
+        return next((
+            period for period in self.periods
+            if period.id == period_id and period.tenant_id == tenant_id
+        ), None)
+
+    def list_by_tenant(self, tenant_id: UUID):
+        return [period for period in self.periods if period.tenant_id == tenant_id]
 
 
 class FakeStudentAssignmentRepository(StudentAssignmentRepository):
@@ -250,12 +269,38 @@ def test_close_academic_year_success_and_cannot_reopen():
     )
     repo.save(year)
 
-    use_case = ChangeAcademicYearStatus(repo)
+    periods = FakeAcademicPeriodRepository()
+    use_case = ChangeAcademicYearStatus(repo, periods)
     closed = use_case.close(year.id, tenant_id)
 
     assert closed.status is AcademicYearStatus.CLOSED
     with pytest.raises(ValueError, match="Une annee cloturee ne peut pas etre rouverte"):
         use_case.activate(year.id, tenant_id)
+
+
+def test_close_academic_year_requires_all_periods_closed():
+    repo = FakeAcademicYearRepository()
+    tenant_id, year_id = uuid4(), uuid4()
+    year = AcademicYear(
+        year_id,
+        tenant_id,
+        "2026-2027",
+        date(2026, 9, 1),
+        date(2027, 7, 31),
+        AcademicYearStatus.ACTIVE,
+    )
+    repo.save(year)
+    periods = FakeAcademicPeriodRepository([
+        AcademicPeriod(
+            uuid4(), tenant_id, "Semestre 1",
+            date(2026, 9, 1), date(2027, 1, 31), year_id,
+            AcademicPeriodStatus.ACTIVE,
+        )
+    ])
+    use_case = ChangeAcademicYearStatus(repo, periods)
+
+    with pytest.raises(ValueError, match="Toutes les periodes"):
+        use_case.close(year_id, tenant_id)
 
 
 # =========================================================================

@@ -61,6 +61,31 @@ def test_initialize_applies_database_migrations():
     assert migration is not None
 
 
+def test_initialize_applies_lifecycle_contract_migration():
+    database = SQLiteDatabase(":memory:")
+
+    database.initialize()
+
+    with database.connect() as connection:
+        migration = connection.execute(
+            "SELECT 1 FROM schema_migrations WHERE version = '051'"
+        ).fetchone()
+        audit_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'lifecycle_audit_events'"
+        ).fetchone()
+        columns = {
+            row["name"]
+            for row in connection.execute(
+                "PRAGMA table_info(billing_charges)"
+            ).fetchall()
+        }
+
+    assert migration is not None
+    assert audit_table is not None
+    assert "lifecycle_status" in columns
+
+
 def test_initialize_creates_tenant_scoped_academic_classes():
     database = SQLiteDatabase(":memory:")
 

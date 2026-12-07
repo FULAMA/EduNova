@@ -92,31 +92,32 @@ class SQLiteGradeDisputeRepository(GradeDisputeRepository):
         subject_id: UUID | None = None,
         status: GradeDisputeStatus | None = None,
     ) -> tuple[GradeDispute, ...]:
-        filters = ["tenant_id = ?"]
-        params: list[object] = [str(tenant_id)]
-
-        if student_id is not None:
-            filters.append("student_id = ?")
-            params.append(str(student_id))
-        if academic_period_id is not None:
-            filters.append("academic_period_id = ?")
-            params.append(str(academic_period_id))
-        if subject_id is not None:
-            filters.append("subject_id = ?")
-            params.append(str(subject_id))
-        if status is not None:
-            filters.append("status = ?")
-            params.append(status.value)
-
-        where_clause = " AND ".join(filters)
+        student_param = str(student_id) if student_id is not None else None
+        period_param = str(academic_period_id) if academic_period_id is not None else None
+        subject_param = str(subject_id) if subject_id is not None else None
+        status_param = status.value if status is not None else None
         with self._database.connect() as connection:
             rows = connection.execute(
-                f"""
+                """
                 SELECT * FROM academic_grade_disputes
-                WHERE {where_clause}
+                WHERE tenant_id = ?
+                  AND (? IS NULL OR student_id = ?)
+                  AND (? IS NULL OR academic_period_id = ?)
+                  AND (? IS NULL OR subject_id = ?)
+                  AND (? IS NULL OR status = ?)
                 ORDER BY submitted_at DESC, id DESC
                 """,
-                params,
+                (
+                    str(tenant_id),
+                    student_param,
+                    student_param,
+                    period_param,
+                    period_param,
+                    subject_param,
+                    subject_param,
+                    status_param,
+                    status_param,
+                ),
             ).fetchall()
         return tuple(self._map_row(r) for r in rows)
 

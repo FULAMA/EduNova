@@ -125,12 +125,19 @@ from src.academic.application.use_cases.list_academic_classes import ListAcademi
 from src.academic.application.use_cases.create_academic_year import CreateAcademicYear
 from src.academic.application.use_cases.list_academic_years import ListAcademicYears
 from src.academic.application.use_cases.change_academic_year_status import ChangeAcademicYearStatus
+from src.academic.application.use_cases.change_academic_period_status import ChangeAcademicPeriodStatus
 from src.academic.application.use_cases.create_student_assignment import CreateStudentAssignment
 from src.academic.application.use_cases.list_student_assignments import ListStudentAssignments
 from src.academic.application.use_cases.change_student_assignment_status import ChangeStudentAssignmentStatus
 from src.identity.application.use_cases.link_student_account import LinkStudentAccount
 from src.identity.application.use_cases.get_student_portal_profile import GetStudentPortalProfile
+from src.infrastructure.repositories.sqlite_school_profile_repository import SQLiteSchoolProfileRepository
+from src.school.application.use_cases.get_school_profile import GetSchoolProfile
+from src.school.application.use_cases.update_school_profile import UpdateSchoolProfile
 from src.infrastructure.repositories.sqlite_academic_period_repository import SQLiteAcademicPeriodRepository
+from src.infrastructure.repositories.sqlite_academic_calendar_repository import SQLiteAcademicCalendarRepository
+from src.academic.application.use_cases.create_academic_calendar import CreateAcademicCalendar
+from src.academic.application.use_cases.list_academic_calendars import ListAcademicCalendars
 from src.infrastructure.repositories.sqlite_student_user_link_repository import SQLiteStudentUserLinkRepository
 from src.infrastructure.repositories.sqlite_attendance_repository import SQLiteAttendanceRepository
 from src.infrastructure.repositories.sqlite_report_card_repository import SQLiteReportCardRepository
@@ -279,6 +286,15 @@ class ApplicationContainer:
 
     def _academic_period_repository(self) -> SQLiteAcademicPeriodRepository:
         return SQLiteAcademicPeriodRepository(self._database)
+
+    def _academic_calendar_repository(self) -> SQLiteAcademicCalendarRepository:
+        return SQLiteAcademicCalendarRepository(self._database)
+
+    def create_academic_calendar(self) -> CreateAcademicCalendar:
+        return CreateAcademicCalendar(self._academic_calendar_repository())
+
+    def list_academic_calendars(self) -> ListAcademicCalendars:
+        return ListAcademicCalendars(self._academic_calendar_repository())
 
     def _attendance_repository(self) -> SQLiteAttendanceRepository:
         return SQLiteAttendanceRepository(self._database)
@@ -608,7 +624,10 @@ class ApplicationContainer:
         return ListAcademicPeriods(self._academic_period_repository())
 
     def create_academic_period(self) -> CreateAcademicPeriod:
-        return CreateAcademicPeriod(self._academic_period_repository(), self._academic_year_repository())
+        return CreateAcademicPeriod(self._academic_period_repository(), self._academic_year_repository(), self._academic_calendar_repository())
+
+    def change_academic_period_status(self) -> ChangeAcademicPeriodStatus:
+        return ChangeAcademicPeriodStatus(self._academic_period_repository())
 
     def list_eligible_student_periods(self) -> ListEligibleStudentPeriods:
         return ListEligibleStudentPeriods(
@@ -632,7 +651,10 @@ class ApplicationContainer:
         return ListAcademicYears(self._academic_year_repository())
 
     def change_academic_year_status(self) -> ChangeAcademicYearStatus:
-        return ChangeAcademicYearStatus(self._academic_year_repository())
+        return ChangeAcademicYearStatus(
+            self._academic_year_repository(),
+            self._academic_period_repository(),
+        )
 
     def create_student_assignment(self) -> CreateStudentAssignment:
         return CreateStudentAssignment(
@@ -663,6 +685,7 @@ class ApplicationContainer:
             periods=self._academic_period_repository(),
             class_subjects=self._class_subject_repository(),
             subjects=self._subject_repository(),
+            students=self._student_repository(),
         )
 
     def create_academic_record(
@@ -672,6 +695,7 @@ class ApplicationContainer:
             self._student_academic_record_repository(),
             assignments=self._student_assignment_repository(),
             periods=self._academic_period_repository(),
+            students=self._student_repository(),
         )
 
     def validate_academic_record(self) -> ValidateAcademicRecord:
@@ -903,3 +927,12 @@ class ApplicationContainer:
     def posthog_analytics_service(self) -> PostHogAnalyticsService:
         """Get PostHog analytics service."""
         return self._posthog_analytics_service()
+
+    def _school_profile_repository(self) -> SQLiteSchoolProfileRepository:
+        return SQLiteSchoolProfileRepository(self._database)
+
+    def get_school_profile(self) -> GetSchoolProfile:
+        return GetSchoolProfile(self._school_profile_repository())
+
+    def update_school_profile(self) -> UpdateSchoolProfile:
+        return UpdateSchoolProfile(self._school_profile_repository())

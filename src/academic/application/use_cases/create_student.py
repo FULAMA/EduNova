@@ -31,9 +31,9 @@ class CreateStudent:
         clean_first_name = first_name.strip()
         clean_last_name = last_name.strip()
         if not clean_first_name:
-            raise ValueError("Le prenom de l'eleve est obligatoire.")
+            raise ValueError("Le prenom ne peut pas etre vide.")
         if not clean_last_name:
-            raise ValueError("Le nom de l'eleve est obligatoire.")
+            raise ValueError("Le nom ne peut pas etre vide.")
 
         clean_reg = _optional_text(registration_number)
         if clean_reg:

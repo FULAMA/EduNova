@@ -4,7 +4,10 @@ from uuid import UUID, uuid4
 from src.academic.application.interfaces.deliberation_repository import DeliberationRepository
 from src.academic.application.interfaces.report_card_repository import ReportCardRepository
 from src.academic.application.interfaces.student_academic_record_repository import StudentAcademicRecordRepository
-from src.academic.domain.entities.deliberation import Deliberation
+from src.academic.domain.entities.deliberation import (
+    Deliberation,
+    DeliberationStatus,
+)
 from src.academic.domain.entities.student_academic_record import AcademicRecordStatus
 from src.academic.domain.entities.report_card import ReportCard
 
@@ -59,7 +62,7 @@ class PrepareReportCard:
     def _check_deliberation(deliberation, record, student_id, period_id) -> None:
         if deliberation is None:
             raise ValueError("Deliberation introuvable.")
-        if deliberation.status != "VALIDATED":
+        if deliberation.status is not DeliberationStatus.VALIDATED:
             raise ValueError("La deliberation source doit etre validee.")
         if deliberation.student_id != student_id or deliberation.academic_period_id != period_id:
             raise ValueError("La deliberation ne correspond pas au dossier.")

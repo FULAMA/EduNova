@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from src.academic.application.dto.ai_pedagogical import ReportCardAIFeedback
 from src.academic.application.interfaces.ai_pedagogical_service import AIPedagogicalService
 from src.academic.application.interfaces.report_card_repository import ReportCardRepository
 from src.academic.application.interfaces.student_repository import StudentRepository
@@ -19,7 +20,7 @@ class GenerateReportCardAIFeedback:
         self._students = students
         self._subjects = subjects
 
-    def execute(self, tenant_id: UUID, report_card_id: UUID) -> dict[str, str]:
+    def execute(self, tenant_id: UUID, report_card_id: UUID) -> ReportCardAIFeedback:
         report_card = self._report_cards.find_by_id(report_card_id, tenant_id)
         if report_card is None:
             raise LookupError("Bulletin introuvable dans cet etablissement.")
@@ -54,10 +55,10 @@ class GenerateReportCardAIFeedback:
             deliberation_decision=str(decision),
         )
 
-        return {
-            "report_card_id": str(report_card_id),
-            "student_name": student_name,
-            "encouraging": feedback["encouraging"],
-            "analytical": feedback["analytical"],
-            "demanding": feedback["demanding"],
-        }
+        return ReportCardAIFeedback(
+            report_card_id=report_card_id,
+            student_name=student_name,
+            encouraging=feedback["encouraging"],
+            analytical=feedback["analytical"],
+            demanding=feedback["demanding"],
+        )

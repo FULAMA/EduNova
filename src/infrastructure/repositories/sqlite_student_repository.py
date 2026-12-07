@@ -8,6 +8,9 @@ from src.academic.application.interfaces.student_repository import (
 )
 from src.academic.domain.entities.student import Student
 from src.infrastructure.persistence.database import SQLiteDatabase
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
+    SQLiteLifecycleAuditRepository,
+)
 
 
 class SQLiteStudentRepository(StudentRepository):
@@ -131,13 +134,17 @@ class SQLiteStudentRepository(StudentRepository):
         )
 
     def save(self, student: Student) -> None:
+        lifecycle_status = student.status
+        if lifecycle_status is None:
+            raise RuntimeError("Le statut de l'élève n'a pas été initialisé.")
         with self._database.connect() as connection:
             try:
                 connection.execute(
                     """
                     INSERT INTO students (
-                        id, tenant_id, first_name, last_name, email, phone, registration_number, active
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        id, tenant_id, first_name, last_name, email, phone,
+                        registration_number, active, lifecycle_status
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         str(student.id),
@@ -148,8 +155,14 @@ class SQLiteStudentRepository(StudentRepository):
                         student.phone,
                         student.registration_number,
                         int(student.active),
+                        lifecycle_status.value,
                     ),
                 )
+                if student.lifecycle_event is not None:
+                    SQLiteLifecycleAuditRepository.save_event(
+                        student.lifecycle_event,
+                        connection,
+                    )
             except sqlite3.IntegrityError as exc:
                 if "registration_number" in str(exc).lower() or "uq_students_tenant_registration_number" in str(exc).lower():
                     raise ValueError("Le matricule scolaire est deja attribue dans cet etablissement.") from exc
@@ -161,7 +174,8 @@ class SQLiteStudentRepository(StudentRepository):
                 cursor = connection.execute(
                     """
                     UPDATE students
-                    SET first_name = ?, last_name = ?, email = ?, phone = ?, registration_number = ?, active = ?
+                    SET first_name = ?, last_name = ?, email = ?, phone = ?,
+                        registration_number = ?
                     WHERE id = ? AND tenant_id = ?
                     """,
                     (
@@ -170,7 +184,6 @@ class SQLiteStudentRepository(StudentRepository):
                         student.email,
                         student.phone,
                         student.registration_number,
-                        int(student.active),
                         str(student.id),
                         str(student.tenant_id),
                     ),

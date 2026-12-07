@@ -130,6 +130,54 @@ def test_add_subject_result_requires_existing_record():
         )
 
 
+def test_add_subject_result_rejects_inactive_student():
+    repository = FakeAcademicRecordRepository()
+    record = create_record()
+    repository.save(record)
+    subject_id = uuid4()
+    use_case = AddSubjectResult(
+        repository,
+        **eligible_result_repositories([subject_id], student_active=False),
+    )
+
+    with pytest.raises(ValueError, match="eleve inactif"):
+        use_case.execute(
+            AddSubjectResultRequest(
+                tenant_id=record.tenant_id,
+                student_id=record.student_id,
+                academic_period_id=record.academic_period_id,
+                subject_id=subject_id,
+                average=15,
+                coefficient=2,
+            )
+        )
+
+def test_add_subject_result_rejects_draft_period():
+    repository = FakeAcademicRecordRepository()
+    record = create_record()
+    repository.save(record)
+    subject_id = uuid4()
+    use_case = AddSubjectResult(
+        repository,
+        **eligible_result_repositories(
+            [subject_id],
+            period_status="DRAFT",
+        ),
+    )
+
+    with pytest.raises(ValueError, match="periode n'est pas active"):
+        use_case.execute(
+            AddSubjectResultRequest(
+                tenant_id=record.tenant_id,
+                student_id=record.student_id,
+                academic_period_id=record.academic_period_id,
+                subject_id=subject_id,
+                average=15,
+                coefficient=2,
+            )
+        )
+
+
 def test_add_subject_result_preserves_original_record():
     repository = FakeAcademicRecordRepository()
     record = create_record()

@@ -1,6 +1,6 @@
-from typing import Any
 from uuid import UUID
 
+from src.academic.application.dto.ai_pedagogical import ParentPortalAISummary
 from src.academic.application.interfaces.academic_period_repository import AcademicPeriodRepository
 from src.academic.application.interfaces.ai_pedagogical_service import AIPedagogicalService
 from src.academic.application.interfaces.report_card_repository import ReportCardRepository
@@ -35,7 +35,7 @@ class GenerateParentPortalAISummary:
         parent_user_id: UUID,
         student_id: UUID,
         report_card_id: UUID,
-    ) -> dict[str, Any]:
+    ) -> ParentPortalAISummary:
         # Règle impérative PAR-REL-06 : contrôle strict du rattachement officiel parent-élève
         if not self._links.is_parent_of(tenant_id, parent_user_id, student_id):
             raise PermissionError("Accès refusé : vous n'êtes pas officiellement associé à cet élève.")
@@ -85,11 +85,11 @@ class GenerateParentPortalAISummary:
             attendance_summary=attendance_summary,
         )
 
-        return {
-            "student_id": str(student_id),
-            "report_card_id": str(report_card_id),
-            "period_name": period_name,
-            "headline": summary["headline"],
-            "summary": summary["summary"],
-            "tips_for_home": summary["tips_for_home"],
-        }
+        return ParentPortalAISummary(
+            student_id=student_id,
+            report_card_id=report_card_id,
+            period_name=period_name,
+            headline=summary["headline"],
+            summary=summary["summary"],
+            tips_for_home=summary["tips_for_home"],
+        )

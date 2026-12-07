@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from src.academic.application.use_cases.create_subject import CreateSubject
 from src.academic.application.use_cases.create_academic_period import CreateAcademicPeriod
+from src.academic.application.use_cases.change_academic_period_status import ChangeAcademicPeriodStatus
 from src.academic.application.use_cases.list_academic_periods import ListAcademicPeriods
 from src.academic.application.use_cases.list_subjects import ListSubjects
 from src.academic.application.use_cases.update_subject import UpdateSubject
@@ -14,8 +15,10 @@ from src.presentation.api.dependencies import (
     get_list_subjects_use_case,
     get_update_subject_use_case,
     get_create_academic_period_use_case,
+    get_change_academic_period_status_use_case,
 )
-from src.presentation.api.dependencies.auth import get_tenant_context, require_role
+from src.presentation.api.dependencies.auth import get_active_membership_role, get_current_user, get_tenant_context, require_role
+from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.presentation.api.schemas.subject import (
     AcademicPeriodResponse,
     SubjectInput,
@@ -85,8 +88,74 @@ def create_period(
 ):
     try:
         return use_case.execute(tenant.tenant_id, data.academic_year_id, data.name,
-                                data.start_date, data.end_date)
+                                data.start_date, data.end_date, data.academic_calendar_id)
     except sqlite3.IntegrityError as exc:
         raise HTTPException(status_code=409, detail="Cette periode existe deja pour cette annee scolaire.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post(
+    "/periods/{period_id}/activate",
+    response_model=AcademicPeriodResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def activate_period(
+    period_id: UUID,
+    use_case: ChangeAcademicPeriodStatus = Depends(
+        get_change_academic_period_status_use_case
+    ),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+):
+    try:
+        return use_case.activate(
+            period_id,
+            tenant.tenant_id,
+            current_user.id,
+            actor_role,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post(
+    "/periods/{period_id}/close",
+    response_model=AcademicPeriodResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def close_period(
+    period_id: UUID,
+    use_case: ChangeAcademicPeriodStatus = Depends(
+        get_change_academic_period_status_use_case
+    ),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+):
+    try:
+        return use_case.close(
+            period_id,
+            tenant.tenant_id,
+            current_user.id,
+            actor_role,
+        )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc

@@ -8,7 +8,7 @@ This entity is critical for implementing D12 (student transfers with history and
 from dataclasses import dataclass
 from datetime import date
 from enum import Enum
-from uuid import UUID
+from uuid import UUID, uuid4
 
 
 class EnrollmentStatus(str, Enum):
@@ -128,7 +128,7 @@ class Enrollment:
         
         # Create new enrollment in the new class
         return Enrollment(
-            id=UUID(),  # New UUID for the new enrollment
+            id=uuid4(),  # New UUID for the new enrollment
             tenant_id=self.tenant_id,
             student_id=self.student_id,
             academic_year_id=self.academic_year_id,

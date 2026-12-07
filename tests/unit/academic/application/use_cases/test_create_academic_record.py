@@ -14,6 +14,7 @@ from src.infrastructure.repositories.in_memory_student_academic_record_repositor
     InMemoryStudentAcademicRecordRepository,
 )
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
+from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 
 
 class FakeAssignments:
@@ -30,11 +31,35 @@ class FakePeriods:
         return self.period if (period_id, tenant_id) == (self.period.id, self.period.tenant_id) else None
 
 
-def make_use_case(repository, student_id, tenant_id, period_id):
+class FakeStudents:
+    def __init__(self, active=True):
+        self.active = active
+
+    def get_by_id_and_tenant(self, student_id, tenant_id):
+        return SimpleNamespace(active=self.active)
+
+
+def make_use_case(
+    repository,
+    student_id,
+    tenant_id,
+    period_id,
+    *,
+    student_active=True,
+    period_status=AcademicPeriodStatus.ACTIVE,
+):
     from src.academic.domain.entities.academic_period import AcademicPeriod
     year_id = uuid4()
-    period = AcademicPeriod(period_id, tenant_id, "Trimestre 1", date(2026, 9, 1), date(2026, 12, 20), year_id)
-    return CreateAcademicRecord(repository, assignments=FakeAssignments(student_id, tenant_id, year_id), periods=FakePeriods(period))
+    period = AcademicPeriod(
+        period_id, tenant_id, "Trimestre 1", date(2026, 9, 1),
+        date(2026, 12, 20), year_id, period_status,
+    )
+    return CreateAcademicRecord(
+        repository,
+        assignments=FakeAssignments(student_id, tenant_id, year_id),
+        periods=FakePeriods(period),
+        students=FakeStudents(student_active),
+    )
 
 
 def test_create_academic_record_creates_empty_record():
@@ -88,3 +113,42 @@ def test_create_academic_record_rejects_duplicate():
 
     with pytest.raises(ValueError, match="Academic record already exists"):
         use_case.execute(request)
+
+
+def test_create_academic_record_rejects_inactive_student():
+    repository = InMemoryStudentAcademicRecordRepository()
+    tenant_id, student_id, period_id = uuid4(), uuid4(), uuid4()
+    use_case = make_use_case(
+        repository,
+        student_id,
+        tenant_id,
+        period_id,
+        student_active=False,
+    )
+
+    with pytest.raises(ValueError, match="eleve inactif"):
+        use_case.execute(CreateAcademicRecordRequest(
+            tenant_id=tenant_id,
+            student_id=student_id,
+            academic_period_id=period_id,
+            total_credits=30,
+        ))
+
+
+def test_create_academic_record_rejects_draft_period():
+    tenant_id, student_id, period_id = uuid4(), uuid4(), uuid4()
+    use_case = make_use_case(
+        InMemoryStudentAcademicRecordRepository(),
+        student_id,
+        tenant_id,
+        period_id,
+        period_status=AcademicPeriodStatus.DRAFT,
+    )
+
+    with pytest.raises(ValueError, match="periode n'est pas active"):
+        use_case.execute(CreateAcademicRecordRequest(
+            tenant_id=tenant_id,
+            student_id=student_id,
+            academic_period_id=period_id,
+            total_credits=30,
+        ))

@@ -55,6 +55,9 @@ from src.presentation.api.dependencies import (
     get_update_subject_use_case,
     get_list_academic_periods_use_case,
     get_create_academic_period_use_case,
+    get_create_academic_calendar_use_case,
+    get_list_academic_calendars_use_case,
+    get_change_academic_period_status_use_case,
     get_list_academic_classes_use_case,
     get_create_academic_year_use_case,
     get_list_academic_years_use_case,
@@ -93,6 +96,7 @@ from src.presentation.api.dependencies import (
     get_resolve_grade_dispute_use_case,
     get_list_grade_disputes_use_case,
     get_parent_student_link_repository,
+    get_student_user_link_repository,
     get_link_parent_student_use_case,
     get_list_parent_children_use_case,
     get_teacher_assignment_repository,
@@ -104,6 +108,8 @@ from src.presentation.api.dependencies import (
     get_list_student_report_cards_use_case,
     get_student_report_card_use_case,
     get_correct_report_card_use_case,
+    get_school_profile_use_case,
+    update_school_profile_use_case,
 )
 
 from src.presentation.api.routes.academic_records import (
@@ -117,12 +123,14 @@ from src.presentation.api.routes.auth import router as auth_router
 from src.presentation.api.routes.classes import router as classes_router
 from src.presentation.api.routes.students import router as students_router
 from src.presentation.api.routes.academic_years import router as academic_years_router
+from src.presentation.api.routes.academic_calendars import router as academic_calendars_router
 from src.presentation.api.routes.student_assignments import router as student_assignments_router
 from src.presentation.api.routes.attendance import router as attendance_router
 from src.presentation.api.routes.billing import router as billing_router
 from src.presentation.api.routes.dashboard import router as dashboard_router
 from src.presentation.api.routes.student_portal import router as student_portal_router
 from src.presentation.api.routes.report_cards import router as report_cards_router
+from src.presentation.api.routes.school_profile import router as school_profile_router
 from src.presentation.api.routes.grade_disputes import router as grade_disputes_router
 from src.presentation.api.routes.parent_portal import router as parent_portal_router
 from src.presentation.api.routes.teacher_assignments import router as teacher_assignments_router
@@ -182,7 +190,11 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(container._settings.cors_allowed_origins),
-        allow_origin_regex=r"http://127\.0\.0\.1:\d+",
+        allow_origin_regex=(
+            r"http://127\.0\.0\.1:\d+"
+            if container._settings.environment in {"development", "test"}
+            else None
+        ),
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Origin"],
@@ -201,6 +213,13 @@ def create_app(
         response.headers["Permissions-Policy"] = (
             "geolocation=(), microphone=(), camera=()"
         )
+        content_type = response.headers.get("content-type", "")
+        if not content_type.startswith("text/html"):
+            response.headers.setdefault(
+                "Content-Security-Policy",
+                "default-src 'none'; frame-ancestors 'none'",
+            )
+            response.headers.setdefault("Cache-Control", "no-store")
 
         if container._settings.environment == "production":
             response.headers["Strict-Transport-Security"] = (
@@ -268,6 +287,9 @@ def create_app(
     app.dependency_overrides[get_update_subject_use_case] = container.update_subject
     app.dependency_overrides[get_list_academic_periods_use_case] = container.list_academic_periods
     app.dependency_overrides[get_create_academic_period_use_case] = container.create_academic_period
+    app.dependency_overrides[get_create_academic_calendar_use_case] = container.create_academic_calendar
+    app.dependency_overrides[get_list_academic_calendars_use_case] = container.list_academic_calendars
+    app.dependency_overrides[get_change_academic_period_status_use_case] = container.change_academic_period_status
     app.dependency_overrides[get_list_academic_classes_use_case] = container.list_academic_classes
     app.dependency_overrides[get_create_academic_year_use_case] = container.create_academic_year
     app.dependency_overrides[get_list_academic_years_use_case] = container.list_academic_years
@@ -394,6 +416,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(students_router)
     app.include_router(academic_years_router)
+    app.include_router(academic_calendars_router)
     app.include_router(student_assignments_router)
     app.dependency_overrides[get_record_attendance_use_case] = container.record_attendance
     app.dependency_overrides[get_billing_service] = container.billing_service
@@ -410,6 +433,7 @@ def create_app(
     app.dependency_overrides[get_resolve_grade_dispute_use_case] = container.resolve_grade_dispute
     app.dependency_overrides[get_list_grade_disputes_use_case] = container.list_grade_disputes
     app.dependency_overrides[get_parent_student_link_repository] = container._parent_student_link_repository
+    app.dependency_overrides[get_student_user_link_repository] = container._student_user_link_repository
     app.dependency_overrides[get_link_parent_student_use_case] = container.link_parent_student
     app.dependency_overrides[get_list_parent_children_use_case] = container.list_parent_children
     app.dependency_overrides[get_teacher_assignment_repository] = container._teacher_assignment_repository
@@ -427,5 +451,8 @@ def create_app(
     app.include_router(parent_portal_router)
     app.include_router(teacher_assignments_router)
     app.include_router(ai_pedagogical_router)
+    app.dependency_overrides[get_school_profile_use_case] = container.get_school_profile
+    app.dependency_overrides[update_school_profile_use_case] = container.update_school_profile
+    app.include_router(school_profile_router)
 
     return app

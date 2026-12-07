@@ -1,5 +1,7 @@
 from src.identity.application.interfaces.rate_limiter import RateLimiter
 from src.academic.application.use_cases.add_subject_result import AddSubjectResult
+from src.academic.application.use_cases.create_academic_calendar import CreateAcademicCalendar
+from src.academic.application.use_cases.list_academic_calendars import ListAcademicCalendars
 from src.academic.application.use_cases.analyze_academic_risk import (
     AnalyzeAcademicRisk,
 )
@@ -29,6 +31,7 @@ from src.academic.application.use_cases.create_subject import CreateSubject
 from src.academic.application.use_cases.update_subject import UpdateSubject
 from src.academic.application.use_cases.list_academic_periods import ListAcademicPeriods
 from src.academic.application.use_cases.create_academic_period import CreateAcademicPeriod
+from src.academic.application.use_cases.change_academic_period_status import ChangeAcademicPeriodStatus
 from src.academic.application.use_cases.list_eligible_student_periods import ListEligibleStudentPeriods
 from src.academic.application.use_cases.list_eligible_student_subjects import ListEligibleStudentSubjects
 from src.academic.application.use_cases.list_academic_classes import ListAcademicClasses
@@ -53,6 +56,7 @@ from src.academic.application.use_cases.review_grade_dispute import ReviewGradeD
 from src.academic.application.use_cases.resolve_grade_dispute import ResolveGradeDispute
 from src.academic.application.use_cases.list_grade_disputes import ListGradeDisputes
 from src.identity.application.interfaces.parent_student_link_repository import ParentStudentLinkRepository
+from src.identity.application.interfaces.student_user_link_repository import StudentUserLinkRepository
 from src.identity.application.use_cases.link_parent_student import LinkParentStudent
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
@@ -107,6 +111,8 @@ from src.tenancy.application.interfaces.tenant_repository import TenantRepositor
 from src.tenancy.application.interfaces.membership_repository import MembershipRepository
 from src.presentation.api.container import ApplicationContainer
 from src.billing.application.service import BillingService
+from src.school.application.use_cases.get_school_profile import GetSchoolProfile
+from src.school.application.use_cases.update_school_profile import UpdateSchoolProfile
 
 
 _container: ApplicationContainer | None = None
@@ -215,6 +221,25 @@ def get_list_academic_periods_use_case() -> ListAcademicPeriods:
 
 def get_create_academic_period_use_case() -> CreateAcademicPeriod:
     return get_container().create_academic_period()
+
+def get_change_academic_period_status_use_case() -> ChangeAcademicPeriodStatus:
+    return get_container().change_academic_period_status()
+
+
+def get_create_academic_calendar_use_case() -> CreateAcademicCalendar:
+    return get_container().create_academic_calendar()
+
+
+def get_list_academic_calendars_use_case() -> ListAcademicCalendars:
+    return get_container().list_academic_calendars()
+
+
+def get_school_profile_use_case() -> GetSchoolProfile:
+    return get_container().get_school_profile()
+
+
+def update_school_profile_use_case() -> UpdateSchoolProfile:
+    return get_container().update_school_profile()
 
 
 def get_list_eligible_student_periods_use_case() -> ListEligibleStudentPeriods:
@@ -391,6 +416,10 @@ def get_list_grade_disputes_use_case() -> ListGradeDisputes:
 
 def get_parent_student_link_repository() -> ParentStudentLinkRepository:
     return get_container()._parent_student_link_repository()
+
+
+def get_student_user_link_repository() -> StudentUserLinkRepository:
+    return get_container()._student_user_link_repository()
 
 
 def get_link_parent_student_use_case() -> LinkParentStudent:

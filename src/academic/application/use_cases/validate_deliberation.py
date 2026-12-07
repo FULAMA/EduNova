@@ -5,6 +5,7 @@ from src.academic.application.interfaces.deliberation_repository import Delibera
 from src.academic.application.interfaces.student_academic_record_repository import (
     StudentAcademicRecordRepository,
 )
+from src.academic.domain.entities.deliberation import DeliberationStatus
 from src.academic.domain.entities.student_academic_record import AcademicRecordStatus
 
 
@@ -23,11 +24,12 @@ class ValidateDeliberation:
         deliberation_id: UUID,
         expected_version: int,
         actor_id: UUID,
+        actor_role: str = "ADMIN",
     ):
         deliberation = self._deliberations.find_by_id(deliberation_id, tenant_id)
         if deliberation is None:
             raise ValueError("Délibération introuvable.")
-        if deliberation.status != "PREPARED":
+        if deliberation.status is not DeliberationStatus.PREPARED:
             raise ValueError("Seule une délibération préparée peut être validée.")
 
         record = self._records.find_by_student_and_period(
@@ -52,4 +54,5 @@ class ValidateDeliberation:
             tenant_id,
             expected_version,
             actor_id,
+            actor_role,
         )

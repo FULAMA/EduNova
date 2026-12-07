@@ -159,6 +159,6 @@ class StudentAcademicRecord:
             failed_subjects=failed_subjects,
             credits_obtained=credits_obtained,
             total_credits=self.total_credits,
-            status=AcademicRecordStatus.VALIDATED,
+            status=AcademicRecordStatus.DRAFT,
             version=self.version + 1,
         )

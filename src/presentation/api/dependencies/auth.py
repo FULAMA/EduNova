@@ -1,3 +1,4 @@
+from enum import Enum
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
@@ -135,6 +136,10 @@ def get_tenant_context(
 def require_role(*allowed_roles: str):
     if not allowed_roles:
         raise ValueError("Au moins un role est requis.")
+    normalized_allowed_roles = {
+        "PROF" if role.strip().upper() == "TEACHER" else role.strip().upper()
+        for role in allowed_roles
+    }
 
     def role_dependency(
         current_user: AuthenticatedUser = Depends(get_current_user),
@@ -154,7 +159,8 @@ def require_role(*allowed_roles: str):
                 detail="Acces tenant refuse.",
             )
 
-        if membership.role not in allowed_roles:
+        membership_role = getattr(membership.role, "value", membership.role)
+        if membership_role not in normalized_allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Acces interdit.",
@@ -171,3 +177,22 @@ def require_finance_role():
 
 def require_finance_manager_role():
     return require_role(*FINANCE_MANAGEMENT_ROLES)
+
+
+def get_active_membership_role(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    tenant_context: TenantContext = Depends(get_tenant_context),
+    membership_repository: MembershipRepository = Depends(get_membership_repository),
+) -> str:
+    membership = membership_repository.find_by_user_and_tenant(
+        current_user.id,
+        tenant_context.tenant_id,
+    )
+    if membership is None or not membership.active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acces tenant refuse.",
+        )
+    if isinstance(membership.role, Enum):
+        return str(membership.role.value)
+    return membership.role

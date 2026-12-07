@@ -12,6 +12,8 @@ from src.academic.application.interfaces.student_academic_record_repository impo
 )
 from src.academic.application.interfaces.academic_period_repository import AcademicPeriodRepository
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
+from src.academic.application.interfaces.student_repository import StudentRepository
+from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
 from src.academic.domain.entities.student_academic_record import StudentAcademicRecord
 
@@ -23,22 +25,36 @@ class CreateAcademicRecord:
         *,
         assignments: StudentAssignmentRepository | None = None,
         periods: AcademicPeriodRepository | None = None,
+        students: StudentRepository | None = None,
     ):
         self._repository = repository
         self._assignments = assignments
         self._periods = periods
+        self._students = students
 
     def execute(
         self,
         request: CreateAcademicRecordRequest,
     ) -> CreateAcademicRecordResponse:
 
-        if self._assignments is None or self._periods is None:
+        if (
+            self._assignments is None
+            or self._periods is None
+            or self._students is None
+        ):
             raise RuntimeError("Les repositories d'eligibilite academique ne sont pas configures.")
 
         period = self._periods.find_by_id(request.academic_period_id, request.tenant_id)
         if period is None or period.academic_year_id is None:
             raise ValueError("Cette periode historique ne peut pas recevoir un nouveau dossier.")
+        if period.status is not AcademicPeriodStatus.ACTIVE:
+            raise ValueError("Cette periode n'est pas active et ne peut pas recevoir un nouveau dossier.")
+        student = self._students.get_by_id_and_tenant(
+            request.student_id,
+            request.tenant_id,
+        )
+        if student is None or not student.active:
+            raise ValueError("Un eleve inactif ne peut pas recevoir un nouveau dossier.")
         has_active_assignment = any(
             assignment.status is StudentAssignmentStatus.ACTIVE
             and assignment.academic_year_id == period.academic_year_id
