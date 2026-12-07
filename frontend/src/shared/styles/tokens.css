@@ -2,6 +2,7 @@
   /* Brand */
   --color-primary: #123B4A;
   --color-primary-hover: #0E303C;
+  --color-primary-dark: #0E303C;
   --color-primary-soft: #E8F0F2;
 
   /* Surfaces */
@@ -9,6 +10,7 @@
   --color-surface: #FFFFFF;
   --color-surface-subtle: #F1F3F5;
   --color-border: #D9DEE3;
+  --color-border-strong: #BFC7CF;
 
   /* Typography */
   --color-text: #182126;
@@ -64,14 +66,23 @@
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-full: 9999px;
 
   /* Borders */
   --border-width: 1px;
 
   /* Shadows */
   --shadow-sm:
-    0 1px 2px rgba(24, 33, 38, 0.06);
+    0 1px 2px rgba(24, 33, 38, 0.05);
 
   --shadow-md:
-    0 4px 12px rgba(24, 33, 38, 0.08);
+    0 2px 8px rgba(24, 33, 38, 0.06);
+
+  --shadow-lg:
+    0 8px 20px rgba(24, 33, 38, 0.08);
+
+  /* Motion */
+  --motion-duration-fast: 140ms;
+  --motion-duration-base: 180ms;
+  --motion-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }

@@ -1,10 +1,10 @@
 .student-risk-ai-panel {
   margin: 1.5rem 0;
-  background: #ffffff;
-  border: 1px solid #d9dee3;
-  border-radius: 8px;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
   padding: 1.25rem;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-sm);
 }
 
 .student-risk-ai-panel__header {
@@ -17,39 +17,39 @@
 
 .student-risk-ai-panel__title {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.0625rem;
   font-weight: 700;
-  color: #182126;
+  color: var(--color-text);
   display: flex;
   align-items: center;
   gap: 0.5rem;
 }
 
 .student-risk-ai-panel__btn {
-  background-color: #276678;
-  color: #ffffff;
+  background-color: var(--color-primary);
+  color: var(--color-surface);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 0.5rem 1rem;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
 .student-risk-ai-panel__btn:hover {
-  background-color: #1e5261;
+  background-color: var(--color-primary-hover);
 }
 
 .student-risk-ai-panel__btn:disabled {
-  background-color: #a0aec0;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
 .student-risk-ai-panel__result {
   margin-top: 1.25rem;
   padding-top: 1rem;
-  border-top: 1px solid #edf2f7;
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 .student-risk-ai-panel__badges {
@@ -61,48 +61,49 @@
 
 .student-risk-ai-panel__level-badge {
   padding: 0.25rem 0.75rem;
-  border-radius: 9999px;
-  font-size: 0.8rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
 }
 
 .student-risk-ai-panel__level-badge--low {
-  background-color: #c6f6d5;
-  color: #22543d;
+  background-color: var(--color-success-bg);
+  color: var(--color-success);
 }
 
 .student-risk-ai-panel__level-badge--medium {
-  background-color: #feebc8;
-  color: #7b341e;
+  background-color: var(--color-warning-bg);
+  color: var(--color-warning);
 }
 
 .student-risk-ai-panel__level-badge--high {
-  background-color: #fed7d7;
-  color: #742a2a;
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
 }
 
 .student-risk-ai-panel__score {
   font-size: 0.875rem;
   font-weight: 600;
-  color: #4a5568;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .student-risk-ai-panel__summary {
-  font-size: 0.95rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
-  color: #2d3748;
+  color: var(--color-text);
   margin-bottom: 1rem;
-  background-color: #f7fafc;
-  padding: 0.75rem;
-  border-radius: 6px;
-  border-left: 3px solid #276678;
+  background-color: var(--color-surface-subtle);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--color-primary);
 }
 
 .student-risk-ai-panel__section-title {
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 700;
-  color: #2d3748;
+  color: var(--color-text);
   margin: 0.75rem 0 0.25rem 0;
 }
 
@@ -110,18 +111,24 @@
   margin: 0 0 0.75rem 0;
   padding-left: 1.25rem;
   font-size: 0.875rem;
-  color: #4a5568;
+  color: var(--color-text-muted);
   line-height: 1.5;
 }
 
 .student-risk-ai-panel__list--action li {
   margin-bottom: 0.35rem;
-  color: #1a365d;
+  color: var(--color-text);
   font-weight: 500;
 }
 
 .student-risk-ai-panel__error {
-  color: #e53e3e;
+  color: var(--color-danger);
   font-size: 0.875rem;
   margin-top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-risk-ai-panel__btn {
+    transition: none;
+  }
 }

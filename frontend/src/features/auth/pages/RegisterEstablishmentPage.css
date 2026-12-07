@@ -3,10 +3,7 @@
   min-height: 100vh;
   padding: var(--space-6);
   place-items: center;
-
-  background:
-    radial-gradient(circle at 15% 10%, rgba(39, 102, 120, 0.14), transparent 32%),
-    var(--color-background);
+  background: var(--color-background);
 }
 
 .register-card {
@@ -15,8 +12,15 @@
 
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
+  animation: register-card-enter var(--motion-duration-base) var(--motion-ease-standard) both;
+}
+
+@keyframes register-card-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .register-card__header {
@@ -194,4 +198,16 @@
 
 .register-form__login-link--action:hover {
   text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .register-card,
+  .register-form__spinner {
+    animation: none;
+  }
+
+  .register-form input,
+  .register-form__submit {
+    transition: none;
+  }
 }

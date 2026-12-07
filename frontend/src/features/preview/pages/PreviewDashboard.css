@@ -25,9 +25,8 @@
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-md);
-  border: 1px solid transparent;
-  background: linear-gradient(135deg, rgba(30, 64, 175, 0.12) 0%, rgba(30, 64, 175, 0.04) 100%);
-  border-color: rgba(30, 64, 175, 0.28);
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-primary-soft);
 }
 
 .preview-dashboard__banner-content strong {
