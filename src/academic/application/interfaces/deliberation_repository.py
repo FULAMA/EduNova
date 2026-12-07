@@ -21,3 +21,14 @@ class DeliberationRepository(ABC):
         actor_role: str = "ADMIN",
     ):
         raise NotImplementedError
+
+    def reject(
+        self,
+        deliberation_id,
+        tenant_id,
+        expected_version,
+        actor_id,
+        reason: str,
+        actor_role: str = "ADMIN",
+    ):
+        raise NotImplementedError

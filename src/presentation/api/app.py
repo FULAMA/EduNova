@@ -110,6 +110,15 @@ from src.presentation.api.dependencies import (
     get_correct_report_card_use_case,
     get_school_profile_use_case,
     update_school_profile_use_case,
+    get_lifecycle_audit_repository,
+    get_change_student_status_use_case,
+    get_enroll_student_use_case,
+    get_transfer_enrollment_use_case,
+    get_change_enrollment_status_use_case,
+    get_list_student_enrollments_use_case,
+    get_reject_deliberation_use_case,
+    get_list_tenant_memberships_use_case,
+    get_change_membership_status_use_case,
 )
 
 from src.presentation.api.routes.academic_records import (
@@ -131,6 +140,9 @@ from src.presentation.api.routes.dashboard import router as dashboard_router
 from src.presentation.api.routes.student_portal import router as student_portal_router
 from src.presentation.api.routes.report_cards import router as report_cards_router
 from src.presentation.api.routes.school_profile import router as school_profile_router
+from src.presentation.api.routes.audit import router as audit_router
+from src.presentation.api.routes.enrollments import router as enrollments_router
+from src.presentation.api.routes.memberships import router as memberships_router
 from src.presentation.api.routes.grade_disputes import router as grade_disputes_router
 from src.presentation.api.routes.parent_portal import router as parent_portal_router
 from src.presentation.api.routes.teacher_assignments import router as teacher_assignments_router
@@ -453,6 +465,18 @@ def create_app(
     app.include_router(ai_pedagogical_router)
     app.dependency_overrides[get_school_profile_use_case] = container.get_school_profile
     app.dependency_overrides[update_school_profile_use_case] = container.update_school_profile
+    app.dependency_overrides[get_lifecycle_audit_repository] = container._lifecycle_audit_repository
+    app.dependency_overrides[get_change_student_status_use_case] = container.change_student_status
+    app.dependency_overrides[get_enroll_student_use_case] = container.enroll_student
+    app.dependency_overrides[get_transfer_enrollment_use_case] = container.transfer_enrollment
+    app.dependency_overrides[get_change_enrollment_status_use_case] = container.change_enrollment_status
+    app.dependency_overrides[get_list_student_enrollments_use_case] = container.list_student_enrollments
+    app.dependency_overrides[get_reject_deliberation_use_case] = container.reject_deliberation
+    app.dependency_overrides[get_list_tenant_memberships_use_case] = container.list_tenant_memberships
+    app.dependency_overrides[get_change_membership_status_use_case] = container.change_membership_status
     app.include_router(school_profile_router)
+    app.include_router(audit_router)
+    app.include_router(enrollments_router)
+    app.include_router(memberships_router)
 
     return app
