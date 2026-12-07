@@ -1,0 +1,59 @@
+# EduNova
+
+Plateforme SaaS multi-tenants de gestion scolaire (Python 3.13 / FastAPI / SQLite + React / TypeScript / Vite / Panda CSS), structurée selon les principes **Clean Architecture** et **Domain-Driven Design (DDD)**.
+
+---
+
+## Architecture du Projet
+
+### Backend (`src/`)
+- `src/identity/` : Authentification JWT, refresh tokens avec rotation (`jti`), MFA/TOTP anti-rejeu, Google OAuth nonces, liens compte élève / parent.
+- `src/tenancy/` : Établissements (`Tenant`), adhésions/rôles par établissement (`Membership`), unité de travail de provisioning.
+- `src/academic/` : Élèves (`Student`), inscriptions (`Enrollment`), années, calendriers, périodes, classes, matières, affectations, relevés de notes, délibérations, bulletins PDF, contestations de notes, analyse de risque et assistant IA pédagogique.
+- `src/school/` : Fiche établissement multi-tenant (`SchoolProfile`) avec piste d'audit immuable.
+- `src/billing/` : Frais (`Charge`), catalogue de frais (`FeeType` avec snapshots versionnés), paiements idempotents, contre-écritures comptables, reçus PDF, soldes multidevises (`USD` / `CDF`).
+- `src/integrations/` : Adaptateurs et contrats pour notifications, LMS, visioconférence et passerelles externes.
+- `src/shared/` : Contexte tenant (`TenantContext`), contrat d'audit des cycles de vie (`LifecycleAuditEvent`).
+- `src/infrastructure/` : Moteur SQLite (`SQLiteDatabase`), 51 migrations ordonnées (`001` à `051`), dépôts SQLite, sécurité JWT, rendu PDF (`fpdf2`).
+- `src/presentation/` : API FastAPI (`create_app`), conteneur DI (`ApplicationContainer`), contrôle d'accès RBAC strict par adhésion (`get_active_membership_role`, `require_role`), schémas Pydantic.
+
+### Frontend (`frontend/`)
+- React + TypeScript + Vite + Panda CSS + Vitest (`frontend/src/features/*`, `frontend/src/shared/*`).
+
+### Documentation et Audits (`docs/`)
+- Rapports d'audit et de consolidation : `docs/audit/` (architecture, sécurité, base de données, registre PR `#1`–`#22`, graphe de dépendances, feuille de route, rapport d'intégration).
+- Règles métier & cycles de vie : `docs/decisions/EDUNOVA_50_DECISIONS_METIER_CYCLES_DE_VIE_v1.md`.
+- Note d'architecture Rust/C : `docs/architecture/AUDIT_PREALABLE_RUST_C.md`.
+
+---
+
+## Démarrage et Vérifications Locales
+
+### Backend (Python 3.13)
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+
+# Compilation, typage, lint, sécurité et tests
+.\.venv\Scripts\python.exe -m compileall -q src tests
+.\.venv\Scripts\mypy.exe --explicit-package-bases src tools/edunova
+.\.venv\Scripts\ruff.exe check src tests
+.\.venv\Scripts\bandit.exe -r src -ll
+.\.venv\Scripts\pytest.exe -q --basetemp=.pytest_tmp
+```
+
+### Frontend (Node 22)
+```powershell
+Set-Location frontend
+npm ci
+npx tsc --noEmit
+npm test
+npm run build
+```
+
+---
+
+## Base de Données et Sécurité
+- Les migrations SQLite (`src/infrastructure/persistence/migrations/versions/`) s'exécutent dans des `SAVEPOINT` atomiques via `SQLiteDatabase.initialize()`.
+- Les bases locales (`edunova.db`, `edunova_dev.db`) sont ignorées par Git (`.gitignore`) ; les tests automatisés utilisent exclusivement des bases SQLite en mémoire (`:memory:`) ou des répertoires temporaires isolés.
+- En environnement `staging` et `production`, la configuration refuse les secrets JWT faibles ou par défaut (`JWT_SECRET_KEY`), n'active pas la regex CORS loopback locale et injecte les en-têtes `Content-Security-Policy` et `Cache-Control: no-store` sur les réponses API.
