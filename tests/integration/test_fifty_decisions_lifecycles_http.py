@@ -1,3 +1,4 @@
+import sqlite3
 from datetime import date
 from uuid import UUID, uuid4
 
@@ -392,3 +393,85 @@ def test_membership_governance_approve_suspend_reactivate_revoke_and_isolation()
         ).status_code
         == 400
     )
+
+
+def test_internal_enrollment_transfer_rolls_back_when_successor_insert_fails():
+    container = ApplicationContainer(database_path=":memory:")
+    tenant_id = uuid4()
+    admin, _ = _auth_client(container, tenant_id, "ADMIN")
+
+    student_id = UUID(
+        admin.post(
+            "/students",
+            json={"first_name": "Grace", "last_name": "Hopper"},
+        ).json()["id"]
+    )
+    year_id = uuid4()
+    container._academic_year_repository().save(
+        AcademicYear(
+            id=year_id,
+            tenant_id=tenant_id,
+            label="2026-2027",
+            start_date=date(2026, 9, 1),
+            end_date=date(2027, 6, 30),
+            status=AcademicYearStatus.ACTIVE,
+        )
+    )
+    source_class = AcademicClass(id=uuid4(), tenant_id=tenant_id, name="5eme A")
+    target_class = AcademicClass(id=uuid4(), tenant_id=tenant_id, name="5eme B")
+    container._academic_class_repository().save(source_class)
+    container._academic_class_repository().save(target_class)
+
+    created = admin.post(
+        "/enrollments",
+        json={
+            "student_id": str(student_id),
+            "academic_year_id": str(year_id),
+            "academic_class_id": str(source_class.id),
+            "enrollment_date": "2026-09-05",
+        },
+    )
+    assert created.status_code == 201, created.text
+    enrollment_id = UUID(created.json()["id"])
+
+    # Simuler une erreur de persistance sur la nouvelle inscription.
+    with container._database.connect() as connection:
+        connection.execute(
+            f"""
+            CREATE TRIGGER reject_successor_enrollment
+            BEFORE INSERT ON enrollments
+            WHEN NEW.academic_class_id = '{target_class.id}'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated successor insert failure');
+            END
+            """
+        )
+
+    try:
+        container.transfer_enrollment().execute(
+            tenant_id=tenant_id,
+            enrollment_id=enrollment_id,
+            new_class_id=target_class.id,
+            transfer_date=date(2026, 10, 15),
+            reason="Test de rollback",
+        )
+    except sqlite3.IntegrityError as exc:
+        assert "simulated successor insert failure" in str(exc)
+    else:
+        raise AssertionError("Le transfert aurait dû échouer sur l'insertion cible.")
+
+    active = container._enrollment_repository().find_active_by_student(
+        student_id,
+        tenant_id,
+        year_id,
+    )
+    assert active is not None
+    assert active.id == enrollment_id
+    assert active.academic_class_id == source_class.id
+
+    history = container._enrollment_repository().find_by_student(
+        student_id,
+        tenant_id,
+    )
+    assert len(history) == 1
+    assert history[0].status.value == "ACTIVE"
