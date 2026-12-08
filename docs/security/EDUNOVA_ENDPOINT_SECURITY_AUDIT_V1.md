@@ -9,9 +9,9 @@
 
 L'API dispose déjà de contrôles structurants : validation des access tokens, vérification du compte actif, contrôle du tenant et de l'appartenance active, rôles portés par le membership, filtrage tenant dans plusieurs dépôts sensibles, contrôle explicite des liens parent-enfant et séparation des rôles financiers.
 
-**Point prioritaire à instruire :** deux endpoints IA destinés au personnel acceptent les rôles `PROF` / `TEACHER`, mais leur flux visible ne vérifie pas que l'enseignant est affecté à la classe ou à l'élève ciblé. Les cas d'usage vérifient le tenant et l'existence de l'objet, pas l'affectation pédagogique. Si la politique attendue est « un enseignant ne voit que ses classes/élèves », il existe un risque d'accès horizontal intra-établissement aux données scolaires.
+**Point prioritaire confirmé par inspection du code et des tests existants :** deux endpoints IA acceptent les rôles `PROF` / `TEACHER` sans vérifier l'affectation pédagogique de l'acteur. Le test `test_ai_report_card_feedback_generation` obtient HTTP 200 avec un enseignant qui ne possède aucune affectation enseignant-classe-matière dans le contexte de test. Le helper crée une affectation de l'élève, mais aucune affectation de l'enseignant.
 
-Aucune exploitation n'a été démontrée. La priorité est **P1 — validation métier et test d'autorisation requis avant pilote réel**.
+La priorité est **P0 — à corriger ou à restreindre avant tout pilote utilisant des données réelles**. Il s'agit d'un défaut d'autorisation observable dans le code et encodé dans le comportement attendu par le test actuel ; aucune exploitation externe n'est revendiquée.
 
 ## 2. Contrôles positifs observés
 
@@ -38,9 +38,9 @@ Exemples de preuves :
 
 ## 3. Constat prioritaire
 
-### SEC-API-001 — Autorisation pédagogique insuffisamment contextualisée sur les endpoints IA
+### SEC-API-001 — Absence de contrôle d'affectation enseignant sur les endpoints IA
 
-**Priorité : P1 — à confirmer par décision métier et tests négatifs.**
+**Priorité : P0 — blocage avant pilote avec données réelles.**
 
 Endpoints concernés :
 - `POST /ai/report-cards/{report_card_id}/feedback`
@@ -49,25 +49,30 @@ Endpoints concernés :
 Éléments observés :
 - `src/presentation/api/routes/ai_pedagogical.py` définit `_staff = [Depends(require_role("ADMIN", "DIRECTION", "PROF", "TEACHER"))]`.
 - Les deux handlers transmettent le tenant et l'identifiant de l'objet au cas d'usage, mais ne transmettent pas l'identité de l'enseignant.
-- `GenerateReportCardAIFeedback.execute` charge le bulletin par `(report_card_id, tenant_id)`.
-- `GenerateStudentRiskAIDiagnosis.execute` vérifie l'élève par `(student_id, tenant_id)`.
-- Aucun contrôle d'affectation enseignant-classe-matière n'apparaît dans ces deux cas d'usage inspectés.
+- `GenerateReportCardAIFeedback.execute` charge le bulletin par `(report_card_id, tenant_id)`, puis ses données de snapshot ; aucun acteur n'est reçu.
+- `GenerateStudentRiskAIDiagnosis.execute` vérifie l'élève par `(student_id, tenant_id)`, puis charge notes et présences ; aucun acteur n'est reçu.
+- `tests/integration/test_ai_pedagogical_http.py::test_ai_report_card_feedback_generation` crée un compte TEACHER et appelle le endpoint avec succès. Le helper `_seed_academic_context` crée un `StudentAssignment` actif pour l'élève, mais ne crée aucun `TeacherAssignment` pour l'enseignant du test. Le test attend HTTP 200.
+- Le test `test_ai_student_risk_diagnosis` couvre DIRECTION, pas un enseignant affecté/non affecté.
+- À l'inverse, `GET /teacher/assignments` passe l'identifiant de l'utilisateur authentifié au cas d'usage, et `AssignTeacher` valide le membership enseignant actif ainsi que classe, matière et année du tenant.
 
-**Risque conditionnel :** tout enseignant membre du tenant pourrait demander une analyse IA d'un bulletin ou d'un élève de l'établissement, même sans affectation à cet élève. Cela peut élargir l'accès aux notes, à l'assiduité et aux données nominatives.
+**Impact :** un enseignant membre du tenant peut obtenir le feedback IA d'un bulletin d'un élève auquel il n'est pas affecté. Le même défaut de contrôle d'acteur est présent dans le flux de diagnostic de risque, dont l'accès TEACHER/PROF est autorisé par le décorateur. Les réponses contiennent des informations nominatives, des résultats scolaires et/ou des données d'assiduité.
 
-**Décision requise :** préciser si un enseignant peut consulter :
-1. uniquement les élèves de ses classes affectées ;
-2. uniquement les bulletins des matières qu'il enseigne ;
-3. ou tous les dossiers de l'établissement.
+**Décision produit recommandée, à ratifier :**
+1. Par défaut, limiter les deux fonctions IA à ADMIN/DIRECTION tant que le périmètre enseignant n'est pas défini.
+2. Si l'accès enseignant est nécessaire, exiger une affectation active dans le tenant et l'année de l'élève.
+3. Pour le feedback d'un bulletin complet, décider explicitement si une affectation à une seule matière suffit ou si cette fonction doit rester réservée à la Direction ; ne pas exposer toutes les notes à partir d'une affectation partielle.
+4. Pour le diagnostic de risque, décider si l'enseignant titulaire, le professeur principal ou tout enseignant affecté peut consulter les indicateurs agrégés.
 
-**Critères de correction si le périmètre est limité :**
-- authentifier l'acteur dans le handler ;
-- vérifier l'affectation active enseignant-classe-année, et éventuellement matière ;
-- appliquer le même contrôle aux deux endpoints IA ;
-- retourner 403 ou 404 sans révéler l'existence d'un objet hors périmètre ;
-- tester un enseignant affecté, un enseignant non affecté, un autre tenant et une affectation inactive.
+**Critères de correction et de test :**
+- passer l'identité authentifiée au cas d'usage ou à un service de politique d'accès centralisé ;
+- vérifier la relation enseignant → classe/élève → année active, et la matière si nécessaire ;
+- refuser par défaut les acteurs dont le périmètre n'est pas explicitement défini ;
+- appliquer le contrôle aux deux endpoints et à tout nouvel endpoint IA analogue ;
+- ajouter des tests pour enseignant affecté, enseignant non affecté, affectation expirée/inactive, classe différente, autre tenant et rôles ADMIN/DIRECTION ;
+- mettre à jour le test existant : le succès nominal doit créer explicitement une TeacherAssignment valide ; ajouter un test qui prouve que l'enseignant non affecté reçoit 403/404 ;
+- vérifier qu'aucune réponse d'erreur ne révèle l'existence d'un élève ou bulletin hors périmètre.
 
-Aucun changement de permission n'est appliqué dans cette PR documentaire.
+Aucun changement de permission ou de logique applicative n'est appliqué dans cette PR documentaire.
 
 ## 4. Points de vigilance complémentaires
 
