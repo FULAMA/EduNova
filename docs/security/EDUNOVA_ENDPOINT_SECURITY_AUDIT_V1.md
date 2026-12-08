@@ -202,3 +202,25 @@ Endpoints concernés :
 - conserver les contrôles déjà présents pour les rôles PARENT et STUDENT.
 
 Aucun changement applicatif n'est appliqué dans cette PR documentaire.
+
+
+## 6. Inventaire ciblé des routes exposées aux enseignants
+
+Inspection des route handlers de l'API identifiant les routes qui acceptent explicitement `PROF` / `TEACHER` :
+
+| Endpoint | Accès enseignant observé | Relation à l'affectation | Conclusion |
+|---|---|---|---|
+| `POST /ai/report-cards/{report_card_id}/feedback` | Oui via `_staff` | Aucune dans handler/use case ; test actuel valide un enseignant non affecté | SEC-API-001 P0 |
+| `POST /ai/students/{student_id}/risk-diagnosis` | Oui via `_staff` | Aucune vérification de l'acteur dans le handler/use case | SEC-API-001 P0 |
+| `POST /academic/disputes` | Oui via contrôle de rôle explicite | Aucun contrôle TeacherAssignment | SEC-API-007 P0 |
+| `GET /academic/disputes` | Oui via contrôle de rôle explicite | Pas de filtrage par affectation ; liste potentiellement à l'échelle du tenant | SEC-API-007 P0 |
+| `GET /teacher/assignments` | Oui | Utilise l'identité authentifiée comme filtre enseignant | Contrôle acteur propre observé |
+| `GET /teacher-assignments` | Non, ADMIN/DIRECTION | Consultation de gestion | Non concerné par accès enseignant |
+
+Contrôles comparatifs inspectés :
+- `/attendance/*` est actuellement réservé à ADMIN ; aucun accès enseignant n'est exposé par ces handlers.
+- `/academic-records/*` est réservé à ADMIN ou ADMIN/DIRECTION selon l'opération ; aucun accès enseignant n'est exposé par les handlers inspectés.
+- `/report-cards/*` expose les opérations de préparation/publication/correction à ADMIN/DIRECTION et la lecture aux comptes STUDENT via le profil de l'élève lié.
+- Les portails parent et élève résolvent les ressources à partir de l'utilisateur authentifié et du tenant, avec contrôles de relation dédiés.
+
+Cet inventaire est limité aux route handlers présents dans `src/presentation/api/routes` inspectés pour cette revue. Il ne remplace pas une génération automatique de l'inventaire OpenAPI ni une analyse dynamique de toutes les routes.
