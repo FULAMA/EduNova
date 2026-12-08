@@ -22,13 +22,8 @@ export function AppShell() {
     }
   }, [])
 
-  const openMobileMenu = () => {
-    setIsMobileMenuOpen(true)
-  }
-
-  const closeMobileMenu = () => {
-    setIsMobileMenuOpen(false)
-  }
+  const openMobileMenu = useCallback(() => setIsMobileMenuOpen(true), [])
+  const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), [])
 
   return (
     <div className="app-shell">
