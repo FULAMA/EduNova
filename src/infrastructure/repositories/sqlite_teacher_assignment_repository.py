@@ -18,8 +18,7 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
                 """
                 INSERT INTO teacher_assignments (
                     tenant_id, teacher_user_id, academic_class_id, subject_id,
-                    academic_year_id, assigned_by, assigned_at,
-                   revoked_at, revoked_by, revocation_reason
+                    academic_year_id, assigned_by, assigned_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (tenant_id, teacher_user_id, academic_class_id, subject_id, academic_year_id)
                 DO UPDATE SET
@@ -102,9 +101,10 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
     ) -> tuple[TeacherAssignment, ...]:
         query = """
             SELECT tenant_id, teacher_user_id, academic_class_id, subject_id,
-                   academic_year_id, assigned_by, assigned_at
+                   academic_year_id, assigned_by, assigned_at,
+                   revoked_at, revoked_by, revocation_reason
             FROM teacher_assignments
-            WHERE tenant_id = ? AND teacher_user_id = ?
+            WHERE tenant_id = ? AND teacher_user_id = ? AND revoked_at IS NULL
         """
         params: list[str] = [str(tenant_id), str(teacher_user_id)]
         if academic_year_id is not None:
@@ -121,9 +121,10 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
     ) -> tuple[TeacherAssignment, ...]:
         query = """
             SELECT tenant_id, teacher_user_id, academic_class_id, subject_id,
-                   academic_year_id, assigned_by, assigned_at
+                   academic_year_id, assigned_by, assigned_at,
+                   revoked_at, revoked_by, revocation_reason
             FROM teacher_assignments
-            WHERE tenant_id = ? AND academic_class_id = ?
+            WHERE tenant_id = ? AND academic_class_id = ? AND revoked_at IS NULL
         """
         params: list[str] = [str(tenant_id), str(academic_class_id)]
         if academic_year_id is not None:
@@ -161,6 +162,7 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
                 WHERE ta.tenant_id = ?
                   AND ta.teacher_user_id = ?
                   AND ta.subject_id = ?
+                  AND ta.revoked_at IS NULL
                   AND sa.student_id = ?
                   AND sa.status = 'ACTIVE'
                   AND ap.id = ?
@@ -190,6 +192,7 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
             SELECT 1 FROM teacher_assignments
             WHERE tenant_id = ? AND teacher_user_id = ?
               AND academic_class_id = ? AND subject_id = ?
+              AND revoked_at IS NULL
         """
         params: list[str] = [
             str(tenant_id),
