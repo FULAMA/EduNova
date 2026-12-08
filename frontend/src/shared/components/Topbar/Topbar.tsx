@@ -69,6 +69,7 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
       <div className="topbar__leading">
         <button
           type="button"
+          id="topbar-menu-button"
           className="topbar__menu"
           aria-label="Ouvrir la navigation"
           onClick={onMenuOpen}
