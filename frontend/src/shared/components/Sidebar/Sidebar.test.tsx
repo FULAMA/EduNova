@@ -11,11 +11,18 @@ import { Sidebar } from './Sidebar'
 let root: Root | undefined
 let host: HTMLDivElement
 
-function renderSidebar(\n  initialEntries = ['/app'],\n  props: { isMobileOpen?: boolean; onClose?: () => void } = {},\n) {
+function renderSidebar(
+  initialEntries = ['/app'],
+  props: { isMobileOpen?: boolean; onClose?: () => void } = {},
+) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() => root?.render(createElement(MemoryRouter, { initialEntries }, createElement(Sidebar, props))))
+  act(() =>
+    root?.render(
+      createElement(MemoryRouter, { initialEntries }, createElement(Sidebar, props)),
+    ),
+  )
   return host
 }
 
@@ -23,6 +30,7 @@ describe('Sidebar', () => {
   afterEach(() => {
     act(() => root?.unmount())
     host?.remove()
+    document.getElementById('topbar-menu-button')?.remove()
   })
 
   it('keeps every navigation link named and labeled in compact viewport layouts', () => {
@@ -61,5 +69,23 @@ describe('Sidebar', () => {
 
     expect(activeLink?.getAttribute('href')).toBe('/app/classes')
     expect(activeLink?.textContent).toContain('Classes')
+  })
+
+  it('closes on Escape and restores focus to the menu trigger', () => {
+    const onClose = vi.fn()
+    const trigger = document.createElement('button')
+    trigger.id = 'topbar-menu-button'
+    document.body.append(trigger)
+
+    renderSidebar(['/app'], { isMobileOpen: true, onClose })
+
+    expect(document.activeElement?.className).toBe('sidebar__close')
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(trigger)
   })
 })
