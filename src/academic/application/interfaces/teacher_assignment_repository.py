@@ -25,6 +25,18 @@ class TeacherAssignmentRepository(ABC):
         ...
 
     @abstractmethod
+    def is_teacher_assigned_to_student_for_period(
+        self,
+        tenant_id: UUID,
+        teacher_user_id: UUID,
+        student_id: UUID,
+        academic_period_id: UUID,
+        subject_id: UUID,
+    ) -> bool:
+        """Vérifie une affectation active sur l'élève, la matière et la période."""
+        ...
+
+    @abstractmethod
     def is_teacher_assigned(
         self,
         tenant_id: UUID,
