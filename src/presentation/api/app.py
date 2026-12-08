@@ -101,6 +101,7 @@ from src.presentation.api.dependencies import (
     get_list_parent_children_use_case,
     get_teacher_assignment_repository,
     get_assign_teacher_use_case,
+    get_revoke_teacher_assignment_use_case,
     get_list_teacher_assignments_use_case,
     get_generate_report_card_ai_feedback_use_case,
     get_generate_student_risk_ai_diagnosis_use_case,
@@ -438,6 +439,7 @@ def create_app(
     app.dependency_overrides[get_list_parent_children_use_case] = container.list_parent_children
     app.dependency_overrides[get_teacher_assignment_repository] = container._teacher_assignment_repository
     app.dependency_overrides[get_assign_teacher_use_case] = container.assign_teacher
+    app.dependency_overrides[get_revoke_teacher_assignment_use_case] = container.revoke_teacher_assignment
     app.dependency_overrides[get_list_teacher_assignments_use_case] = container.list_teacher_assignments
     app.dependency_overrides[get_generate_report_card_ai_feedback_use_case] = container.generate_report_card_ai_feedback
     app.dependency_overrides[get_generate_student_risk_ai_diagnosis_use_case] = container.generate_student_risk_ai_diagnosis

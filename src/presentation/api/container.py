@@ -79,6 +79,7 @@ from src.identity.application.use_cases.list_parent_children import ListParentCh
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
 from src.infrastructure.repositories.sqlite_teacher_assignment_repository import SQLiteTeacherAssignmentRepository
 from src.academic.application.use_cases.assign_teacher import AssignTeacher
+from src.academic.application.use_cases.revoke_teacher_assignment import RevokeTeacherAssignment
 from src.academic.application.use_cases.list_teacher_assignments import ListTeacherAssignments
 from src.academic.application.interfaces.ai_pedagogical_service import AIPedagogicalService
 from src.infrastructure.ai.pedagogical_ai_service import EduNovaAIPedagogicalService
@@ -411,6 +412,9 @@ class ApplicationContainer:
             self._subject_repository(),
             self._academic_year_repository(),
         )
+
+    def revoke_teacher_assignment(self) -> RevokeTeacherAssignment:
+        return RevokeTeacherAssignment(self._teacher_assignment_repository())
 
     def list_teacher_assignments(self) -> ListTeacherAssignments:
         return ListTeacherAssignments(
