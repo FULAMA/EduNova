@@ -15,7 +15,7 @@ Scénarios vérifiés :
 """
 
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
@@ -388,6 +388,8 @@ def test_teacher_grade_disputes_are_limited_to_active_student_subject_period_ass
     period = container._academic_period_repository().find_by_id(period_id, TEST_TENANT_ID)
     assert period is not None and period.academic_year_id is not None
     year_id = period.academic_year_id
+    with container._database.connect() as conn:
+        conn.execute("UPDATE academic_periods SET status = 'ACTIVE' WHERE id = ?", (str(period_id),))
 
     admin_id = uuid4()
     admin = User(admin_id, f"admin-{uuid4().hex[:6]}@edunova.test", "hashed-pass", "ADMIN")
