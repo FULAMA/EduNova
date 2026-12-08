@@ -39,10 +39,25 @@ def test_migration_053_allows_historical_enrollments_but_single_active():
             """
             INSERT INTO enrollments (
                 id, tenant_id, student_id, academic_year_id, academic_class_id,
+                enrollment_date, end_date, status, transfer_reason
+            ) VALUES (
+                'e0', 't1', 's1', 'y1', 'c1',
+                '2026-08-30', '2026-09-01', 'INTERNAL_TRANSFER', 'Changement de classe'
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO enrollments (
+                id, tenant_id, student_id, academic_year_id, academic_class_id,
                 enrollment_date, status, previous_establishment, previous_class
             ) VALUES ('e2', 't1', 's1', 'y1', 'c2', '2026-10-02', 'ACTIVE', 'Interne', 'c1')
             """
         )
+        assert conn.execute(
+            "SELECT status FROM enrollments WHERE id = 'e0'"
+        ).fetchone()[0] == "INTERNAL_TRANSFER"
+
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(
                 """
