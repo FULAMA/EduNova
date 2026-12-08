@@ -196,25 +196,25 @@ DRAFT ──activate──▶ ACTIVE ──close──▶ CLOSED
 L'`Enrollment` suit un cycle à quatre états, implémenté par `EnrollmentStatus`.
 
 ```
-                 ┌──transfer──▶ (nouvelle Enrollment ACTIVE, l'ancienne devient TRANSFERRED)
+                 ┌──internal_transfer──▶ INTERNAL_TRANSFER (terminal)
+                 │                         + nouvelle Enrollment ACTIVE
+ACTIVE ──────────┼──external_transfer──▶ TRANSFERRED (terminal)
                  │
-ACTIVE ──────────┼──withdraw──▶ WITHDRAWN (terminal)
+                 ├──withdraw──▶ WITHDRAWN (terminal)
                  │
                  └──graduate──▶ GRADUATED (terminal)
-
-TRANSFERRED (terminal pour cette inscription ; l'élève continue sous une nouvelle inscription)
 ```
 
 | État | Sémantique |
 |---|---|
 | `ACTIVE` | Élève inscrit et scolarisé dans la classe pour l'année |
-| `TRANSFERRED` | Élève transféré vers une autre classe ou un autre établissement (terminal pour cette inscription) |
+| `INTERNAL_TRANSFER` | Inscription clôturée à la suite d’un changement de classe dans le même établissement (terminal pour cette inscription) |\n| `TRANSFERRED` | Inscription clôturée à la suite d’un transfert vers un autre établissement (terminal pour cette inscription) |
 | `GRADUATED` | Élève a terminé l'année avec succès (terminal) |
 | `WITHDRAWN` | Élève s'est désinscrit (terminal) |
 
 **Invariants :**
 
-- `TRANSFERRED`, `GRADUATED` et `WITHDRAWN` sont des états terminaux pour cette inscription.
+- `INTERNAL_TRANSFER`, `TRANSFERRED`, `GRADUATED` et `WITHDRAWN` sont des états terminaux pour cette inscription.\n- Un changement de classe interne clôture l’ancienne inscription en `INTERNAL_TRANSFER` et crée atomiquement une nouvelle inscription `ACTIVE`.\n- `TRANSFERRED` est réservé au départ vers un autre établissement et exige une provenance réelle ; il ne doit jamais servir à représenter un changement de classe interne.
 - Un transfert crée une **nouvelle** inscription `ACTIVE` ; l'ancienne devient `TRANSFERRED` (les résultats antérieurs ne sont pas recalculés — décision 12).
 - `TRANSFERRED` exige la provenance (`previous_establishment`) pour les transferts interétablissements (décision 17).
 - Les anciens résultats ne sont pas recalculés automatiquement selon les règles du nouvel établissement (décision 12).
