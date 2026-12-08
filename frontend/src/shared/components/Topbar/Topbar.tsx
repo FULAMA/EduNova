@@ -8,9 +8,10 @@ import './Topbar.css'
 
 type TopbarProps = {
   onMenuOpen?: () => void
+  isMenuOpen?: boolean
 }
 
-export function Topbar({ onMenuOpen }: TopbarProps) {
+export function Topbar({ onMenuOpen, isMenuOpen = false }: TopbarProps) {
   const user = useCurrentUser()
   const navigate = useNavigate()
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
@@ -72,6 +73,8 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
           id="topbar-menu-button"
           className="topbar__menu"
           aria-label="Ouvrir la navigation"
+          aria-expanded={isMenuOpen}
+          aria-controls="app-sidebar"
           onClick={onMenuOpen}
         >
           <span className="topbar__menu-bar" aria-hidden="true" />
