@@ -9,6 +9,7 @@ from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.presentation.api.dependencies import (
     get_assign_teacher_use_case,
     get_list_teacher_assignments_use_case,
+    get_revoke_teacher_assignment_use_case,
 )
 from src.presentation.api.dependencies.auth import (
     get_current_user,
@@ -18,6 +19,7 @@ from src.presentation.api.dependencies.auth import (
 from src.presentation.api.schemas.teacher_assignment import (
     AssignTeacherInput,
     TeacherAssignmentResponse,
+    RevokeTeacherAssignmentInput,
 )
 from src.shared.application.context.tenant_context import TenantContext
 
@@ -95,3 +97,33 @@ def list_my_teacher_assignments(
 ) -> list[TeacherAssignmentResponse]:
     assignments = use_case.execute_for_teacher(tenant.tenant_id, current_user.id, academic_year_id)
     return [TeacherAssignmentResponse(**a.__dict__) for a in assignments]
+
+
+
+@router.post(
+    "/teacher-assignments/revoke",
+    status_code=status.HTTP_200_OK,
+    dependencies=_admin_or_direction,
+)
+def revoke_teacher_assignment(
+    data: RevokeTeacherAssignmentInput,
+    use_case=Depends(get_revoke_teacher_assignment_use_case),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, str]:
+    try:
+        use_case.execute(
+            tenant_id=tenant.tenant_id,
+            teacher_user_id=data.teacher_user_id,
+            academic_class_id=data.academic_class_id,
+            subject_id=data.subject_id,
+            academic_year_id=data.academic_year_id,
+            revoked_by=current_user.id,
+            reason=data.reason,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    return {"status": "REVOKED", "message": "Affectation enseignant révoquée."}
