@@ -1,5 +1,5 @@
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from src.academic.application.interfaces.teacher_assignment_repository import (
     TeacherAssignmentRepository,
@@ -23,7 +23,10 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
                 ON CONFLICT (tenant_id, teacher_user_id, academic_class_id, subject_id, academic_year_id)
                 DO UPDATE SET
                     assigned_by = excluded.assigned_by,
-                    assigned_at = excluded.assigned_at
+                    assigned_at = excluded.assigned_at,
+                    revoked_at = NULL,
+                    revoked_by = NULL,
+                    revocation_reason = NULL
                 """,
                 (
                     str(assignment.tenant_id),
@@ -35,7 +38,63 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
                     assignment.assigned_at.isoformat(),
                 ),
             )
+            connection.execute(
+                """
+                INSERT INTO teacher_assignment_events (
+                    event_id, tenant_id, teacher_user_id, academic_class_id,
+                    subject_id, academic_year_id, event_type, actor_id, reason, occurred_at
+                ) VALUES (?, ?, ?, ?, ?, ?, 'ASSIGNED', ?, NULL, ?)
+                """,
+                (
+                    str(uuid4()), str(assignment.tenant_id),
+                    str(assignment.teacher_user_id), str(assignment.academic_class_id),
+                    str(assignment.subject_id), str(assignment.academic_year_id),
+                    str(assignment.assigned_by), assignment.assigned_at.isoformat(),
+                ),
+            )
         return assignment
+
+    def revoke(
+        self,
+        tenant_id: UUID,
+        teacher_user_id: UUID,
+        academic_class_id: UUID,
+        subject_id: UUID,
+        academic_year_id: UUID,
+        revoked_by: UUID,
+        reason: str,
+        revoked_at: datetime,
+    ) -> bool:
+        with self._database.connect() as connection:
+            cursor = connection.execute(
+                """
+                UPDATE teacher_assignments
+                SET revoked_at = ?, revoked_by = ?, revocation_reason = ?
+                WHERE tenant_id = ? AND teacher_user_id = ?
+                  AND academic_class_id = ? AND subject_id = ?
+                  AND academic_year_id = ? AND revoked_at IS NULL
+                """,
+                (
+                    revoked_at.isoformat(), str(revoked_by), reason.strip(),
+                    str(tenant_id), str(teacher_user_id), str(academic_class_id),
+                    str(subject_id), str(academic_year_id),
+                ),
+            )
+            if cursor.rowcount == 1:
+                connection.execute(
+                    """
+                    INSERT INTO teacher_assignment_events (
+                        event_id, tenant_id, teacher_user_id, academic_class_id,
+                        subject_id, academic_year_id, event_type, actor_id, reason, occurred_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'REVOKED', ?, ?, ?)
+                    """,
+                    (
+                        str(uuid4()), str(tenant_id), str(teacher_user_id),
+                        str(academic_class_id), str(subject_id), str(academic_year_id),
+                        str(revoked_by), reason.strip(), revoked_at.isoformat(),
+                    ),
+                )
+        return cursor.rowcount == 1
 
     def list_by_teacher(
         self, tenant_id: UUID, teacher_user_id: UUID, academic_year_id: UUID | None = None,
@@ -155,4 +214,10 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
             academic_year_id=UUID(row["academic_year_id"]),
             assigned_by=UUID(row["assigned_by"]),
             assigned_at=datetime.fromisoformat(row["assigned_at"]),
+            revoked_at=(
+                datetime.fromisoformat(row["revoked_at"])
+                if row["revoked_at"] else None
+            ),
+            revoked_by=UUID(row["revoked_by"]) if row["revoked_by"] else None,
+            revocation_reason=row["revocation_reason"],
         )
