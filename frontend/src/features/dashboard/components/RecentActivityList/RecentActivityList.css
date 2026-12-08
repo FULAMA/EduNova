@@ -1,4 +1,4 @@
-﻿.recent-activity {
+.recent-activity {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -104,3 +104,13 @@
     transition: none;
   }
 }
+
+/* Dashboard activity refinement */
+.recent-activity { overflow: hidden; border-radius: 14px; box-shadow: var(--shadow-sm); }
+.recent-activity__header { padding: 18px 20px; }
+.recent-activity__title { font-size: 15px; font-weight: 750; letter-spacing: -.01em; }
+.recent-activity__item { padding: 16px 20px; }
+.recent-activity__item-title { font-size: 13px; font-weight: 700; }
+.recent-activity__description { font-size: 12px; line-height: 1.55; }
+.recent-activity__time { font-size: 11px; font-variant-numeric: tabular-nums; }
+.recent-activity__empty { padding: 32px 20px; }
