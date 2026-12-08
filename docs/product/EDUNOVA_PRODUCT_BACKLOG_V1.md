@@ -15,8 +15,9 @@ Score indicatif : valeur métier (1–5) + réduction du risque (1–5) + urgenc
 
 | ID | Priorité | Initiative | Valeur / risque | Dépendance | Critère d'acceptation |
 |---|---|---|---|---|---|
-| EN-S01 | P0 | Vérifier les autorisations IA des enseignants | Prévenir l'accès à des élèves/bulletins hors affectation | Décision sur le périmètre enseignant | Tests positifs/négatifs avec enseignant affecté/non affecté et deux tenants |
+| EN-S01 | P0 | Corriger l'autorisation des endpoints IA pédagogiques | Défaut observé : un enseignant sans TeacherAssignment obtient le feedback IA d'un bulletin du tenant | Décision ratifiée sur le périmètre enseignant ; politique d'accès centralisée | Le test nominal crée une affectation valide ; enseignant non affecté/inactif/hors classe/autre tenant refusé ; ADMIN/DIRECTION validés ; aucun endpoint IA sans contrôle acteur-ressource |
 | EN-S02 | P0 | Tests systématiques d'isolation multi-tenant | Prévenir BOLA/IDOR et fuites inter-écoles | Inventaire routes/repos | Tous les endpoints sensibles testés avec IDs tenant A/tenant B |
+| EN-S03 | P0 | Auditer les autres endpoints de données pédagogiques accessibles aux enseignants | Éviter les fuites intra-tenant au-delà des fonctions IA | Matrice endpoint × rôle × relation à la ressource | Chaque endpoint TEACHER/PROF prouve l'affectation active requise, ou est restreint à ADMIN/DIRECTION selon la politique ratifiée |
 | EN-D01 | P0 | Valider calculs monétaires, devises et contre-écritures | Préserver la confiance financière | Règles comptables ratifiées | Tests Decimal, idempotence, arrondis, corrections, reçus, USD/CDF séparés |
 | EN-O01 | P0 | Définir sauvegarde, restauration et RPO/RTO | Continuité d'activité | Choix hébergeur/DB | Restauration documentée et testée sur environnement isolé |
 | EN-P01 | P0 | Définir conservation et protection des données des mineurs | Risque juridique et réputationnel | Validation locale compétente | Politique de rétention, accès, export, rectification, clôture et incident |
@@ -45,6 +46,7 @@ Score indicatif : valeur métier (1–5) + réduction du risque (1–5) + urgenc
 
 ### Gate 0 — Fondations sûres
 - Ratifier les règles d'accès enseignant.
+- Corriger SEC-API-001 et couvrir les endpoints IA par tests positifs/négatifs ; aucun enseignant non affecté ne doit accéder aux données d'un élève.
 - Couvrir l'isolation tenant et les accès parent/élève.
 - Valider l'intégrité des paiements et des reçus.
 - Définir sauvegarde/restauration et données de mineurs.
