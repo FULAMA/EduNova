@@ -82,6 +82,73 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
             conn.commit()
         return enrollment
 
+    def transfer_atomically(
+        self, closed_previous: Enrollment, next_enrollment: Enrollment
+    ) -> Enrollment:
+        """Persist both sides of an internal transfer atomically."""
+        if (
+            closed_previous.tenant_id != next_enrollment.tenant_id
+            or closed_previous.student_id != next_enrollment.student_id
+            or closed_previous.academic_year_id != next_enrollment.academic_year_id
+            or closed_previous.id == next_enrollment.id
+            or closed_previous.status is not EnrollmentStatus.TRANSFERRED
+            or next_enrollment.status is not EnrollmentStatus.ACTIVE
+        ):
+            raise ValueError("Les inscriptions du transfert sont incoherentes.")
+
+        with self._database.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                cursor = conn.execute(
+                    """
+                    UPDATE enrollments
+                    SET end_date = ?, status = ?, transfer_reason = ?
+                    WHERE id = ? AND tenant_id = ? AND status = ?
+                    """,
+                    (
+                        closed_previous.end_date.isoformat()
+                        if closed_previous.end_date else None,
+                        closed_previous.status.value,
+                        closed_previous.transfer_reason,
+                        str(closed_previous.id),
+                        str(closed_previous.tenant_id),
+                        EnrollmentStatus.ACTIVE.value,
+                    ),
+                )
+                if cursor.rowcount != 1:
+                    raise ValueError(
+                        "L'inscription active a change. Rechargez le dossier avant le transfert."
+                    )
+                conn.execute(
+                    """
+                    INSERT INTO enrollments (
+                        id, tenant_id, student_id, academic_year_id,
+                        academic_class_id, enrollment_date, end_date,
+                        status, previous_establishment, previous_class,
+                        transfer_reason
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(next_enrollment.id),
+                        str(next_enrollment.tenant_id),
+                        str(next_enrollment.student_id),
+                        str(next_enrollment.academic_year_id),
+                        str(next_enrollment.academic_class_id),
+                        next_enrollment.enrollment_date.isoformat(),
+                        next_enrollment.end_date.isoformat()
+                        if next_enrollment.end_date else None,
+                        next_enrollment.status.value,
+                        next_enrollment.previous_establishment,
+                        next_enrollment.previous_class,
+                        next_enrollment.transfer_reason,
+                    ),
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        return next_enrollment
+
     def find_by_id(
         self,
         enrollment_id: UUID,
