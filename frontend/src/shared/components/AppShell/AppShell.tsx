@@ -34,7 +34,7 @@ export function AppShell() {
       />
 
       <div className="app-shell__content">
-        <Topbar onMenuOpen={openMobileMenu} />
+        <Topbar onMenuOpen={openMobileMenu} isMenuOpen={isMobileMenuOpen} />
 
         {isOffline ? (
           <p className="app-shell__offline-banner" role="status" aria-live="polite">
