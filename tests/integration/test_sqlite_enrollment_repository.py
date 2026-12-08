@@ -159,3 +159,77 @@ def test_sqlite_enrollment_rejects_cross_tenant_foreign_key():
     with pytest.raises(sqlite3.IntegrityError):
         repo.save(cross_tenant_enrollment)
     assert repo.find_by_class(class_a1, tenant_a) == []
+
+
+def test_internal_transfer_is_atomic_and_preserves_both_enrollment_records():
+    database = SQLiteDatabase(":memory:")
+    database.initialize()
+    repo = SQLiteEnrollmentRepository(database)
+    tenant_id, student_id, year_id, source_class, target_class = _seed_tenant_context(database)
+    current = Enrollment(
+        id=uuid4(), tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=source_class,
+        enrollment_date=date(2026, 9, 2), status=EnrollmentStatus.ACTIVE,
+    )
+    repo.save(current)
+    closed = Enrollment(
+        id=current.id, tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=source_class,
+        enrollment_date=current.enrollment_date, end_date=date(2026, 10, 15),
+        status=EnrollmentStatus.TRANSFERRED, transfer_reason="Changement de classe",
+    )
+    successor = current.transfer(
+        new_class_id=target_class, end_date=date(2026, 10, 15),
+        new_establishment="Interne", reason="Changement de classe",
+    )
+
+    saved = repo.transfer_atomically(closed, successor)
+
+    assert saved == successor
+    assert repo.find_by_id(current.id, tenant_id) == closed
+    assert repo.find_active_by_student(student_id, tenant_id, year_id) == successor
+
+
+def test_internal_transfer_rolls_back_source_closure_when_successor_insert_fails():
+    import sqlite3
+    import pytest
+
+    database = SQLiteDatabase(":memory:")
+    database.initialize()
+    repo = SQLiteEnrollmentRepository(database)
+    tenant_id, student_id, year_id, source_class, target_class = _seed_tenant_context(database)
+    current = Enrollment(
+        id=uuid4(), tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=source_class,
+        enrollment_date=date(2026, 9, 2), status=EnrollmentStatus.ACTIVE,
+    )
+    repo.save(current)
+    closed = Enrollment(
+        id=current.id, tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=source_class,
+        enrollment_date=current.enrollment_date, end_date=date(2026, 10, 15),
+        status=EnrollmentStatus.TRANSFERRED, transfer_reason="Test transaction",
+    )
+    successor = current.transfer(
+        new_class_id=target_class, end_date=date(2026, 10, 15),
+        new_establishment="Interne", reason="Test transaction",
+    )
+    with database.connect() as connection:
+        connection.execute(
+            """
+            CREATE TRIGGER reject_successor_enrollment
+            BEFORE INSERT ON enrollments
+            WHEN NEW.id = ?
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated successor failure');
+            END;
+            """,
+            (str(successor.id),),
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated successor failure"):
+        repo.transfer_atomically(closed, successor)
+
+    assert repo.find_by_id(current.id, tenant_id) == current
+    assert repo.find_active_by_student(student_id, tenant_id, year_id) == current
+    assert repo.find_by_id(successor.id, tenant_id) is None
