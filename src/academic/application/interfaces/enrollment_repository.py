@@ -119,7 +119,12 @@ class EnrollmentRepository(ABC):
         closed_previous: Enrollment,
         next_enrollment: Enrollment,
     ) -> Enrollment:
-        """Persist both sides of an internal transfer as one atomic operation."""
+        """Persist both sides of an internal transfer as one atomic operation.
+
+        Implementations must either persist the closed source enrollment and
+        the active successor together, or leave both records unchanged.
+        A sequential pair of save calls does not satisfy this contract.
+        """
         raise NotImplementedError(
             "Le dépôt doit garantir l'atomicité du transfert d'inscription."
         )
