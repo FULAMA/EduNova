@@ -88,4 +88,27 @@ describe('Sidebar', () => {
     expect(onClose).toHaveBeenCalledOnce()
     expect(document.activeElement).toBe(trigger)
   })
+  it('keeps keyboard focus inside the open mobile navigation', () => {
+    const trigger = document.createElement('button')
+    trigger.id = 'topbar-menu-button'
+    document.body.append(trigger)
+
+    const page = renderSidebar(['/app'], { isMobileOpen: true, onClose: vi.fn() })
+    const closeButton = page.querySelector<HTMLButtonElement>('.sidebar__close')
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+    const lastLink = links[links.length - 1]
+
+    expect(document.activeElement).toBe(closeButton)
+
+    act(() => {
+      closeButton?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
+    })
+    expect(document.activeElement).toBe(lastLink)
+
+    act(() => {
+      lastLink?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(closeButton)
+  })
+
 })
