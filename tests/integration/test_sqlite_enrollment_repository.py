@@ -216,15 +216,14 @@ def test_internal_transfer_rolls_back_source_closure_when_successor_insert_fails
     )
     with database.connect() as connection:
         connection.execute(
-            """
+            f"""
             CREATE TRIGGER reject_successor_enrollment
             BEFORE INSERT ON enrollments
-            WHEN NEW.id = ?
+            WHEN NEW.id = '{successor.id}'
             BEGIN
                 SELECT RAISE(ABORT, 'simulated successor failure');
             END;
-            """,
-            (str(successor.id),),
+            """
         )
 
     with pytest.raises(sqlite3.IntegrityError, match="simulated successor failure"):
