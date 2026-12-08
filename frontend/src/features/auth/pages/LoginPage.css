@@ -257,3 +257,22 @@
     text-decoration: underline;
   }
 }
+
+/* EduNova design-system refinement */
+.login-page { background: radial-gradient(circle at 15% 10%, rgba(28,130,144,.12), transparent 34%), var(--color-background); }
+.login-card { border-radius: 18px; box-shadow: var(--shadow-lg); }
+.login-card__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; }
+.login-card h1 { font-size: clamp(26px, 4vw, 32px); font-weight: 800; letter-spacing: -.04em; }
+.login-card__description { line-height: 1.6; }
+.login-form { gap: 18px; }
+.login-form__label { gap: 7px; font-size: 12px; }
+.login-form input { border-radius: 9px; }
+.login-form input:focus-visible { outline: 3px solid var(--color-primary-soft); border-color: var(--color-primary); }
+.login-form__password-toggle { width: 36px; height: 36px; border-radius: 8px; }
+.login-form__password-toggle:focus-visible { outline: 2px solid var(--color-accent); }
+.login-form button { min-height: 46px; border-radius: 9px; font-size: 14px; }
+.login-form button:hover:not(:disabled) { background: var(--color-primary-hover); }
+.login-form__challenge { background: var(--color-surface-subtle); border: 1px solid var(--color-border); }
+.login-form__challenge h2 { font-size: 15px; }
+.login-form__error { border: 1px solid rgba(180,35,24,.18); line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .login-page *, .login-card * { animation: none !important; transition: none !important; } }

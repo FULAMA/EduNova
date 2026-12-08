@@ -249,3 +249,21 @@
     transition: none;
   }
 }
+
+/* EduNova UI refresh */
+.catalogues-page { max-width: 1280px; gap: clamp(24px, 3vw, 36px); }
+.catalogues-page > header h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
+.catalogues-page > header p:last-child { margin: 0; font-size: 14px; line-height: 1.65; }
+.catalogues-page__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; }
+.catalogues-card { gap: 18px; padding: 22px; border-radius: 15px; }
+.catalogues-card h2 { margin: 0; font-size: 16px; font-weight: 750; }
+.catalogues-page input, .catalogues-page select { border-radius: 9px; }
+.catalogues-page table { font-size: 13px; }
+.catalogues-page th, .catalogues-page td { padding: 13px 15px; }
+.catalogues-page th { color: #5E7179; background: #F3F7F8; font-size: 10px; letter-spacing: .07em; }
+.catalogues-page tbody tr:hover { background: #F7FAFB; }
+.catalogues-page button { min-height: 42px; border-radius: 9px; font-size: 13px; }
+.catalogues-empty { border: 1px dashed var(--color-border); border-radius: 12px; }
+.catalogues-message { border: 1px solid rgba(36,122,82,.18); border-radius: 10px; line-height: 1.55; }
+.catalogues-message--error { border-color: rgba(180,35,24,.18); }
+@media (max-width: 700px) { .catalogues-card { padding: 16px; } .catalogues-card__heading { flex-direction: column; } .catalogues-form__actions { flex-direction: column; } }
