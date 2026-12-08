@@ -218,3 +218,20 @@
     grid-column: auto;
   }
 }
+
+/* EduNova UI refresh */
+.finance-page { gap: clamp(24px, 3vw, 36px); max-width: 1280px; }
+.finance-page h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
+.finance-page__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; }
+.finance-page__hint, .finance-card__hint { font-size: 13px; line-height: 1.6; }
+.finance-card { gap: 18px; padding: 22px; border-radius: 15px; box-shadow: var(--shadow-sm); }
+.finance-card h2 { margin: 0; font-size: 16px; font-weight: 750; }
+.finance-field { gap: 7px; font-size: 12px; font-weight: 650; }
+.finance-field input, .finance-field select { min-height: 44px; border-radius: 9px; }
+.finance-button { min-height: 42px; border-radius: 9px; font-size: 13px; }
+.finance-table { border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.finance-table th, .finance-table td { padding: 13px 15px; }
+.finance-table th { color: #5E7179; background: #F3F7F8; font-size: 10px; letter-spacing: .07em; }
+.finance-table tbody tr:hover { background: #F7FAFB; }
+.finance-notice, .finance-error { border-radius: 10px; line-height: 1.55; }
+@media (max-width: 640px) { .finance-card { padding: 16px; } .finance-field--wide { grid-column: auto; } .finance-form { grid-template-columns: 1fr; } }
