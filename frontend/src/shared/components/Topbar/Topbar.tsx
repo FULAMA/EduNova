@@ -61,6 +61,9 @@ export function Topbar({ onMenuOpen, isMenuOpen = false }: TopbarProps) {
       ACCOUNTANT: 'Comptable',
       CASHIER: 'Caissier',
       STUDENT: 'Élève',
+      PARENT: 'Parent',
+      PROF: 'Enseignant',
+      TEACHER: 'Enseignant',
     }
     return roleLabels[role] || role
   }
