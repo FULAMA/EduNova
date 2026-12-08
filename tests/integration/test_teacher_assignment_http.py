@@ -14,7 +14,7 @@ Scénarios vérifiés :
 10. Isolation multi-tenant stricte
 """
 
-from datetime import date, datetime, timezone
+from datetime import date
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
