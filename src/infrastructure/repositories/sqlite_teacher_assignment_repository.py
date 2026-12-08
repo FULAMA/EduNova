@@ -75,6 +75,49 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
             rows = connection.execute(query, params).fetchall()
         return tuple(self._map_row(r) for r in rows)
 
+    def is_teacher_assigned_to_student_for_period(
+        self,
+        tenant_id: UUID,
+        teacher_user_id: UUID,
+        student_id: UUID,
+        academic_period_id: UUID,
+        subject_id: UUID,
+    ) -> bool:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT 1
+                FROM teacher_assignments ta
+                JOIN student_assignments sa
+                  ON sa.tenant_id = ta.tenant_id
+                 AND sa.academic_class_id = ta.academic_class_id
+                 AND sa.academic_year_id = ta.academic_year_id
+                JOIN academic_periods ap
+                  ON ap.tenant_id = ta.tenant_id
+                 AND ap.academic_year_id = ta.academic_year_id
+                JOIN academic_years ay
+                  ON ay.tenant_id = ta.tenant_id
+                 AND ay.id = ta.academic_year_id
+                WHERE ta.tenant_id = ?
+                  AND ta.teacher_user_id = ?
+                  AND ta.subject_id = ?
+                  AND sa.student_id = ?
+                  AND sa.status = 'ACTIVE'
+                  AND ap.id = ?
+                  AND ap.status = 'ACTIVE'
+                  AND ay.status = 'ACTIVE'
+                LIMIT 1
+                """,
+                (
+                    str(tenant_id),
+                    str(teacher_user_id),
+                    str(subject_id),
+                    str(student_id),
+                    str(academic_period_id),
+                ),
+            ).fetchone()
+        return row is not None
+
     def is_teacher_assigned(
         self,
         tenant_id: UUID,
