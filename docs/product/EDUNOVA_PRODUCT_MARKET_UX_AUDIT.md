@@ -282,12 +282,12 @@ Les éléments ci-dessous sont issus des pages publiques des fournisseurs. Ils d
 | UX-02 | Portail parent centré sur les bulletins et leur synthèse IA | Les parents ne disposent pas d’une vue unifiée des présences, frais et communications | P1 |
 | UX-03 | Le portail élève indique explicitement que les données ne sont pas stockées hors ligne | Perte de continuité dès que le réseau tombe | P0 |
 | UX-04 | Formulaire de création d’élève très court et sans import massif visible | Migration d’un registre existant potentiellement lente et risquée | P0 |
-| UX-05 | L’écran de présence semble construit autour de la sélection d’un élève | Risque de pointage trop lent pour une classe entière ; valider le parcours de roster | P0 |
+| UX-05 | Le formulaire de présence sélectionne un seul élève, une classe, une année, une période, une date et un statut avant chaque enregistrement ; l’API expose pourtant un endpoint de roster de classe | Le pointage individuel peut devenir très lent pour une classe entière ; concevoir et tester un appel collectif | P0 |
 | UX-06 | Plusieurs écrans d’administration regroupent de nombreuses opérations | Charge cognitive, erreurs de séquence et difficulté pour un utilisateur peu formé | P1 |
 | UX-07 | Les filtres de la liste d’élèves sont appliqués côté client après chargement de la liste | Scalabilité et temps de chargement à mesurer sur les grandes écoles | P1 |
 | UX-08 | La matrice frontend et les dépendances backend ne sont pas parfaitement alignées pour la consultation des élèves | Risque de refus inattendu ou d’accès trop large selon le canal utilisé | P0 |
 | UX-09 | L’aide et le parcours d’onboarding métier ne sont pas visibles comme un système transversal | Dépendance au support humain pour la première utilisation | P1 |
-| UX-10 | Les écrans n’ont pas encore été validés sur de vrais appareils et avec des utilisateurs | La qualité visuelle du CSS ne démontre pas la facilité d’usage | P0 |
+| UX-10 | Les écrans n’ont pas encore été validés sur de vrais appareils et avec des utilisateurs | La qualité visuelle du CSS ne démontre pas la facilité d’usage | P0 |\n| UX-11 | Le collage du code 2FA déclenche une soumission à partir d’un gestionnaire qui peut lire l’ancien état React avant que le nouvel état soit appliqué | Risque de rejet du premier collage et d’incompréhension lors de la connexion | P1 |\n| UX-12 | Le champ 2FA référence un identifiant aria-describedby qui n’est pas attribué au message d’erreur observé | Annonce d’erreur potentiellement absente ou incorrecte pour les lecteurs d’écran | P1 |\n| UX-13 | La sélection d’un tenant unique déclenche une mise à jour d’état pendant le rendu du composant | Risque de rendu difficile à maintenir ; initialiser l’état ou utiliser un effet contrôlé | P1 |
 
 ### 9.3 Parcours à simplifier
 
