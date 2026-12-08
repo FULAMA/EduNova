@@ -14,7 +14,7 @@ Scénarios vérifiés :
 10. Isolation multi-tenant stricte
 """
 
-from datetime import date
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -362,7 +362,12 @@ def test_admin_can_revoke_teacher_assignment_and_reassign_with_immutable_history
             "reason": "Fin de remplacement.",
         },
     )
-    assert revoked.status_code == 200, revoked.text
+    assert revoked.status_code == 200, (
+        f"{revoked.text}; direct_repo_revoke="
+        f"{container._teacher_assignment_repository().revoke("
+        f"TEST_TENANT_ID, teacher.id, class_id, subject_id, year_id, "
+        f"admin_user.id, 'Diagnostic direct', datetime.now(timezone.utc))}"
+    )
     assert revoked.json()["status"] == "REVOKED"
     assert client_admin.get(
         f"/teacher-assignments?teacher_user_id={teacher.id}"
