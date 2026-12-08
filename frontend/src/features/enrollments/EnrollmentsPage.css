@@ -200,3 +200,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* EduNova UI refresh */
+.enrollments-page { gap: clamp(24px, 3vw, 36px); max-width: 1280px; }
+.enrollments-page__header h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
+.enrollments-page__header p:last-child { margin: 0; font-size: 14px; line-height: 1.65; }
+.enrollments-page__section { gap: 18px; padding: 22px; border-radius: 15px; box-shadow: var(--shadow-sm); }
+.enrollments-page__section h2 { margin: 0; font-size: 16px; font-weight: 750; }
+.enrollments-page__form input, .enrollments-page__form select { border-radius: 9px; }
+.enrollments-page__year-list li, .enrollments-page__assignment-list li { padding: 13px 15px; background: #F5F8F9; border: 1px solid #E8EEF0; border-radius: 10px; }
+.enrollments-page__list-action { border-radius: 9px; }
+@media (max-width: 767px) { .enrollments-page__section { padding: 16px; } .enrollments-page__primary-action { width: 100%; } }
