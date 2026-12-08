@@ -21,13 +21,13 @@
 | Workflow / exigence | État observé sur main | Références code principales | Écart principal / action |
 |---|---|---|---|
 | WF01 — Création de compte | Présent — API + UI | `src/presentation/api/routes/auth.py`, `frontend/src/features/auth/pages/RegisterEstablishmentPage.tsx` | Vérifier le parcours complet et les états d’échec |
-| WF01 — Sélection tenant | Présent — API + UI | `src/presentation/api/routes/tenants.py` (si route regroupée, à confirmer), `frontend/src/features/auth/pages/TenantSelectionPage.tsx` | Tester les comptes multi-établissements et membership inactive |
-| WF01 — Configuration complète école | Présent — API partielle | `src/presentation/api/routes/academic_years.py`, `src/presentation/api/routes/academic_catalogues.py` | Pas de wizard complet de configuration repéré dans le routeur frontend |
+| WF01 — Sélection tenant | Présent — API + UI | `src/presentation/api/routes/auth.py`, `frontend/src/features/auth/pages/TenantSelectionPage.tsx` | Tester les comptes multi-établissements et membership inactive |
+| WF01 — Configuration complète école | Présent — API partielle | `src/presentation/api/routes/school_profile.py`, `src/presentation/api/routes/academic_years.py`, `src/presentation/api/routes/academic_catalogues.py` | Pas de wizard complet de configuration repéré dans le routeur frontend |
 | WF02 — Liste et création élèves | Présent — API + UI | `src/presentation/api/routes/students.py`, `frontend/src/features/students/pages/StudentsPage/StudentsPage.tsx` | UI de création expose prénom, nom, e-mail ; téléphone et matricule disponibles dans le schéma API mais pas dans le formulaire observé |
 | WF02 — Détection doublons | Présent — API + UI partielle | `src/presentation/api/routes/students.py`, `StudentsPage.tsx` | Les candidats similaires sont affichés ; confirmer les règles de rapprochement avec les utilisateurs |
 | WF02 — Import massif CSV/XLSX | Non identifié | Routes élèves inspectées ; écran liste élèves | Concevoir import, aperçu, rapport d’erreurs, idempotence |
 | WF03 — Années scolaires | Présent — API + UI | `src/presentation/api/routes/academic_years.py`, `frontend/src/features/enrollments/EnrollmentsPage.tsx` | Tester ouverture, clôture, chevauchement et année active |
-| WF03 — Classes et affectations matières | Présent — API + UI | routes académiques/classes et affectations ; `frontend/src/features/classes/ClassesPage.tsx` | Vérifier les règles de capacité et l’historique des changements |
+| WF03 — Classes et affectations matières | Présent — API + UI | `src/presentation/api/routes/classes.py`, `src/presentation/api/routes/student_assignments.py`, `frontend/src/features/classes/ClassesPage.tsx` | Vérifier les règles de capacité et l’historique des changements |
 | WF03 — Promotion / transfert complet | À valider | Écrans et services d’inscription | Tester les cas de redoublement, transfert, réinscription et conservation historique |
 | WF04 — Roster classe/date/période | Présent — API | `src/presentation/api/routes/attendance.py` — GET `/attendance/roster` | Endpoint réservé à ADMIN dans la route inspectée |
 | WF04 — Enregistrement présence | Présent — API + UI individuelle | `attendance.py`, `frontend/src/features/attendance/AttendancePage.tsx` | POST actuel traite un élève ; construire un workflow collectif |
