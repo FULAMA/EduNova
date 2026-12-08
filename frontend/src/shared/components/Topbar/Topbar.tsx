@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { useCurrentUser } from '../../../features/auth/components/useCurrentUser'
 import { logout } from '../../../features/auth/services/auth.service'
@@ -10,9 +10,23 @@ type TopbarProps = {
   onMenuOpen?: () => void
 }
 
+function getSectionLabel(pathname: string): string {
+  if (pathname === '/app' || pathname === '/app/') return 'Tableau de bord'
+  if (pathname.startsWith('/app/students')) return 'Élèves & dossiers'
+  if (pathname.startsWith('/app/classes')) return 'Classes & effectifs'
+  if (pathname.startsWith('/app/enrollments')) return 'Inscriptions & années'
+  if (pathname.startsWith('/app/attendance')) return 'Présences & suivi'
+  if (pathname.startsWith('/app/finance')) return 'Finances & caisse'
+  if (pathname.startsWith('/app/academic-catalogues')) return 'Configuration scolaire'
+  if (pathname.startsWith('/app/parent-portal')) return 'Espace parent'
+  if (pathname.startsWith('/app/teacher-portal')) return 'Espace enseignant'
+  return 'Espace de gestion'
+}
+
 export function Topbar({ onMenuOpen }: TopbarProps) {
   const user = useCurrentUser()
   const navigate = useNavigate()
+  const location = useLocation()
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -78,9 +92,11 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
           <span className="topbar__menu-bar" aria-hidden="true" />
         </button>
 
-        <p className="topbar__context">
-          Espace de gestion
-        </p>
+        <nav className="topbar__breadcrumb" aria-label="Fil d’Ariane">
+          <span className="topbar__breadcrumb-root">EduNova</span>
+          <span className="topbar__breadcrumb-sep" aria-hidden="true">/</span>
+          <span className="topbar__context">{getSectionLabel(location.pathname)}</span>
+        </nav>
       </div>
 
       <div className="topbar__actions" ref={menuRef}>
@@ -101,6 +117,21 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
             <strong className="topbar__user-email">{user.email}</strong>
             <small className="topbar__user-role">{getRoleLabel(user.role)}</small>
           </span>
+
+          <svg
+            className="topbar__user-chevron"
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
         </button>
 
         {isAccountMenuOpen ? (

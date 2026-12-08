@@ -129,6 +129,20 @@ from src.academic.application.use_cases.change_academic_period_status import Cha
 from src.academic.application.use_cases.create_student_assignment import CreateStudentAssignment
 from src.academic.application.use_cases.list_student_assignments import ListStudentAssignments
 from src.academic.application.use_cases.change_student_assignment_status import ChangeStudentAssignmentStatus
+from src.academic.application.use_cases.change_student_status import ChangeStudentStatus
+from src.academic.application.use_cases.enroll_student import (
+    ChangeEnrollmentStatus,
+    EnrollStudent,
+    ListStudentEnrollments,
+    TransferEnrollment,
+)
+from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
+from src.infrastructure.repositories.sqlite_enrollment_repository import SQLiteEnrollmentRepository
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import SQLiteLifecycleAuditRepository
+from src.tenancy.application.use_cases.manage_membership_lifecycle import (
+    ChangeMembershipStatus,
+    ListTenantMemberships,
+)
 from src.identity.application.use_cases.link_student_account import LinkStudentAccount
 from src.identity.application.use_cases.get_student_portal_profile import GetStudentPortalProfile
 from src.infrastructure.repositories.sqlite_school_profile_repository import SQLiteSchoolProfileRepository
@@ -936,3 +950,41 @@ class ApplicationContainer:
 
     def update_school_profile(self) -> UpdateSchoolProfile:
         return UpdateSchoolProfile(self._school_profile_repository())
+
+    def _lifecycle_audit_repository(self) -> SQLiteLifecycleAuditRepository:
+        return SQLiteLifecycleAuditRepository(self._database)
+
+    def _enrollment_repository(self) -> SQLiteEnrollmentRepository:
+        return SQLiteEnrollmentRepository(self._database)
+
+    def change_student_status(self) -> ChangeStudentStatus:
+        return ChangeStudentStatus(self._student_repository())
+
+    def enroll_student(self) -> EnrollStudent:
+        return EnrollStudent(
+            self._enrollment_repository(),
+            self._student_repository(),
+            self._academic_year_repository(),
+            self._academic_class_repository(),
+        )
+
+    def transfer_enrollment(self) -> TransferEnrollment:
+        return TransferEnrollment(
+            self._enrollment_repository(),
+            self._academic_class_repository(),
+        )
+
+    def change_enrollment_status(self) -> ChangeEnrollmentStatus:
+        return ChangeEnrollmentStatus(self._enrollment_repository())
+
+    def list_student_enrollments(self) -> ListStudentEnrollments:
+        return ListStudentEnrollments(self._enrollment_repository())
+
+    def reject_deliberation(self) -> RejectDeliberation:
+        return RejectDeliberation(SQLiteDeliberationRepository(self._database))
+
+    def list_tenant_memberships(self) -> ListTenantMemberships:
+        return ListTenantMemberships(self._membership_repository())
+
+    def change_membership_status(self) -> ChangeMembershipStatus:
+        return ChangeMembershipStatus(self._membership_repository())

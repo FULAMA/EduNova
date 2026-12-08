@@ -38,3 +38,11 @@ class StudentDuplicateCandidateResponse(BaseModel):
 
 class StudentCreatedResponse(StudentSummaryResponse):
     potential_duplicates: list[StudentDuplicateCandidateResponse] = Field(default_factory=list)
+
+
+class StudentSuspendRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class StudentLifecycleResponse(StudentSummaryResponse):
+    status: str

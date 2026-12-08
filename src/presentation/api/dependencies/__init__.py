@@ -113,6 +113,19 @@ from src.presentation.api.container import ApplicationContainer
 from src.billing.application.service import BillingService
 from src.school.application.use_cases.get_school_profile import GetSchoolProfile
 from src.school.application.use_cases.update_school_profile import UpdateSchoolProfile
+from src.academic.application.use_cases.change_student_status import ChangeStudentStatus
+from src.academic.application.use_cases.enroll_student import (
+    ChangeEnrollmentStatus,
+    EnrollStudent,
+    ListStudentEnrollments,
+    TransferEnrollment,
+)
+from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import SQLiteLifecycleAuditRepository
+from src.tenancy.application.use_cases.manage_membership_lifecycle import (
+    ChangeMembershipStatus,
+    ListTenantMemberships,
+)
 
 
 _container: ApplicationContainer | None = None
@@ -452,3 +465,39 @@ def get_generate_student_risk_ai_diagnosis_use_case() -> GenerateStudentRiskAIDi
 
 def get_generate_parent_portal_ai_summary_use_case() -> GenerateParentPortalAISummary:
     return get_container().generate_parent_portal_ai_summary()
+
+
+def get_lifecycle_audit_repository() -> SQLiteLifecycleAuditRepository:
+    return get_container()._lifecycle_audit_repository()
+
+
+def get_change_student_status_use_case() -> ChangeStudentStatus:
+    return get_container().change_student_status()
+
+
+def get_enroll_student_use_case() -> EnrollStudent:
+    return get_container().enroll_student()
+
+
+def get_transfer_enrollment_use_case() -> TransferEnrollment:
+    return get_container().transfer_enrollment()
+
+
+def get_change_enrollment_status_use_case() -> ChangeEnrollmentStatus:
+    return get_container().change_enrollment_status()
+
+
+def get_list_student_enrollments_use_case() -> ListStudentEnrollments:
+    return get_container().list_student_enrollments()
+
+
+def get_reject_deliberation_use_case() -> RejectDeliberation:
+    return get_container().reject_deliberation()
+
+
+def get_list_tenant_memberships_use_case() -> ListTenantMemberships:
+    return get_container().list_tenant_memberships()
+
+
+def get_change_membership_status_use_case() -> ChangeMembershipStatus:
+    return get_container().change_membership_status()

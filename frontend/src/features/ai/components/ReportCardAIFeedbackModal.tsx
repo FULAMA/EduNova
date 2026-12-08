@@ -52,7 +52,7 @@ export function ReportCardAIFeedbackModal({
       <div className="ai-feedback-modal">
         <div className="ai-feedback-modal__header">
           <h3 id="ai-feedback-title">
-            <span>✨</span> Copilote IA — Appréciations de Bulletin
+            Assistance rédactionnelle — Appréciations de bulletin
           </h3>
           <button type="button" className="ai-feedback-modal__close" onClick={onClose} aria-label="Fermer">
             ×
@@ -70,7 +70,7 @@ export function ReportCardAIFeedbackModal({
               </p>
 
               <div className="ai-feedback-modal__card">
-                <h4 className="ai-feedback-modal__card-title">🌟 Variante Encourageante & Bienveillante</h4>
+                <h4 className="ai-feedback-modal__card-title">Variante encourageante et bienveillante</h4>
                 <div className="ai-feedback-modal__card-text">{data.encouraging}</div>
                 <div className="ai-feedback-modal__actions">
                   <button
@@ -78,7 +78,7 @@ export function ReportCardAIFeedbackModal({
                     className="ai-feedback-modal__copy-btn"
                     onClick={() => void copyToClipboard(data.encouraging, 'encouraging')}
                   >
-                    {copiedKey === 'encouraging' ? '✓ Copié !' : 'Copier'}
+                    {copiedKey === 'encouraging' ? 'Copié' : 'Copier'}
                   </button>
                   {onApply && (
                     <button
@@ -96,7 +96,7 @@ export function ReportCardAIFeedbackModal({
               </div>
 
               <div className="ai-feedback-modal__card">
-                <h4 className="ai-feedback-modal__card-title">⚖️ Variante Analytique & Équilibrée</h4>
+                <h4 className="ai-feedback-modal__card-title">Variante analytique et équilibrée</h4>
                 <div className="ai-feedback-modal__card-text">{data.analytical}</div>
                 <div className="ai-feedback-modal__actions">
                   <button
@@ -104,7 +104,7 @@ export function ReportCardAIFeedbackModal({
                     className="ai-feedback-modal__copy-btn"
                     onClick={() => void copyToClipboard(data.analytical, 'analytical')}
                   >
-                    {copiedKey === 'analytical' ? '✓ Copié !' : 'Copier'}
+                    {copiedKey === 'analytical' ? 'Copié' : 'Copier'}
                   </button>
                   {onApply && (
                     <button
@@ -122,7 +122,7 @@ export function ReportCardAIFeedbackModal({
               </div>
 
               <div className="ai-feedback-modal__card">
-                <h4 className="ai-feedback-modal__card-title">🎯 Variante Exigeante & Rigueur</h4>
+                <h4 className="ai-feedback-modal__card-title">Variante exigeante et structurée</h4>
                 <div className="ai-feedback-modal__card-text">{data.demanding}</div>
                 <div className="ai-feedback-modal__actions">
                   <button
@@ -130,7 +130,7 @@ export function ReportCardAIFeedbackModal({
                     className="ai-feedback-modal__copy-btn"
                     onClick={() => void copyToClipboard(data.demanding, 'demanding')}
                   >
-                    {copiedKey === 'demanding' ? '✓ Copié !' : 'Copier'}
+                    {copiedKey === 'demanding' ? 'Copié' : 'Copier'}
                   </button>
                   {onApply && (
                     <button

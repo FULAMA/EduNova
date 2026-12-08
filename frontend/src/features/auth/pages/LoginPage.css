@@ -3,20 +3,24 @@
   min-height: 100vh;
   padding: var(--space-6);
   place-items: center;
-
-  background:
-    radial-gradient(circle at 15% 10%, rgba(39, 102, 120, 0.14), transparent 32%),
-    var(--color-background);
+  background: var(--color-background);
 }
 
 .login-card {
-  width: min(100%, 440px);
+  width: min(100%, 428px);
   padding: var(--space-8);
 
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
+  border-top: 3px solid var(--color-primary);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
+  animation: login-card-enter var(--motion-duration-base) var(--motion-ease-standard) both;
+}
+
+@keyframes login-card-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .login-card__header {
@@ -133,7 +137,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4);
-  background: rgba(30, 64, 175, 0.04);
+  background: var(--color-primary-soft);
   border-radius: var(--radius-md);
 }
 
@@ -239,21 +243,33 @@
   .login-form__challenge h2 {
     font-size: var(--font-size-lg);
   }
+}
 
-  .login-form__register-link {
-    text-align: center;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    margin-top: var(--space-4);
+.login-form__register-link {
+  text-align: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin-top: var(--space-4);
+}
+
+.login-form__register-link--action {
+  color: var(--color-primary);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.login-form__register-link--action:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-card,
+  .login-form__spinner {
+    animation: none;
   }
 
-  .login-form__register-link--action {
-    color: var(--color-primary);
-    text-decoration: none;
-    font-weight: 600;
-  }
-
-  .login-form__register-link--action:hover {
-    text-decoration: underline;
+  .login-form input,
+  .login-form button {
+    transition: none;
   }
 }

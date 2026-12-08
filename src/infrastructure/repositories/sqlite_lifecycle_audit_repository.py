@@ -56,18 +56,67 @@ class SQLiteLifecycleAuditRepository:
 
         with self._database.connect() as connection:
             rows = connection.execute(query, params).fetchall()
-        return tuple(
-            LifecycleAuditEvent(
-                event_id=UUID(row["event_id"]),
-                aggregate_type=row["aggregate_type"],
-                aggregate_id=UUID(row["aggregate_id"]),
-                tenant_id=UUID(row["tenant_id"]) if row["tenant_id"] else None,
-                from_status=row["from_status"],
-                to_status=row["to_status"],
-                actor_id=UUID(row["actor_id"]),
-                actor_role=row["actor_role"],
-                reason=row["reason"],
-                occurred_at=datetime.fromisoformat(row["occurred_at"]),
-            )
-            for row in rows
+        return tuple(self._row_to_event(row) for row in rows)
+
+    def list_by_tenant(
+        self,
+        tenant_id: UUID,
+        *,
+        aggregate_type: str | None = None,
+        aggregate_id: UUID | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> tuple[tuple[LifecycleAuditEvent, ...], int]:
+        if limit < 1 or limit > 200:
+            raise ValueError("La limite de pagination doit etre entre 1 et 200.")
+        if offset < 0:
+            raise ValueError("Le decalage de pagination ne peut pas etre negatif.")
+        type_param = aggregate_type.strip().upper() if aggregate_type and aggregate_type.strip() else None
+        id_param = str(aggregate_id) if aggregate_id is not None else None
+        where_params = (
+            str(tenant_id),
+            type_param,
+            type_param,
+            id_param,
+            id_param,
+        )
+        with self._database.connect() as connection:
+            total = connection.execute(
+                """
+                SELECT COUNT(*) AS total
+                FROM lifecycle_audit_events
+                WHERE tenant_id = ?
+                  AND (? IS NULL OR aggregate_type = ?)
+                  AND (? IS NULL OR aggregate_id = ?)
+                """,
+                where_params,
+            ).fetchone()["total"]
+            rows = connection.execute(
+                """
+                SELECT event_id, aggregate_type, aggregate_id, tenant_id,
+                       from_status, to_status, actor_id, actor_role, reason, occurred_at
+                FROM lifecycle_audit_events
+                WHERE tenant_id = ?
+                  AND (? IS NULL OR aggregate_type = ?)
+                  AND (? IS NULL OR aggregate_id = ?)
+                ORDER BY occurred_at DESC, event_id DESC
+                LIMIT ? OFFSET ?
+                """,
+                (*where_params, limit, offset),
+            ).fetchall()
+        return tuple(self._row_to_event(row) for row in rows), int(total)
+
+    @staticmethod
+    def _row_to_event(row) -> LifecycleAuditEvent:
+        return LifecycleAuditEvent(
+            event_id=UUID(row["event_id"]),
+            aggregate_type=row["aggregate_type"],
+            aggregate_id=UUID(row["aggregate_id"]),
+            tenant_id=UUID(row["tenant_id"]) if row["tenant_id"] else None,
+            from_status=row["from_status"],
+            to_status=row["to_status"],
+            actor_id=UUID(row["actor_id"]),
+            actor_role=row["actor_role"],
+            reason=row["reason"],
+            occurred_at=datetime.fromisoformat(row["occurred_at"]),
         )

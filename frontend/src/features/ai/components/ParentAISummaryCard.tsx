@@ -43,7 +43,7 @@ export function ParentAISummaryCard({ studentId, reportCardId }: ParentAISummary
         onClick={() => void handleToggle()}
         aria-expanded={isOpen}
       >
-        <span>💡</span> {isOpen ? 'Masquer la synthèse IA' : 'Synthèse & conseils pédagogiques (IA)'}
+        {isOpen ? 'Masquer la synthèse' : 'Synthèse & conseils pédagogiques (IA)'}
       </button>
 
       {isOpen && (
@@ -52,7 +52,7 @@ export function ParentAISummaryCard({ studentId, reportCardId }: ParentAISummary
           {error && <p className="parent-ai-summary__error" role="alert">{error}</p>}
           {summary && (
             <>
-              <span className="parent-ai-summary__badge">EduNova IA Pédagogique</span>
+              <span className="parent-ai-summary__badge">Synthèse pédagogique</span>
               <h4 className="parent-ai-summary__headline">{summary.headline}</h4>
               <p className="parent-ai-summary__text">{summary.summary}</p>
 
