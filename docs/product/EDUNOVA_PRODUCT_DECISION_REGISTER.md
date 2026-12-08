@@ -23,7 +23,7 @@ Aucune décision touchant les permissions, la conservation de données, les paie
 | DEC-04 | Transfert | Préserver l’historique, clôturer l’affectation précédente et tracer la date/motif ; ne jamais effacer les résultats ou reçus | Direction | Processus actuel de transfert |
 | DEC-05 | Promotion / redoublement | Prévisualisation individuelle et en lot, confirmation humaine ; pas de promotion automatique sans règle validée | Direction + conseil pédagogique | Règlement scolaire et cas limites |
 | DEC-06 | Présence | Pointage par roster, statuts configurables limités (présent, absent, retard) et correction historisée | Direction + enseignants | Observation d’un appel réel sans données personnelles |
-| DEC-07 | Droits enseignants | Accès limité aux classes/matières affectées ; distinguer consulter, saisir, soumettre et corriger ; aucun accès global | Direction + sécurité | Matrice par route et tests d’autorisation négatifs |
+| DEC-07 | Droits enseignants | Accès limité aux classes/matières affectées ; distinguer consulter, saisir, soumettre et corriger ; aucun accès global. Décider explicitement des endpoints IA (feedback bulletin, diagnostic de risque) et des contestations de notes : accès réservé ADMIN/DIRECTION par défaut, ou accès enseignant limité par affectation active, année, classe et matière | Direction + responsables pédagogiques + sécurité | Matrice par route et tests d’autorisation négatifs, incluant enseignant non affecté, affectation inactive, autre classe et autre tenant |
 | DEC-08 | Notes et bulletins | Barèmes, coefficients, arrondis, périodes et publication configurables par cycle/niveau ; verrouillage après publication avec procédure de correction auditée | Direction + responsables pédagogiques | Grilles de cotation et bulletins anonymisés |
 | DEC-09 | Paiements | Paiements partiels autorisés si la politique de l’école le prévoit ; devise explicite par opération ; correction par contre-écriture, jamais par effacement silencieux | Comptable + direction | Procédures caisse et reçus anonymisés |
 | DEC-10 | USD/CDF | Conserver la devise et le montant d’origine ; si conversion nécessaire, enregistrer taux, source et date sans réécrire l’opération initiale | Comptable + direction | Méthodes de calcul réellement utilisées |
@@ -73,6 +73,7 @@ Aucune décision n'est validée à la création de ce document.
 ## 7. Conditions avant développement
 
 - Ne pas modifier le RBAC avant ratification de DEC-07 et revue sécurité.
+- Ne pas ouvrir les endpoints IA ou les contestations aux enseignants sans preuve d'affectation active et tests négatifs ; les comportements actuellement permissifs ne constituent pas une validation métier.
 - Ne pas développer les calculs définitifs de notes avant ratification de DEC-08.
 - Ne pas modifier le modèle de paiement avant ratification de DEC-09 et DEC-10.
 - Ne pas importer de données réelles d'élèves avant revue de confidentialité, droits d'accès, sauvegarde/restauration et accord de l'établissement.
