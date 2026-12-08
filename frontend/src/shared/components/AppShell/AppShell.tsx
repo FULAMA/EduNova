@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import { CurrentUserContext } from '../../../features/auth/components/current-user.context'
