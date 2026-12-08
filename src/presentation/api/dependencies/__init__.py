@@ -61,6 +61,7 @@ from src.identity.application.use_cases.link_parent_student import LinkParentStu
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
 from src.academic.application.use_cases.assign_teacher import AssignTeacher
+from src.academic.application.use_cases.revoke_teacher_assignment import RevokeTeacherAssignment
 from src.academic.application.use_cases.list_teacher_assignments import ListTeacherAssignments
 from src.academic.application.use_cases.generate_report_card_ai_feedback import (
     GenerateReportCardAIFeedback,
@@ -436,6 +437,10 @@ def get_teacher_assignment_repository() -> TeacherAssignmentRepository:
 
 def get_assign_teacher_use_case() -> AssignTeacher:
     return get_container().assign_teacher()
+
+
+def get_revoke_teacher_assignment_use_case() -> RevokeTeacherAssignment:
+    return get_container().revoke_teacher_assignment()
 
 
 def get_list_teacher_assignments_use_case() -> ListTeacherAssignments:
