@@ -28,7 +28,8 @@ Combiner rôle, tenant actif résolu côté serveur, relation à la ressource, a
 | Frais | A | A | R/A selon délégation | R | — | R enfant | — |
 | Encaissement | A | A délégué | A | A caisse assignée | — | Pas d'écriture par défaut | — |
 | Correction financière | A | V/A délégué | A délégué | — | — | — | — |
-| Bulletins | A | V/A | — | — | R brouillon à définir | R publié | R publié |
+| Bulletins | A | V/A | — | — | R brouillon à définir, limité aux affectations ratifiées | R publié | R publié |
+| Fonctions IA pédagogiques | A | A | — | — | — par défaut jusqu'à ratification ; ensuite relation élève/classe/année obligatoire | Résumé du bulletin publié d'un enfant lié | Aucun accès IA hors données propres publiées |
 | Export | A habilité | À définir | Finance seulement | Caisse limitée | — par défaut | — | — |
 | Audit | A habilité | À définir | Finance propre | Caisse propre | — | — | — |
 
@@ -62,6 +63,10 @@ Ne pas copier cette matrice directement dans les décorateurs d'API. Décomposer
 | RBAC-010 | Action après révocation d'affectation | Refus |
 | RBAC-011 | Publication sans droit de validation | Refus |
 | RBAC-012 | Export hors périmètre | Refus ou champs exclus |
+| RBAC-013 | Enseignant sans TeacherAssignment demande un feedback IA de bulletin | 403/404 ; aucune donnée scolaire retournée |
+| RBAC-014 | Enseignant affecté à une autre classe demande un diagnostic de risque | 403/404 |
+| RBAC-015 | Enseignant avec affectation inactive demande un feedback IA | 403/404 |
+| RBAC-016 | Enseignant affecté à une matière demande le bulletin complet | Décision de périmètre ratifiée ; par défaut refus si l'affectation partielle ne justifie pas l'accès complet |
 
 ## 6. Exigences d'implémentation
 Centraliser les politiques ; distinguer authentification, rôle, relation et état métier ; tester au niveau API ; couvrir recherche, export, téléchargement et tâches asynchrones ; éviter les erreurs révélant l'existence de ressources étrangères.
