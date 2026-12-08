@@ -101,6 +101,7 @@ export function Sidebar({
       ) : null}
 
       <aside
+        ref={sidebarRef}
         className={`sidebar ${isMobileOpen ? 'sidebar--mobile-open' : ''}`}
         aria-label="Navigation principale"
       >
