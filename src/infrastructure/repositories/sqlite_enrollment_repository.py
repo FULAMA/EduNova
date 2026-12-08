@@ -91,7 +91,7 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
             or closed_previous.student_id != next_enrollment.student_id
             or closed_previous.academic_year_id != next_enrollment.academic_year_id
             or closed_previous.id == next_enrollment.id
-            or closed_previous.status is not EnrollmentStatus.TRANSFERRED
+            or closed_previous.status is not EnrollmentStatus.INTERNAL_TRANSFER
             or next_enrollment.status is not EnrollmentStatus.ACTIVE
         ):
             raise ValueError("Les inscriptions du transfert sont incoherentes.")
