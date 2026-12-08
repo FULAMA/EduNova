@@ -172,3 +172,33 @@ Action recommandée : automatiser un inventaire des routes FastAPI et vérifier 
 - `src/infrastructure/repositories/sqlite_report_card_repository.py`
 - `src/infrastructure/repositories/sqlite_parent_student_link_repository.py`
 - `src/tenancy/domain/entities/membership.py`
+
+
+### SEC-API-007 — Accès enseignant non limité aux affectations dans les contestations de notes
+
+**Priorité : P0 — à corriger ou à restreindre avant pilote avec données réelles.**
+
+Endpoints concernés :
+- `POST /academic/disputes`
+- `GET /academic/disputes`
+
+Éléments observés dans `src/presentation/api/routes/grade_disputes.py` :
+- La soumission accepte les rôles `ADMIN`, `DIRECTION`, `TEACHER` et `PROF`.
+- La liste accepte les mêmes rôles.
+- Les contrôles de relation à la ressource sont présents pour `STUDENT` (lien vers son propre dossier) et `PARENT` (lien parent-enfant).
+- Pour `TEACHER` / `PROF`, le handler ne consulte ni `TeacherAssignmentRepository`, ni une politique d'affectation active, ni l'identité de l'enseignant dans le cas d'usage.
+- Les cas d'usage reçoivent le tenant et l'élève/période/matière, mais ne reçoivent pas l'acteur enseignant.
+
+**Impact :** un enseignant peut potentiellement soumettre une contestation pour un élève ou consulter les contestations de tout élève du même tenant, sans relation d'affectation démontrée. Les contestations contiennent l'identité de l'élève, le motif et le contexte de notes.
+
+**Tests existants :** `tests/integration/test_academic_grade_disputes_http.py` couvre le cloisonnement tenant, les restrictions élève/parent et le refus des rôles non autorisés, mais ne contient pas de test enseignant affecté vs non affecté. L'absence de test ne prouve pas à elle seule une exploitation ; le contrôle manquant est visible dans le handler.
+
+**Critères de correction :**
+- exiger une affectation enseignant active sur l'élève/classe/année, et matière si le litige est matière-spécifique ;
+- appliquer le contrôle tant à la soumission qu'à la liste ;
+- pour la liste sans `student_id`, limiter le résultat aux élèves réellement affectés, au lieu de retourner toutes les contestations du tenant ;
+- décider si les enseignants peuvent déposer des contestations ou seulement les consulter ;
+- tester un enseignant affecté, non affecté, affectation expirée, autre classe, autre tenant et filtre `student_id` falsifié ;
+- conserver les contrôles déjà présents pour les rôles PARENT et STUDENT.
+
+Aucun changement applicatif n'est appliqué dans cette PR documentaire.
