@@ -332,6 +332,26 @@ def test_admin_can_revoke_teacher_assignment_and_reassign_with_immutable_history
         f"/teacher-assignments?teacher_user_id={teacher.id}"
     ).json()) == 1
 
+    # Diagnostic de non-régression : vérifier la clé composite réellement persistée
+    # avant d'appeler l'endpoint de révocation.
+    with container._database.connect() as connection:
+        persisted = connection.execute(
+            """
+            SELECT tenant_id, teacher_user_id, academic_class_id, subject_id,
+                   academic_year_id, revoked_at
+            FROM teacher_assignments
+            WHERE teacher_user_id = ?
+            """,
+            (str(teacher.id),),
+        ).fetchone()
+    assert persisted is not None, "L'affectation créée n'est pas persistée."
+    assert persisted["tenant_id"] == str(TEST_TENANT_ID)
+    assert persisted["teacher_user_id"] == str(teacher.id)
+    assert persisted["academic_class_id"] == str(class_id)
+    assert persisted["subject_id"] == str(subject_id)
+    assert persisted["academic_year_id"] == str(year_id)
+    assert persisted["revoked_at"] is None
+
     revoked = client_admin.post(
         "/teacher-assignments/revoke",
         json={
