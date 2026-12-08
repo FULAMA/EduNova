@@ -215,6 +215,7 @@ ACTIVE ──────────┼──external_transfer──▶ TRANSFE
 **Invariants :**
 
 - `INTERNAL_TRANSFER`, `TRANSFERRED`, `GRADUATED` et `WITHDRAWN` sont des états terminaux pour cette inscription.\n- Un changement de classe interne clôture l’ancienne inscription en `INTERNAL_TRANSFER` et crée atomiquement une nouvelle inscription `ACTIVE`.\n- `TRANSFERRED` est réservé au départ vers un autre établissement et exige une provenance réelle ; il ne doit jamais servir à représenter un changement de classe interne.
+- Les anciennes lignes `TRANSFERRED` sans provenance ne sont pas requalifiées automatiquement : leur contexte historique doit être vérifié avant toute correction de données.
 - Un transfert crée une **nouvelle** inscription `ACTIVE` ; l'ancienne devient `TRANSFERRED` (les résultats antérieurs ne sont pas recalculés — décision 12).
 - `TRANSFERRED` exige la provenance (`previous_establishment`) pour les transferts interétablissements (décision 17).
 - Les anciens résultats ne sont pas recalculés automatiquement selon les règles du nouvel établissement (décision 12).
