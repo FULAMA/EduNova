@@ -176,11 +176,11 @@ def test_internal_transfer_is_atomic_and_preserves_both_enrollment_records():
         id=current.id, tenant_id=tenant_id, student_id=student_id,
         academic_year_id=year_id, academic_class_id=source_class,
         enrollment_date=current.enrollment_date, end_date=date(2026, 10, 15),
-        status=EnrollmentStatus.TRANSFERRED, transfer_reason="Changement de classe",
+        status=EnrollmentStatus.INTERNAL_TRANSFER, transfer_reason="Changement de classe",
     )
     successor = current.transfer(
         new_class_id=target_class, end_date=date(2026, 10, 15),
-        new_establishment="Interne", reason="Changement de classe",
+        new_establishment=None, reason="Changement de classe",
     )
 
     saved = repo.transfer_atomically(closed, successor)
@@ -208,11 +208,11 @@ def test_internal_transfer_rolls_back_source_closure_when_successor_insert_fails
         id=current.id, tenant_id=tenant_id, student_id=student_id,
         academic_year_id=year_id, academic_class_id=source_class,
         enrollment_date=current.enrollment_date, end_date=date(2026, 10, 15),
-        status=EnrollmentStatus.TRANSFERRED, transfer_reason="Test transaction",
+        status=EnrollmentStatus.INTERNAL_TRANSFER, transfer_reason="Test transaction",
     )
     successor = current.transfer(
         new_class_id=target_class, end_date=date(2026, 10, 15),
-        new_establishment="Interne", reason="Test transaction",
+        new_establishment=None, reason="Test transaction",
     )
     with database.connect() as connection:
         connection.execute(
