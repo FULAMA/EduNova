@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { NavLink } from 'react-router-dom'
 
 import { canAccess, type AppModule } from '../../../features/auth/permissions'
@@ -34,6 +35,55 @@ export function Sidebar({
   onClose,
   role,
 }: SidebarProps) {
+  const sidebarRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    if (!isMobileOpen) return
+
+    const closeButton = sidebarRef.current?.querySelector<HTMLButtonElement>(
+      '.sidebar__close',
+    )
+    closeButton?.focus()
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose?.()
+        document.getElementById('topbar-menu-button')?.focus()
+        return
+      }
+
+      if (event.key !== 'Tab' || !sidebarRef.current) return
+      const focusable = Array.from(
+        sidebarRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled])',
+        ),
+      )
+      if (focusable.length === 0) {
+        event.preventDefault()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isMobileOpen, onClose])
+
+  const closeNavigation = () => {
+    onClose?.()
+    document.getElementById('topbar-menu-button')?.focus()
+  }
+
   const visibleItems =
     role === undefined
       ? navigationItems
@@ -46,7 +96,7 @@ export function Sidebar({
           type="button"
           className="sidebar__overlay"
           aria-label="Fermer la navigation"
-          onClick={onClose}
+          onClick={closeNavigation}
         />
       ) : null}
 
@@ -64,7 +114,7 @@ export function Sidebar({
             type="button"
             className="sidebar__close"
             aria-label="Fermer la navigation"
-            onClick={onClose}
+            onClick={closeNavigation}
           >
             ×
           </button>
@@ -82,7 +132,7 @@ export function Sidebar({
                   className={({ isActive }) =>
                     `sidebar__item ${isActive ? 'sidebar__item--active' : ''}`
                   }
-                  onClick={onClose}
+                  onClick={closeNavigation}
                 >
                   <span className="sidebar__icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" focusable="false">
