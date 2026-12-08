@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { ApiError } from '../../../shared/api/client'
 import { GoogleLoginButton } from '../components/GoogleLoginButton'
+import { PasswordVisibilityIcon } from '../../../shared/components/PasswordVisibilityIcon/PasswordVisibilityIcon'
 import {
   loginWithGoogle,
   login,
@@ -243,7 +244,7 @@ function LoginPage() {
                 onClick={togglePasswordVisibility}
                 aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
               >
-                {showPassword ? '👁️‍🗨️' : '👁️'}
+                <PasswordVisibilityIcon visible={showPassword} />
               </button>
             </div>
             {touched.password && passwordError && (
