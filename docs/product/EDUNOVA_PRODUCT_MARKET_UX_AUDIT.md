@@ -250,7 +250,7 @@ Les éléments ci-dessous sont issus des pages publiques des fournisseurs. Ils d
 | Edu Manage Pro | Suite de gestion scolaire RDC | Inscriptions, enseignants, classes, notes, bulletins, EXETAT, comptabilité, paie, caisse, discipline, bibliothèque, portails et communication | 30 USD/mois affichés |
 | Scolaria | Solution RDC avec accompagnement terrain | Nomenclature locale, bulletins, présence, notes, fonctionnement hors ligne, installation et formation | Première année annoncée offerte ; tarif récurrent non clairement affiché dans la page consultée |
 | E-School B | Application basée à Kinshasa | Gestion scolaire, analytique, communication, emplois du temps, finance, portail parent, application mobile, formation sur place | Pas de prix public identifié dans la page consultée |
-| SCHOOL RDC AP | Application de gestion scolaire RDC | Élèves, frais, présences, notes, bulletins PDF, communication parent, bibliothèque, archives | Pas de prix public identifié dans la page consultée |
+| SCHOOL RDC AP | Application de gestion scolaire RDC | Élèves, frais, présences, notes, bulletins PDF, communication parent, bibliothèque, archives | Pas de prix public identifié dans la page consultée |\n| Scolaby RDC | Plateforme multi-cycles et groupes scolaires | Import universel, finances en FC, portails parents/élèves, IA, gestion multi-établissements | Tarification affichée par plafond d’apprenants ; grille complète à vérifier avant comparaison chiffrée |
 
 ### Enseignements concurrentiels
 
@@ -258,7 +258,7 @@ Les éléments ci-dessous sont issus des pages publiques des fournisseurs. Ils d
 2. L’import des registres et la migration initiale des données sont des arguments commerciaux récurrents.
 3. Le mode hors ligne ou dégradé est explicitement utilisé comme argument de vente.
 4. La formation sur place et l’accompagnement du démarrage sont des composantes de l’offre, pas de simples options techniques.
-5. Les prix publics repérés se concentrent autour de 15 à 30 USD/mois pour certaines offres d’entrée, avec des plans supérieurs et des frais d’installation/formation supplémentaires chez certains concurrents.
+5. Les prix publics consultés affichent notamment 15 à 30 USD/mois chez School Hub DRC, 30 USD/mois chez Edu Manage Pro, et 300 à 590 USD/an chez Ardoise selon les plans. Les périmètres et périodicités diffèrent ; ces tarifs ne sont pas directement comparables sans intégrer installation, import, formation, support et limites d’usage.
 6. EduNova doit comparer la valeur totale : abonnement + installation + import + formation + support + connectivité + terminaux. Un prix mensuel seul ne suffit pas.
 
 ---
@@ -428,7 +428,7 @@ Aucune de ces décisions ne doit être encodée arbitrairement dans le domaine m
 - Edu Manage Pro : https://www.edurdc.com/produits/school-management/
 - Scolaria : https://scolaria.io/
 - E-School B : https://eschoolb.africa/
-- SCHOOL RDC AP : https://www.schoolrdc.com/
+- SCHOOL RDC AP : https://www.schoolrdc.com/\n- Scolaby RDC : https://scolaby.com/rdc
 
 ---
 
