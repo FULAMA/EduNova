@@ -2,7 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Sidebar } from './Sidebar'
 
@@ -11,11 +11,11 @@ import { Sidebar } from './Sidebar'
 let root: Root | undefined
 let host: HTMLDivElement
 
-function renderSidebar(initialEntries = ['/app']) {
+function renderSidebar(\n  initialEntries = ['/app'],\n  props: { isMobileOpen?: boolean; onClose?: () => void } = {},\n) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() => root?.render(createElement(MemoryRouter, { initialEntries }, createElement(Sidebar))))
+  act(() => root?.render(createElement(MemoryRouter, { initialEntries }, createElement(Sidebar, props))))
   return host
 }
 
