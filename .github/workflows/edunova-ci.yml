@@ -39,9 +39,8 @@ jobs:
       - name: Bandit
         run: bandit -r src -ll
 
-      - name: pip-audit (n'échoue pas le build)
-        run: pip-audit || echo "::warning::pip-audit a signalé des vulnérabilités"
-        continue-on-error: true
+      - name: Audit des dépendances (bloquant)
+        run: pip-audit
 
       - name: Tests complets
         run: pytest -q --basetemp=.pytest_tmp
