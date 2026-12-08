@@ -362,20 +362,7 @@ def test_admin_can_revoke_teacher_assignment_and_reassign_with_immutable_history
             "reason": "Fin de remplacement.",
         },
     )
-    if revoked.status_code != 200:
-        direct_revoke_result = container._teacher_assignment_repository().revoke(
-            TEST_TENANT_ID,
-            teacher.id,
-            class_id,
-            subject_id,
-            year_id,
-            admin_user.id,
-            "Diagnostic direct",
-            datetime.now(timezone.utc),
-        )
-        raise AssertionError(
-            f"{revoked.text}; direct_repo_revoke={direct_revoke_result}"
-        )
+    assert revoked.status_code == 200, revoked.text
     assert revoked.json()["status"] == "REVOKED"
     assert client_admin.get(
         f"/teacher-assignments?teacher_user_id={teacher.id}"
