@@ -1,4 +1,4 @@
-﻿.student-filters {
+.student-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 180px;
   gap: var(--space-4);
@@ -72,3 +72,9 @@
     scroll-behavior: auto;
   }
 }
+
+/* EduNova UI refresh */
+.student-filters { gap: 14px; padding: 16px; border-radius: 13px; box-shadow: var(--shadow-sm); }
+.student-filters__label { color: var(--color-text-muted); font-size: 10px; letter-spacing: .07em; }
+.student-filters input, .student-filters select { min-height: 44px; border-radius: 9px; }
+@media (max-width: 640px) { .student-filters { padding: 13px; } }
