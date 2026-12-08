@@ -143,7 +143,7 @@ class TransferEnrollment:
             academic_class_id=current.academic_class_id,
             enrollment_date=current.enrollment_date,
             end_date=effective_date,
-            status=EnrollmentStatus.TRANSFERRED,
+            status=EnrollmentStatus.INTERNAL_TRANSFER,
             previous_establishment=current.previous_establishment,
             previous_class=current.previous_class,
             transfer_reason=clean_reason or current.transfer_reason,
@@ -151,7 +151,7 @@ class TransferEnrollment:
         next_enrollment = current.transfer(
             new_class_id=new_class_id,
             end_date=effective_date,
-            new_establishment=current.previous_establishment or "Interne",
+            new_establishment=current.previous_establishment,
             reason=clean_reason,
         )
         return self._enrollments.transfer_atomically(
