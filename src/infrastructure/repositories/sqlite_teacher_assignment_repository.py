@@ -18,7 +18,8 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
                 """
                 INSERT INTO teacher_assignments (
                     tenant_id, teacher_user_id, academic_class_id, subject_id,
-                    academic_year_id, assigned_by, assigned_at
+                    academic_year_id, assigned_by, assigned_at,
+                   revoked_at, revoked_by, revocation_reason
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (tenant_id, teacher_user_id, academic_class_id, subject_id, academic_year_id)
                 DO UPDATE SET
