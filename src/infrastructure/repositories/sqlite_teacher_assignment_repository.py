@@ -80,7 +80,8 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
                     str(subject_id), str(academic_year_id),
                 ),
             )
-            if cursor.rowcount == 1:
+            revoked = cursor.rowcount == 1
+            if revoked:
                 connection.execute(
                     """
                     INSERT INTO teacher_assignment_events (
@@ -94,7 +95,7 @@ class SQLiteTeacherAssignmentRepository(TeacherAssignmentRepository):
                         str(revoked_by), reason.strip(), revoked_at.isoformat(),
                     ),
                 )
-        return cursor.rowcount == 1
+        return revoked
 
     def list_by_teacher(
         self, tenant_id: UUID, teacher_user_id: UUID, academic_year_id: UUID | None = None,

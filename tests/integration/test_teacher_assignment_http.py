@@ -331,6 +331,9 @@ def test_admin_can_revoke_teacher_assignment_and_reassign_with_immutable_history
     assert len(client_admin.get(
         f"/teacher-assignments?teacher_user_id={teacher.id}"
     ).json()) == 1
+    assert container._teacher_assignment_repository().is_teacher_assigned(
+        TEST_TENANT_ID, teacher.id, class_id, subject_id, year_id
+    ) is True
 
     revoked = client_admin.post(
         "/teacher-assignments/revoke",
