@@ -3,26 +3,34 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from src.academic.application.dto.student_summary import StudentSummary
+from src.academic.application.use_cases.change_student_status import ChangeStudentStatus
 from src.academic.application.use_cases.create_student import CreateStudent
 from src.academic.application.use_cases.get_student import GetStudent
 from src.academic.application.use_cases.list_students import ListStudents
 from src.academic.application.use_cases.update_student import UpdateStudent
+from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.presentation.api.dependencies import (
+    get_change_student_status_use_case,
     get_create_student_use_case,
     get_get_student_use_case,
     get_list_students_use_case,
     get_update_student_use_case,
 )
 from src.presentation.api.dependencies.auth import (
+    get_active_membership_role,
+    get_current_user,
     get_tenant_context,
     require_finance_manager_role,
     require_finance_role,
+    require_role,
 )
 from src.presentation.api.schemas.student import (
     StudentCreatedResponse,
     StudentCreateRequest,
     StudentDuplicateCandidateResponse,
+    StudentLifecycleResponse,
     StudentSummaryResponse,
+    StudentSuspendRequest,
     StudentUpdateRequest,
 )
 from src.shared.application.context.tenant_context import TenantContext
@@ -157,3 +165,108 @@ def update_student(
             status_code=status_code,
             detail=str(exc),
         ) from exc
+
+
+def _lifecycle_response(student) -> StudentLifecycleResponse:
+    return StudentLifecycleResponse(
+        id=student.id,
+        first_name=student.first_name,
+        last_name=student.last_name,
+        email=student.email,
+        registration_number=student.registration_number,
+        active=student.active,
+        status=student.status.value if student.status else ("ENROLLED" if student.active else "SUSPENDED"),
+    )
+
+
+@router.post(
+    "/{student_id}/suspend",
+    response_model=StudentLifecycleResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def suspend_student(
+    student_id: UUID,
+    data: StudentSuspendRequest,
+    use_case: ChangeStudentStatus = Depends(get_change_student_status_use_case),
+    tenant_context: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+) -> StudentLifecycleResponse:
+    try:
+        updated = use_case.suspend(
+            tenant_context.tenant_id, student_id, current_user.id, actor_role, data.reason
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Eleve introuvable.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _lifecycle_response(updated)
+
+
+@router.post(
+    "/{student_id}/reactivate",
+    response_model=StudentLifecycleResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def reactivate_student(
+    student_id: UUID,
+    use_case: ChangeStudentStatus = Depends(get_change_student_status_use_case),
+    tenant_context: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+) -> StudentLifecycleResponse:
+    try:
+        updated = use_case.reactivate(
+            tenant_context.tenant_id, student_id, current_user.id, actor_role
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Eleve introuvable.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _lifecycle_response(updated)
+
+
+@router.post(
+    "/{student_id}/graduate",
+    response_model=StudentLifecycleResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def graduate_student(
+    student_id: UUID,
+    use_case: ChangeStudentStatus = Depends(get_change_student_status_use_case),
+    tenant_context: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+) -> StudentLifecycleResponse:
+    try:
+        updated = use_case.graduate(
+            tenant_context.tenant_id, student_id, current_user.id, actor_role
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Eleve introuvable.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _lifecycle_response(updated)
+
+
+@router.post(
+    "/{student_id}/withdraw",
+    response_model=StudentLifecycleResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def withdraw_student(
+    student_id: UUID,
+    use_case: ChangeStudentStatus = Depends(get_change_student_status_use_case),
+    tenant_context: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+) -> StudentLifecycleResponse:
+    try:
+        updated = use_case.withdraw(
+            tenant_context.tenant_id, student_id, current_user.id, actor_role
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Eleve introuvable.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _lifecycle_response(updated)

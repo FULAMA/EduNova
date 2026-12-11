@@ -146,3 +146,63 @@ class SQLiteDeliberationRepository(DeliberationRepository):
                 (str(deliberation_id), str(tenant_id)),
             ).fetchone()
         return self._from_row(row)
+
+    def reject(
+        self,
+        deliberation_id,
+        tenant_id,
+        expected_version,
+        actor_id,
+        reason: str,
+        actor_role: str = "ADMIN",
+    ):
+        rejected_at = datetime.now(timezone.utc)
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT * FROM academic_deliberations "
+                "WHERE id = ? AND tenant_id = ?",
+                (str(deliberation_id), str(tenant_id)),
+            ).fetchone()
+            if current is None:
+                raise DeliberationConcurrencyError(
+                    "La délibération est introuvable."
+                )
+            transitioned = self._from_row(current).reject(
+                actor_id,
+                actor_role,
+                reason,
+                rejected_at,
+            )
+            updated = connection.execute(
+                """
+                UPDATE academic_deliberations
+                SET version = version + 1,
+                    lifecycle_status = 'REJECTED',
+                    rejected_by = ?, rejected_at = ?, rejection_reason = ?
+                WHERE id = ? AND tenant_id = ?
+                  AND lifecycle_status = 'PREPARED' AND version = ?
+                """,
+                (
+                    str(actor_id),
+                    rejected_at.isoformat(),
+                    transitioned.rejection_reason,
+                    str(deliberation_id),
+                    str(tenant_id),
+                    expected_version,
+                ),
+            )
+            if updated.rowcount != 1:
+                raise DeliberationConcurrencyError(
+                    "La délibération a déjà été traitée ou modifiée."
+                )
+            if transitioned.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    transitioned.lifecycle_event,
+                    connection,
+                )
+            row = connection.execute(
+                "SELECT * FROM academic_deliberations WHERE id = ? AND tenant_id = ?",
+                (str(deliberation_id), str(tenant_id)),
+            ).fetchone()
+        return self._from_row(row)

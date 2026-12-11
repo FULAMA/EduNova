@@ -114,6 +114,21 @@ class EnrollmentRepository(ABC):
         """Check if a student has an active enrollment for a given academic year."""
         pass
 
+    def transfer_atomically(
+        self,
+        closed_previous: Enrollment,
+        next_enrollment: Enrollment,
+    ) -> Enrollment:
+        """Persist both sides of an internal transfer as one atomic operation.
+
+        Implementations must either persist the closed source enrollment and
+        the active successor together, or leave both records unchanged.
+        A sequential pair of save calls does not satisfy this contract.
+        """
+        raise NotImplementedError(
+            "Le dépôt doit garantir l'atomicité du transfert d'inscription."
+        )
+
     @abstractmethod
     def delete(self, enrollment_id: UUID, tenant_id: UUID) -> bool:
         """Delete an enrollment from the repository."""

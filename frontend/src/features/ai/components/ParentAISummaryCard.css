@@ -8,30 +8,30 @@
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  background-color: #f0f7f9;
-  color: #1e5666;
-  border: 1px solid #c2e0e8;
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
+  background-color: var(--color-primary-soft);
+  color: var(--color-primary);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 0.45rem 0.85rem;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color var(--motion-duration-fast) var(--motion-ease-standard), border-color var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
 .parent-ai-summary__toggle:hover {
-  background-color: #e2f0f4;
-  border-color: #9accd8;
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
 }
 
 .parent-ai-summary__content {
   margin-top: 0.75rem;
-  background: linear-gradient(135deg, #f7fafc 0%, #f0f7f9 100%);
-  border: 1px solid #d0e4ea;
-  border-left: 4px solid #276678;
-  border-radius: 8px;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-left: 3px solid var(--color-primary);
+  border-radius: var(--radius-md);
   padding: 1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: var(--shadow-sm);
 }
 
 .parent-ai-summary__badge {
@@ -39,29 +39,29 @@
   font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
-  color: #276678;
-  letter-spacing: 0.05em;
+  color: var(--color-primary);
+  letter-spacing: 0.04em;
   margin-bottom: 0.25rem;
 }
 
 .parent-ai-summary__headline {
   font-size: 1rem;
   font-weight: 700;
-  color: #182126;
+  color: var(--color-text);
   margin: 0.25rem 0 0.5rem 0;
 }
 
 .parent-ai-summary__text {
   font-size: 0.9rem;
   line-height: 1.5;
-  color: #334149;
+  color: var(--color-text);
   margin-bottom: 0.75rem;
 }
 
 .parent-ai-summary__tips-title {
-  font-size: 0.85rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  color: #1e5666;
+  color: var(--color-primary);
   text-transform: uppercase;
   margin: 0.5rem 0 0.25rem 0;
 }
@@ -70,8 +70,8 @@
   margin: 0;
   padding-left: 1.25rem;
   font-size: 0.875rem;
-  color: #2c3e50;
-  line-height: 1.4;
+  color: var(--color-text);
+  line-height: 1.45;
 }
 
 .parent-ai-summary__tips-list li {
@@ -87,13 +87,19 @@
 }
 
 .parent-ai-summary__loading {
-  color: #556973;
+  color: var(--color-text-muted);
 }
 
 .parent-ai-summary__error {
-  background-color: #fee;
-  color: #c53030;
-  border: 1px solid #fed7d7;
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger);
+  border: var(--border-width) solid rgba(180, 35, 24, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parent-ai-summary__toggle {
+    transition: none;
+  }
 }
 
 /* EduNova AI component alignment */

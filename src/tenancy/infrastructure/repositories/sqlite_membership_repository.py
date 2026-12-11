@@ -134,6 +134,15 @@ class SQLiteMembershipRepository(MembershipRepository):
 
         return self._to_entity(row)
 
+    def find_by_tenant(self, tenant_id: UUID) -> list[Membership]:
+        with self._database.connect() as conn:
+            rows = conn.execute(
+                "SELECT id, user_id, tenant_id, role, active, lifecycle_status "
+                "FROM memberships WHERE tenant_id = ? ORDER BY role, id",
+                (str(tenant_id),),
+            ).fetchall()
+        return [self._to_entity(row) for row in rows]
+
     @staticmethod
     def _to_entity(row) -> Membership:
         status = MembershipStatus(row["lifecycle_status"])
