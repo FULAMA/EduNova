@@ -135,16 +135,27 @@ class TransferEnrollment:
         if target_class is None:
             raise LookupError("Classe cible introuvable dans cet etablissement.")
 
-        closed_previous = current.withdraw(end_date=effective_date, reason=clean_reason or "Class transfer")
+        closed_previous = Enrollment(
+            id=current.id,
+            tenant_id=current.tenant_id,
+            student_id=current.student_id,
+            academic_year_id=current.academic_year_id,
+            academic_class_id=current.academic_class_id,
+            enrollment_date=current.enrollment_date,
+            end_date=effective_date,
+            status=EnrollmentStatus.INTERNAL_TRANSFER,
+            previous_establishment=current.previous_establishment,
+            previous_class=current.previous_class,
+            transfer_reason=clean_reason or current.transfer_reason,
+        )
         next_enrollment = current.transfer(
             new_class_id=new_class_id,
             end_date=effective_date,
-            new_establishment=current.previous_establishment or "Interne",
+            new_establishment=current.previous_establishment,
             reason=clean_reason,
         )
         return self._enrollments.transfer_atomically(
-            closed_previous,
-            next_enrollment,
+            closed_previous, next_enrollment
         )
 
 

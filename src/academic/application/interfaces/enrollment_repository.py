@@ -28,6 +28,13 @@ class EnrollmentRepository(ABC):
         pass
 
     @abstractmethod
+    def transfer_atomically(
+        self, closed_previous: Enrollment, next_enrollment: Enrollment
+    ) -> Enrollment:
+        """Close the current enrollment and create its successor in one transaction."""
+        pass
+
+    @abstractmethod
     def find_by_id(self, enrollment_id: UUID) -> Optional[Enrollment]:
         """Find an enrollment by its ID."""
         pass

@@ -199,7 +199,7 @@ def test_enrollment_creation_class_transfer_and_provenance():
 
     history = admin_a.get(f"/enrollments/students/{student_id}").json()
     assert len(history) == 2
-    assert {item["status"] for item in history} == {"WITHDRAWN", "ACTIVE"}
+    assert {item["status"] for item in history} == {"INTERNAL_TRANSFER", "ACTIVE"}
 
 
 def test_deliberation_rejection_and_billing_charge_close():
