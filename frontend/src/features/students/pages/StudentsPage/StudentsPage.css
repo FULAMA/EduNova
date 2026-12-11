@@ -1,4 +1,4 @@
-﻿.students-page {
+.students-page {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -172,4 +172,19 @@
   font-size: var(--font-size-md);
 }
 
-
+/* EduNova UI refresh */
+.students-page { gap: clamp(24px, 3vw, 36px); max-width: 1280px; }
+.students-page__header { align-items: flex-end; gap: 20px; }
+.students-page__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.students-page__title { font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
+.students-page__description { max-width: 68ch; font-size: 14px; line-height: 1.65; }
+.students-page__form { gap: 16px; padding: 22px; border-radius: 15px; }
+.students-page__form h2 { font-size: 16px; font-weight: 750; }
+.students-page__form input { border-radius: 9px; }
+.students-page__count { padding: 8px 12px; border-radius: 9px; font-size: 12px; }
+.students-page__empty { padding: clamp(28px, 5vw, 52px); border-radius: 15px; }
+@media (max-width: 767px) {
+  .students-page__header { align-items: stretch; }
+  .students-page__actions { width: 100%; flex-wrap: wrap; }
+  .students-page__add-button { width: 100%; }
+}

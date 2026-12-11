@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { getStudentRiskAIDiagnosis, type StudentRiskAIDiagnosis } from '../ai.service'
+import { AIIcon } from '../../../shared/components/AIIcon/AIIcon'
 import './StudentRiskAIDiagnosisPanel.css'
 
 type StudentRiskAIDiagnosisPanelProps = {
@@ -50,7 +51,7 @@ export function StudentRiskAIDiagnosisPanel({
     <section className="student-risk-ai-panel" aria-labelledby="ai-diagnosis-title">
       <div className="student-risk-ai-panel__header">
         <h3 id="ai-diagnosis-title" className="student-risk-ai-panel__title">
-          <span>🤖</span> Copilote IA — Diagnostic de Risque Précoce
+          <AIIcon name="bot" /> Copilote IA — Diagnostic de Risque Précoce
         </h3>
         <button
           type="button"
@@ -95,7 +96,7 @@ export function StudentRiskAIDiagnosisPanel({
               <h4 className="student-risk-ai-panel__section-title">Plan de remédiation recommandé :</h4>
               <ul className="student-risk-ai-panel__list student-risk-ai-panel__list--action">
                 {diagnosis.action_plan.map((action, idx) => (
-                  <li key={idx}>✓ {action}</li>
+                  <li key={idx}><AIIcon name="check" size={15} /> {action}</li>
                 ))}
               </ul>
             </>

@@ -125,3 +125,17 @@
   font-size: 0.875rem;
   margin-top: 0.5rem;
 }
+
+/* EduNova AI component alignment */
+.student-risk-ai-panel { padding: 18px; border-color: var(--color-border); border-radius: 14px; box-shadow: var(--shadow-sm); }
+.student-risk-ai-panel__title { color: var(--color-text); font-size: 16px; }
+.student-risk-ai-panel__btn { min-height: 40px; padding: 0 14px; background: var(--color-primary); border-radius: 9px; font-size: 13px; }
+.student-risk-ai-panel__btn:hover:not(:disabled) { background: var(--color-primary-hover); }
+.student-risk-ai-panel__result { border-color: var(--color-border); }
+.student-risk-ai-panel__level-badge { padding: 5px 10px; font-size: 10px; letter-spacing: .04em; }
+.student-risk-ai-panel__score { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.student-risk-ai-panel__summary { color: var(--color-text); background: var(--color-surface-subtle); border-left-color: var(--color-accent); border-radius: 9px; line-height: 1.6; }
+.student-risk-ai-panel__section-title { color: var(--color-text); font-size: 13px; }
+.student-risk-ai-panel__list { color: var(--color-text-muted); line-height: 1.6; }
+.student-risk-ai-panel__error { color: var(--color-danger); }
+.student-risk-ai-panel button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }

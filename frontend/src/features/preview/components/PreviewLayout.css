@@ -59,3 +59,7 @@
     animation: none;
   }
 }
+
+/* Preview layout spacing alignment */
+.preview-layout__main { padding: clamp(16px, 2.5vw, 32px); }
+@media (prefers-reduced-motion: reduce) { .preview-layout__main { animation: none; } }

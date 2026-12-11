@@ -95,3 +95,14 @@
   color: #c53030;
   border: 1px solid #fed7d7;
 }
+
+/* EduNova AI component alignment */
+.parent-ai-summary { margin-top: 14px; padding-top: 14px; border-color: var(--color-border); }
+.parent-ai-summary__toggle { min-height: 38px; padding: 7px 12px; color: var(--color-primary); background: var(--color-primary-soft); border-color: rgba(18,59,74,.16); border-radius: 9px; font-size: 12px; font-weight: 700; }
+.parent-ai-summary__toggle:hover { background: #DCE9ED; border-color: rgba(18,59,74,.28); }
+.parent-ai-summary__content { padding: 16px; background: var(--color-surface-subtle); border-color: var(--color-border); border-left-color: var(--color-accent); border-radius: 12px; box-shadow: var(--shadow-sm); }
+.parent-ai-summary__badge { color: var(--color-accent); font-size: 10px; letter-spacing: .08em; }
+.parent-ai-summary__headline { color: var(--color-text); font-size: 15px; }
+.parent-ai-summary__text, .parent-ai-summary__tips-list { color: var(--color-text-muted); line-height: 1.6; }
+.parent-ai-summary__tips-title { color: var(--color-primary); font-size: 11px; letter-spacing: .04em; }
+.parent-ai-summary__error { color: var(--color-danger); background: #fff3f1; border-color: rgba(180,35,24,.2); border-radius: 8px; }

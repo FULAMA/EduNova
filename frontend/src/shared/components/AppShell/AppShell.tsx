@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useCallback, useContext, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import { CurrentUserContext } from '../../../features/auth/components/current-user.context'
@@ -22,13 +22,8 @@ export function AppShell() {
     }
   }, [])
 
-  const openMobileMenu = () => {
-    setIsMobileMenuOpen(true)
-  }
-
-  const closeMobileMenu = () => {
-    setIsMobileMenuOpen(false)
-  }
+  const openMobileMenu = useCallback(() => setIsMobileMenuOpen(true), [])
+  const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), [])
 
   return (
     <div className="app-shell">
@@ -39,7 +34,7 @@ export function AppShell() {
       />
 
       <div className="app-shell__content">
-        <Topbar onMenuOpen={openMobileMenu} />
+        <Topbar onMenuOpen={openMobileMenu} isMenuOpen={isMobileMenuOpen} />
 
         {isOffline ? (
           <p className="app-shell__offline-banner" role="status" aria-live="polite">

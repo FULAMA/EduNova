@@ -234,3 +234,24 @@
     width: 100%;
   }
 }
+
+/* EduNova design-system alignment */
+.tenant-selection-page { padding: clamp(16px, 4vw, 40px); background: radial-gradient(circle at 15% 10%, rgba(28,130,144,.12), transparent 34%), var(--color-background); }
+.tenant-selection-page__container { max-width: 520px; }
+.tenant-selection-page__card { padding: clamp(22px, 5vw, 36px); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+.tenant-selection-page__title { margin: 0 0 8px; color: var(--color-text); font-size: clamp(24px, 4vw, 30px); letter-spacing: -.035em; }
+.tenant-selection-page__description { color: var(--color-text-muted); font-size: 14px; line-height: 1.65; }
+.tenant-selection-page__fieldset { border-color: var(--color-border); border-radius: var(--radius-md); }
+.tenant-selection-page__legend { color: var(--color-text-muted); }
+.tenant-selection-page__tenant { border: 1px solid var(--color-border); border-radius: 10px; }
+.tenant-selection-page__tenant:hover { background: var(--color-surface-subtle); }
+.tenant-selection-page__tenant--selected { background: var(--color-primary-soft); border-color: var(--color-primary); }
+.tenant-selection-page__tenant-radio { flex: 0 0 auto; accent-color: var(--color-primary); }
+.tenant-selection-page__tenant-name { color: var(--color-text); }
+.tenant-selection-page__tenant-role { color: var(--color-text-muted); }
+.tenant-selection-page__submit { background: var(--color-primary); border-radius: 9px; font-size: 14px; }
+.tenant-selection-page__submit:hover:not(:disabled) { background: var(--color-primary-hover); }
+.tenant-selection-page__cancel { color: var(--color-text); background: var(--color-surface-subtle); border-color: var(--color-border); border-radius: 9px; font-size: 14px; }
+.tenant-selection-page__error { color: var(--color-danger); background: #fff3f1; border-color: rgba(180,35,24,.2); }
+.tenant-selection-page__tenant:focus-within, .tenant-selection-page button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .tenant-selection-page * { animation: none !important; transition: none !important; } }
