@@ -11,6 +11,7 @@ import {
 } from '../../auth/services/auth.service'
 import { GoogleLoginButton } from '../../auth/components/GoogleLoginButton'
 import { DashboardHeader } from '../components/DashboardHeader/DashboardHeader'
+import { QuickActions } from '../components/QuickActions/QuickActions'
 import { StatCard } from '../components/StatCard/StatCard'
 import { DashboardResourceState } from '../components/DashboardResourceState/DashboardResourceState'
 import { getDirectionDashboard } from '../services/dashboard.service'
@@ -219,6 +220,8 @@ function DashboardPage() {
         </div>
       ) : user ? (
         <>
+          <QuickActions role={user.role} />
+
           {/* Business KPI Metrics Grid */}
           <section className="dashboard-page__section" aria-labelledby="dashboard-metrics-title">
             <h2 id="dashboard-metrics-title" className="dashboard-page__section-title">

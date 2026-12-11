@@ -24,6 +24,26 @@
   animation: app-shell-enter 180ms ease-out both;
 }
 
+.app-shell__skip-link {
+  position: absolute;
+  top: -48px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  background: var(--color-primary, #123B4A);
+  border-radius: 0 0 10px 10px;
+  color: #FFFFFF;
+  font-weight: 600;
+  text-decoration: none;
+  transition: top 120ms ease;
+}
+
+.app-shell__skip-link:focus-visible {
+  top: 0;
+  outline: 2px solid #FFFFFF;
+  outline-offset: -3px;
+}
+
 .app-shell__offline-banner {
   margin: 0;
   padding: 0.75rem 1.25rem;
