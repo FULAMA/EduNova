@@ -77,3 +77,15 @@ Audit exhaustif des entités, états autorisés, transitions, contrôle de rôle
 | `TECH-08` | **MOYENNE** | `integrations/infrastructure/services/flutterwave_payment_gateway.py` | Stub de passerelle affichant sur stdout ; désactivé en V1 par `IntegrationProvider.enable()` mais à ne jamais exposer sans implémentation HMAC/TLS réelle | **ATTÉNUÉ** (documenté, non câblé) |
 | `TECH-09` | **FAIBLE** | Tests `pip-audit` CI | `continue-on-error: true` dans `.github/workflows/edunova-ci.yml` masque les CVE dépendances en CI | **À DURCIR** après mise à jour des dépendances |
 | `TECH-10` | **FAIBLE** | Dépôt `.venv` / dossiers locaux | Dossier nested `EduNova/` untracked et DB de test/run (`edunova_test.db`, `tmp_db/`) hors suivi Git (`.gitignore`) | **ISOLÉ** (non modifié) |
+
+---
+
+## 4. Mise à jour 2025-12-09 — Stabilisation PHASE B (`feat/stabilization-phase-b`, commit `b8c907a`)
+
+Corrections appliquées par-dessus l'état décrit ci-dessus (aucune désactivation de test, aucun masquage de configuration) :
+
+1. **MyPy F811** : doublon `transfer_atomically` dans `src/academic/application/interfaces/enrollment_repository.py` — la première déclaration abstraite (docstring courte) a été supprimée ; le contrat documenté unique (atomicité exigée des implémentations, `NotImplementedError` par défaut) est conservé.
+2. **Ruff** : imports locaux redondants supprimés dans `record_class_attendance.py` (les imports top-level deviennent utilisés) ; imports inutilisés supprimés dans `attendance.py`, `parent_portal.py` ; variables inutilisées supprimées dans `tests/integration/test_attendance_bulk_http.py` et `test_student_import_http.py`.
+3. **Bandit B608** : `list_published_for_audiences` réécrite en SQL 100 % statique — 4 emplacements `?` fixes (un par valeur de `AnnouncementAudience`), slots inutilisés remplis par sentinelle vide, garde-fou `RuntimeError` si l'enum change. Aucune construction dynamique de SQL.
+
+Résultats après corrections : compileall OK · MyPy **0 erreur** (561 fichiers) · Ruff **0 erreur** (`src` + `tests`) · Bandit **0 alerte** moyenne+ · pip-audit **aucune vulnérabilité** · **pytest 1569 passés** (288 s).

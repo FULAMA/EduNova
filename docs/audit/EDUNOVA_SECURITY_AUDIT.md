@@ -70,3 +70,17 @@ Exécution observée dans `.venv` (`pip-audit --progress-spinner off`, code reto
 | `setuptools` | `84.0.0` | Environnement build | `84.1.0` | `GHSA-xmj3-9gf7-h52w` |
 
 **Action requise avant mise en production / CI stricte** : reconstruire/synchroniser les environnements Python depuis `pyproject.toml` avec des versions minimales épinglées pour `certifi>=2026.10.18`, `filelock>=4.3.0`, `pyasn1>=0.6.5`, puis retirer `continue-on-error: true` sur `pip-audit` dans `.github/workflows/edunova-ci.yml`.
+
+---
+
+## 5. Mise à jour 2025-12-09 — Contrôle PHASE C (`feat/stabilization-phase-b`)
+
+| Contrôle | Résultat |
+|---|---|
+| Tests sécurité + autorisation + auth (hardening, authorization, logout, me, self-service) + tests unitaires | **1192 passés, 0 échec** (104 s) |
+| Bandit (`-r src -ll`) | **0 alerte** moyenne+ après correction B608 (`sqlite_announcement_repository.py` — requête rendue 100 % statique, slots `?` fixes, sentinelle vide, garde-fou si l'enum d'audience évolue) |
+| pip-audit | **Aucune vulnérabilité connue** (seul le paquet local `edunova 0.1.0` non auditable sur PyPI, attendu) |
+| JWT | HS256, accès 15 min, refresh 7 j, jetons consommés révocables (migration `039`), rejet secret < 32 caractères |
+| Hachage | Argon2 (`argon2_password_hasher.py`) |
+| 2FA | TOTP via `pyotp` + anti-rejeu (migration `040`) |
+| Rate limiting | `InMemoryRateLimiter` câblé dans `container.py` / `app.py` — **risque résiduel documenté** : état en mémoire, non persistant ni partagé multi-processus ; à remplacer par un backend persistant avant tout déploiement multi-instances |

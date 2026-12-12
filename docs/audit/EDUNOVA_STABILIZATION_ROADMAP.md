@@ -29,3 +29,18 @@
    - Traiter le chantier des comptes élèves (`StudentAccountPanel` backend), abonnements plateforme et certificats dans une PR dédiée après correction des accès SQLite incompatibles (`self._db.fetch_one`/`row.get` -> `SQLiteDatabase.connect()`).
 4. **Persistance V2 des Intégrations** :
    - Implémenter la persistance SQLite et le chiffrement des secrets de configuration pour `IntegrationProvider` et `Notification`, et remplacer le stub `flutterwave_payment_gateway.py` avant toute réactivation des passerelles de paiement.
+
+---
+
+## 3. État au 2025-12-09 (branche `feat/stabilization-phase-b`)
+
+| Phase | État |
+|---|---|
+| A — Audit et inventaire | Terminée (rapport de diagnostic présenté) |
+| B — Stabilisation technique | **Terminée** — commit `b8c907a` : MyPy 0 erreur, Ruff 0 erreur, Bandit 0 alerte, pip-audit OK, 1569 tests passés |
+| C — Audit sécurité et migrations | **Terminée** — 55 migrations contrôlées sur base temporaire (intégité OK, idempotence OK) ; 1192 tests sécurité/unitaires verts ; risques résiduels documentés (rate limiter en mémoire) |
+| D — Audit des PR | **Terminée** — registre mis à jour (§3 du registre PR) : 19 PR ouvertes supersédées/vérifiées absorbées, #21 à conserver séparément, #22 chevauchement majeur à arbitrer |
+| E — Correction des PR acceptables | Sans objet — aucune PR ouverte restante à corriger (toutes absorbées ou rejetées avec justification) |
+| F — Intégration progressive | En attente — branche de consolidation + PR vers `origin/main` à ouvrir après validation humaine (148+ commits locaux non poussés) |
+| G — Validation complète | Contrôles locaux verts ; CI GitHub à déclencher via push de branche (jamais `main`) |
+| H — PR finales vers `main` | Préparées dès validation humaine — fusion interdite sans autorisation explicite |

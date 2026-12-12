@@ -53,3 +53,17 @@
 
 8. **Audit & Documentation finale**
    - Création des 7 livrables dans `docs/audit/` et mise à jour de `README.md`.
+
+---
+
+## 2. Mise à jour 2025-12-09 — Session `feat/stabilization-phase-b`
+
+- **État initial** : `main` locale 148 commits en avance sur `origin/main` (non poussée) ; 1 erreur MyPy (F811), 14 erreurs Ruff, 1 alerte Bandit B608, pip-audit non exécuté au tour courant.
+- **Branches créées** : `feat/stabilization-phase-b` (depuis `main` `466b7d4`).
+- **Corrections réalisées** : commit `b8c907a` — doublon de contrat `transfer_atomically`, lint (imports/variables), requête SQL dynamique remplacée par requête statique paramétrée. 7 fichiers, +21/−25.
+- **PR intégrées cette session** : aucune fusion automatique — 19 PR ouvertes re-vérifiées comme déjà absorbées dans `main` (registre §3), recommandations de clôture soumises à validation humaine.
+- **PR non intégrées et justification** : #21 (prototype Rust/C, à conserver séparément) ; #22 (chevauchement majeur avec la consolidation déjà en `main`, arbitrage humain requis).
+- **Résultats des tests** : compileall OK · MyPy 0 erreur (561 fichiers) · Ruff 0 erreur · Bandit 0 alerte moyenne+ · pip-audit aucune vulnérabilité · **1569 tests passés** (288 s) · sous-ensemble sécurité/unitaires 1192 passés (104 s) · migrations : chaîne 001→055 OK sur base temporaire, intégrité OK, 0 violation FK, idempotence OK.
+- **État de la CI** : dernier run `origin/main` success ; CI de la branche à déclencher par push de branche (jamais de push direct `main`).
+- **Risques résiduels** : rate limiter en mémoire (non persistant) ; artefacts générés `frontend/styled-system/` non committés ; PR #22 delta résiduel non arbitré.
+- **Prochaines actions** : validation humaine puis (1) push de `feat/stabilization-phase-b` + PR de consolidation vers `main` ; (2) clôture des PR supersédées ; (3) arbitrage PR #22 ; (4) évaluation du prototype #21 hors chemin critique.
