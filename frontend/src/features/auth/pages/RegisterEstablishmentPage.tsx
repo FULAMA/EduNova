@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { ApiError } from '../../../shared/api/client'
 import { registerEstablishment } from '../services/auth.service'
+import { PasswordVisibilityIcon } from '../../../shared/components/PasswordVisibilityIcon/PasswordVisibilityIcon'
 
 import './RegisterEstablishmentPage.css'
 
@@ -297,7 +298,7 @@ function RegisterEstablishmentPage() {
                 onClick={togglePasswordVisibility}
                 aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
               >
-                {showPassword ? '👁️‍🗨️' : '👁️'}
+                <PasswordVisibilityIcon visible={showPassword} />
               </button>
             </div>
             {touched.password && passwordError && (
@@ -329,7 +330,7 @@ function RegisterEstablishmentPage() {
                 onClick={toggleConfirmPasswordVisibility}
                 aria-label={showConfirmPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
               >
-                {showConfirmPassword ? '👁️‍🗨️' : '👁️'}
+                <PasswordVisibilityIcon visible={showConfirmPassword} />
               </button>
             </div>
             {touched.confirmPassword && confirmPasswordError && (

@@ -43,3 +43,13 @@ class StudentRepository(ABC):
     @abstractmethod
     def update(self, student: Student) -> None:
         raise NotImplementedError
+
+    def get_entity_by_id_and_tenant(
+        self,
+        student_id: UUID,
+        tenant_id: UUID,
+    ) -> Student | None:
+        raise NotImplementedError
+
+    def update_status(self, student: Student) -> Student:
+        raise NotImplementedError

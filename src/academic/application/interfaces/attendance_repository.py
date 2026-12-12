@@ -11,6 +11,11 @@ class AttendanceRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def record_many(self, attendances: tuple[Attendance, ...]) -> tuple[Attendance, ...]:
+        """Enregistre un pointage collectif de façon atomique (tout ou rien)."""
+        raise NotImplementedError
+
+    @abstractmethod
     def find_by_id(self, tenant_id: UUID, attendance_id: UUID) -> Attendance | None:
         raise NotImplementedError
 

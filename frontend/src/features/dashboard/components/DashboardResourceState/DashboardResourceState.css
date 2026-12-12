@@ -1,4 +1,4 @@
-﻿.dashboard-resource-state {
+.dashboard-resource-state {
   min-width: 0;
   min-height: 120px;
   display: flex;
@@ -77,3 +77,10 @@
     animation: none;
   }
 }
+
+/* Dashboard state refinement */
+.dashboard-resource-state { min-height: 144px; border-radius: 14px; box-shadow: var(--shadow-sm); }
+.dashboard-resource-state__skeleton { background: linear-gradient(90deg, var(--color-surface-subtle), #E2EAED, var(--color-surface-subtle)); background-size: 200% 100%; }
+.dashboard-resource-state__message { max-width: 52ch; line-height: 1.6; }
+.dashboard-resource-state__title { font-weight: 750; }
+.dashboard-resource-state__retry { min-height: 40px; border-radius: 9px; cursor: pointer; }

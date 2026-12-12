@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { getParentPortalAISummary, type ParentPortalAISummary } from '../ai.service'
+import { AIIcon } from '../../../shared/components/AIIcon/AIIcon'
 import './ParentAISummaryCard.css'
 
 type ParentAISummaryCardProps = {
@@ -43,7 +44,7 @@ export function ParentAISummaryCard({ studentId, reportCardId }: ParentAISummary
         onClick={() => void handleToggle()}
         aria-expanded={isOpen}
       >
-        <span>💡</span> {isOpen ? 'Masquer la synthèse IA' : 'Synthèse & conseils pédagogiques (IA)'}
+        <AIIcon name="lightbulb" /> {isOpen ? 'Masquer la synthèse IA' : 'Synthèse & conseils pédagogiques (IA)'}
       </button>
 
       {isOpen && (

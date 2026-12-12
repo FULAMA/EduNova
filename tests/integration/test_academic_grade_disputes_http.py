@@ -15,10 +15,13 @@ Scénarios vérifiés :
 """
 
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
+from src.academic.domain.entities.academic_class import AcademicClass
+from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
+from src.academic.domain.entities.teacher_assignment import TeacherAssignment
 from src.identity.domain.entities.user import User
 from src.infrastructure.security.jwt_service import JwtService
 from src.presentation.api.app import create_app
@@ -375,3 +378,84 @@ def test_grade_disputes_enforce_rbac_and_prevent_idor():
             "reason": "Role caissier non autorise.",
         },
     ).status_code == 403
+
+
+
+def test_teacher_grade_disputes_are_limited_to_active_student_subject_period_assignment():
+    client, container, student_id, period_id, subject_id = _make_academic_client(role="TEACHER")
+    token = client.headers["Authorization"].split(" ", 1)[1]
+    teacher_id = UUID(JwtService(secret_key=TEST_JWT_SECRET).decode_token(token)["sub"])
+    period = container._academic_period_repository().find_by_id(period_id, TEST_TENANT_ID)
+    assert period is not None and period.academic_year_id is not None
+    year_id = period.academic_year_id
+    with container._database.connect() as conn:
+        conn.execute("UPDATE academic_periods SET status = 'ACTIVE' WHERE id = ?", (str(period_id),))
+
+    admin_id = uuid4()
+    admin = User(admin_id, f"admin-{uuid4().hex[:6]}@edunova.test", "hashed-pass", "ADMIN")
+    container._user_repository().save(admin)
+    class_id = uuid4()
+    container._academic_class_repository().save(
+        AcademicClass(class_id, TEST_TENANT_ID, "6eme scientifique")
+    )
+
+    now = datetime.now(timezone.utc)
+    container._student_assignment_repository().save_active(
+        StudentAssignment(
+            uuid4(), TEST_TENANT_ID, student_id, year_id, class_id, None,
+            StudentAssignmentStatus.ACTIVE, admin_id, now, now,
+        )
+    )
+    container._teacher_assignment_repository().save(
+        TeacherAssignment(
+            TEST_TENANT_ID, teacher_id, class_id, subject_id, year_id, admin_id, now,
+        )
+    )
+
+    allowed = client.post(
+        "/academic/disputes",
+        json={
+            "student_id": str(student_id),
+            "academic_period_id": str(period_id),
+            "subject_id": str(subject_id),
+            "reason": "Verification de la note de mathematiques.",
+        },
+    )
+    assert allowed.status_code == 201, allowed.text
+
+    other_student_id = uuid4()
+    with container._database.connect() as conn:
+        conn.execute(
+            "INSERT INTO students (id, tenant_id, first_name, last_name, active) VALUES (?, ?, 'Bob', 'Kabila', 1)",
+            (str(other_student_id), str(TEST_TENANT_ID)),
+        )
+
+    denied_student = client.post(
+        "/academic/disputes",
+        json={
+            "student_id": str(other_student_id),
+            "academic_period_id": str(period_id),
+            "subject_id": str(subject_id),
+            "reason": "Tentative hors affectation.",
+        },
+    )
+    assert denied_student.status_code == 403
+
+    denied_subject = client.post(
+        "/academic/disputes",
+        json={
+            "student_id": str(student_id),
+            "academic_period_id": str(period_id),
+            "subject_id": str(uuid4()),
+            "reason": "Tentative sur une autre matiere.",
+        },
+    )
+    assert denied_subject.status_code == 403
+
+    assert client.get("/academic/disputes").status_code == 400
+    listed = client.get(
+        f"/academic/disputes?student_id={student_id}&subject_id={subject_id}&academic_period_id={period_id}"
+    )
+    assert listed.status_code == 200, listed.text
+    assert len(listed.json()) == 1
+    assert listed.json()[0]["student_id"] == str(student_id)

@@ -2,7 +2,7 @@
 Tests d'intégration HTTP — Moteur IA Pédagogique EduNova.
 
 Scénarios vérifiés :
-1. Génération assistée d'appréciations de bulletins pour les enseignants (POST /ai/report-cards/{id}/feedback -> 200)
+1. Génération assistée d'appréciations de bulletins pour la direction (POST /ai/report-cards/{id}/feedback -> 200)
 2. Rejet de la génération d'appréciations par un élève ou utilisateur non autorisé (403)
 3. Diagnostic précoce de risque académique et plan d'action (POST /ai/students/{id}/risk-diagnosis -> 200)
 4. Synthèse pédagogique vulgarisée pour le portail parent (GET /parent-portal/students/{id}/report-cards/{id}/ai-summary -> 200)
@@ -175,7 +175,7 @@ def _seed_academic_context(container, tenant_id=TEST_TENANT_ID):
 
 
 def test_ai_report_card_feedback_generation():
-    client_teacher, container, _ = _make_client(role="TEACHER")
+    client_teacher, container, _ = _make_client(role="DIRECTION")
     _, _, rc_id, _ = _seed_academic_context(container)
 
     resp = client_teacher.post(f"/ai/report-cards/{rc_id}/feedback")
@@ -190,11 +190,29 @@ def test_ai_report_card_feedback_generation():
     assert "15.5" in data["encouraging"]
 
 
+def test_ai_report_card_feedback_rejects_teacher_role():
+    client_teacher, container, _ = _make_client(role="TEACHER")
+    _, _, rc_id, _ = _seed_academic_context(container)
+
+    resp = client_teacher.post(f"/ai/report-cards/{rc_id}/feedback")
+    assert resp.status_code == 403
+
+
 def test_ai_report_card_feedback_rejects_student_role():
     client_student, container, _ = _make_client(role="STUDENT")
     _, _, rc_id, _ = _seed_academic_context(container)
 
     resp = client_student.post(f"/ai/report-cards/{rc_id}/feedback")
+    assert resp.status_code == 403
+
+
+def test_ai_student_risk_diagnosis_rejects_teacher_role():
+    client_teacher, container, _ = _make_client(role="TEACHER")
+    student_id, period_id, _, _ = _seed_academic_context(container)
+
+    resp = client_teacher.post(
+        f"/ai/students/{student_id}/risk-diagnosis?academic_period_id={period_id}"
+    )
     assert resp.status_code == 403
 
 
