@@ -129,6 +129,12 @@
   font-weight: 500;
 }
 
+.login-form__help {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 400;
+}
+
 .login-form__challenge {
   display: grid;
   gap: var(--space-2);

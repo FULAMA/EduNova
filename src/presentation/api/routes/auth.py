@@ -425,6 +425,16 @@ def login_with_google(
             )
         )
 
+        available = [
+            TenantOptionSchema(
+                tenant_id=tenant.tenant_id,
+                tenant_name=tenant.tenant_name,
+                tenant_slug=tenant.tenant_slug,
+                role=tenant.role,
+            )
+            for tenant in result.available_tenants
+        ]
+
         return LoginUserResponse(
             authenticated=result.authenticated,
             two_factor_required=result.two_factor_required,
@@ -432,6 +442,9 @@ def login_with_google(
             access_token=result.access_token,
             refresh_token=result.refresh_token,
             email=result.email,
+            tenant_selection_required=result.tenant_selection_required,
+            tenant_selection_token=result.tenant_selection_token,
+            available_tenants=available,
         )
     except ValueError as exc:
         if str(exc) in {

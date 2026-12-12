@@ -1,0 +1,57 @@
+.student-account-panel {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+}
+
+.student-account-panel label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+}
+
+.student-account-panel input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 var(--space-3);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+.student-account-panel button {
+  justify-self: start;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  color: var(--color-surface);
+  background: var(--color-primary);
+  border: 0;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.student-account-panel button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.student-account-panel button:focus-visible,
+.student-account-panel input:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.student-account-panel p {
+  margin: 0;
+}
+
+@media (max-width: 767px) {
+  .student-account-panel {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+}

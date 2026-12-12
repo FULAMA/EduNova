@@ -119,7 +119,7 @@ export async function loginWithGoogle(
     method: 'POST',
     body: JSON.stringify({
       id_token: idToken,
-      tenant_id: tenantId,
+      tenant_id: tenantId.trim() || undefined,
       nonce,
     }),
   })

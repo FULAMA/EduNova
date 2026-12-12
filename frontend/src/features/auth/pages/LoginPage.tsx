@@ -254,23 +254,26 @@ function LoginPage() {
           </label>
 
           <label className="login-form__label">
-            Identifiant de l\'établissement (optionnel)
+            Identifiant de l'établissement (optionnel)
             <input
               type="text"
               value={tenantId}
               onChange={(e) => { setTenantId(e.target.value); setTouched({...touched, tenantId: false}); }}
               onBlur={() => { setTouched({...touched, tenantId: true}); setTenantIdError(validateTenantId(tenantId)); }}
-              placeholder="UUID de l'édablissement (ex: 00000000-0000-0000-0000-000000000001)"
+              placeholder="UUID de l'établissement"
               autoComplete="off"
               className={getInputClassName(touched.tenantId ? tenantIdError : null)}
               aria-invalid={touched.tenantId && !!tenantIdError}
-              aria-describedby={touched.tenantId && tenantIdError ? 'tenant-error' : undefined}
+              aria-describedby={touched.tenantId && tenantIdError ? 'tenant-error tenant-hint' : 'tenant-hint'}
             />
             {touched.tenantId && tenantIdError && (
               <span className="login-form__field-error" id="tenant-error">
                 {tenantIdError}
               </span>
             )}
+            <span className="login-form__help" id="tenant-hint">
+              Laissez vide pour sélectionner automatiquement votre établissement ou choisir parmi vos accès.
+            </span>
           </label>
 
           {error && !emailError && !passwordError && !tenantIdError ? (
