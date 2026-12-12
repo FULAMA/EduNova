@@ -71,16 +71,28 @@ class SQLiteAnnouncementRepository(AnnouncementRepository):
     ) -> tuple[Announcement, ...]:
         if not audiences:
             return ()
-        placeholders = ", ".join("?" for _ in audiences)
+        # Requête entièrement statique : un emplacement de paramètre par
+        # valeur d'audience existante, les slots inutilisés recevant une
+        # sentinelle vide qui ne correspond à aucune audience. Aucune
+        # construction dynamique de SQL, donc aucun risque d'injection.
+        _AUDIENCE_SLOT_COUNT = 4
+        if len(AnnouncementAudience) != _AUDIENCE_SLOT_COUNT:
+            raise RuntimeError(
+                "Le nombre de valeurs d'AnnouncementAudience a changé : "
+                "mettre à jour la requête statique de list_published_for_audiences."
+            )
+        audience_values = list(dict.fromkeys(audience.value for audience in audiences))
+        parameters = audience_values + [""] * (_AUDIENCE_SLOT_COUNT - len(audience_values))
+        query = """
+            SELECT * FROM announcements
+            WHERE tenant_id = ? AND status = 'PUBLISHED'
+              AND audience IN (?, ?, ?, ?)
+            ORDER BY published_at DESC
+        """
         with self._database.connect() as connection:
             rows = connection.execute(
-                f"""
-                SELECT * FROM announcements
-                WHERE tenant_id = ? AND status = 'PUBLISHED'
-                  AND audience IN ({placeholders})
-                ORDER BY published_at DESC
-                """,
-                (str(tenant_id), *(audience.value for audience in audiences)),
+                query,
+                (str(tenant_id), *parameters),
             ).fetchall()
         return tuple(self._to_entity(row) for row in rows)
 

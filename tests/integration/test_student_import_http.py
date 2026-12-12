@@ -149,7 +149,7 @@ def test_commit_reports_failed_rows_without_rolling_back_others():
         "Valide,Importe,MAT-002\n"
         "Conflit,Matricule,MAT-001\n"
     )
-    preview = client.post("/students/import/preview", json={"csv_content": csv_content}).json()
+    client.post("/students/import/preview", json={"csv_content": csv_content}).json()
     # On soumet quand même les deux lignes pour simuler une concurrence :
     # la ligne 4 échoue (matricule pris), la ligne 3 réussit.
     rows = [

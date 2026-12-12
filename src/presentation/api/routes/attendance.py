@@ -5,19 +5,16 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from src.academic.application.use_cases.get_attendance_statistics import GetAttendanceStatistics
-from src.academic.application.use_cases.list_class_attendance import ListClassAttendance
 from src.academic.application.use_cases.record_attendance import RecordAttendance
 from src.academic.application.use_cases.record_class_attendance import (
     GetAttendanceRoster,
     RecordClassAttendance,
-    TeacherNotAssignedError,
 )
 from src.academic.application.use_cases.correct_attendance import CorrectAttendance
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.presentation.api.dependencies import (
     get_get_attendance_statistics_use_case,
-    get_list_class_attendance_use_case,
     get_record_attendance_use_case,
     get_correct_attendance_use_case,
     get_list_student_attendance_use_case,

@@ -3,7 +3,6 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from src.academic.application.interfaces.report_card_renderer import ReportCardRenderer
-from decimal import Decimal
 
 from src.academic.application.use_cases.get_student_report_card import GetStudentReportCard
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance

@@ -95,10 +95,6 @@ class RecordClassAttendance:
                 academic_year_id: UUID, academic_period_id: UUID,
                 attendance_date: date, entries: tuple[tuple[UUID, object, bool], ...],
                 actor_role: str, actor_id: UUID):
-        from src.academic.domain.entities.academic_year import AcademicYearStatus
-        from src.academic.domain.entities.attendance import Attendance, AttendanceStatus
-        from uuid import uuid4
-
         if not entries:
             raise ValueError("Le pointage collectif exige au moins un élève.")
         if actor_role not in self.ADMIN_ROLES:

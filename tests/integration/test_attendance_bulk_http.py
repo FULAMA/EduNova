@@ -82,7 +82,6 @@ def _seed_classroom(container, admin_id, student_count=2):
 
 
 def _assign_teacher(container, teacher_id, class_id, year_id, admin_id):
-    subject = None
     admin_client, _, _ = _client_for("ADMIN", container)
     subject_id = admin_client.post("/academic-catalogues/subjects", json={
         "name": f"Maths-{uuid4().hex[:6]}", "code": f"M{uuid4().hex[:6]}", "coefficient": 2,
