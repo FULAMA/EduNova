@@ -1,4 +1,6 @@
-﻿from uuid import UUID
+﻿import csv
+import io
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
@@ -6,6 +8,11 @@ from src.academic.application.dto.student_summary import StudentSummary
 from src.academic.application.use_cases.change_student_status import ChangeStudentStatus
 from src.academic.application.use_cases.create_student import CreateStudent
 from src.academic.application.use_cases.get_student import GetStudent
+from src.academic.application.use_cases.student_import import (
+    CommitStudentImport,
+    PreviewStudentImport,
+    StudentImportRow,
+)
 from src.academic.application.use_cases.list_students import ListStudents
 from src.academic.application.use_cases.update_student import UpdateStudent
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
@@ -13,6 +20,8 @@ from src.presentation.api.dependencies import (
     get_change_student_status_use_case,
     get_create_student_use_case,
     get_get_student_use_case,
+    get_preview_student_import_use_case,
+    get_commit_student_import_use_case,
     get_list_students_use_case,
     get_update_student_use_case,
 )
@@ -23,6 +32,12 @@ from src.presentation.api.dependencies.auth import (
     require_finance_manager_role,
     require_finance_role,
     require_role,
+)
+from src.presentation.api.schemas.student_import import (
+    StudentImportCommitInput,
+    StudentImportCommitResponse,
+    StudentImportPreviewInput,
+    StudentImportPreviewResponse,
 )
 from src.presentation.api.schemas.student import (
     StudentCreatedResponse,
@@ -270,3 +285,76 @@ def withdraw_student(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return _lifecycle_response(updated)
+
+
+_ALLOWED_IMPORT_COLUMNS = {"first_name", "last_name", "email", "phone", "registration_number"}
+
+
+def _parse_import_csv(csv_content: str) -> tuple[StudentImportRow, ...]:
+    """Parse le CSV d'import (séparateur , ou ;) sans tolerer de colonne inconnue."""
+    sample = csv_content[:2048]
+    try:
+        dialect = csv.Sniffer().sniff(sample, delimiters=",;")
+    except csv.Error:
+        dialect = csv.excel
+    reader = csv.DictReader(io.StringIO(csv_content), dialect=dialect)
+    if reader.fieldnames is None:
+        raise ValueError("En-tete CSV manquant.")
+    normalized = [(name or "").strip().lstrip("﻿").lower() for name in reader.fieldnames]
+    unknown = set(normalized) - _ALLOWED_IMPORT_COLUMNS
+    if unknown:
+        raise ValueError(f"Colonnes inconnues dans le CSV : {', '.join(sorted(unknown))}.")
+    missing = {"first_name", "last_name"} - set(normalized)
+    if missing:
+        raise ValueError(f"Colonnes obligatoires manquantes : {', '.join(sorted(missing))}.")
+
+    rows: list[StudentImportRow] = []
+    for index, raw in enumerate(reader, start=2):
+        values = {
+            column: (raw.get(original) if original is not None else None)
+            for column, original in zip(normalized, reader.fieldnames)
+        }
+        rows.append(StudentImportRow(line_number=index, values=values))
+    return tuple(rows)
+
+
+@router.post("/import/preview", response_model=StudentImportPreviewResponse,
+             dependencies=[Depends(require_role("ADMIN"))])
+def preview_student_import(
+    data: StudentImportPreviewInput,
+    use_case: PreviewStudentImport = Depends(get_preview_student_import_use_case),
+    tenant=Depends(get_tenant_context),
+):
+    """Etape 1 (RB-INT-006) : validation et detection de doublons, aucune ecriture."""
+    try:
+        rows = _parse_import_csv(data.csv_content)
+        report = use_case.execute(tenant.tenant_id, rows)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return StudentImportPreviewResponse(**report)
+
+
+@router.post("/import/commit", response_model=StudentImportCommitResponse,
+             dependencies=[Depends(require_role("ADMIN"))])
+def commit_student_import(
+    data: StudentImportCommitInput,
+    use_case: CommitStudentImport = Depends(get_commit_student_import_use_case),
+    tenant=Depends(get_tenant_context),
+):
+    """Etape 2 (RB-INT-006) : ecriture definitive des lignes validees par la previsualisation."""
+    rows = tuple(
+        StudentImportRow(
+            line_number=row.line,
+            values={
+                "first_name": row.first_name, "last_name": row.last_name,
+                "email": row.email, "phone": row.phone,
+                "registration_number": row.registration_number,
+            },
+        )
+        for row in data.rows
+    )
+    try:
+        report = use_case.execute(tenant.tenant_id, rows)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return StudentImportCommitResponse(**report)

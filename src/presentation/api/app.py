@@ -66,6 +66,15 @@ from src.presentation.api.dependencies import (
     get_list_student_assignments_use_case,
     get_change_student_assignment_status_use_case,
     get_record_attendance_use_case,
+    get_get_attendance_roster_use_case,
+    get_preview_student_import_use_case,
+    get_commit_student_import_use_case,
+    get_record_class_attendance_use_case,
+    get_create_announcement_use_case,
+    get_publish_announcement_use_case,
+    get_archive_announcement_use_case,
+    get_list_all_announcements_use_case,
+    get_list_published_announcements_use_case,
     get_list_class_attendance_use_case,
     get_get_attendance_statistics_use_case,
     get_correct_attendance_use_case,
@@ -130,6 +139,7 @@ from src.presentation.api.routes.academic_risk import (
     router as academic_risk_router,
 )
 from src.presentation.api.routes.auth import router as auth_router
+from src.presentation.api.routes.communications import router as communications_router
 from src.presentation.api.routes.classes import router as classes_router
 from src.presentation.api.routes.students import router as students_router
 from src.presentation.api.routes.academic_years import router as academic_years_router
@@ -427,11 +437,21 @@ def create_app(
     app.include_router(classes_router)
     app.include_router(academic_risk_router)
     app.include_router(auth_router)
+    app.include_router(communications_router)
     app.include_router(students_router)
     app.include_router(academic_years_router)
     app.include_router(academic_calendars_router)
     app.include_router(student_assignments_router)
+    app.dependency_overrides[get_create_announcement_use_case] = container.create_announcement
+    app.dependency_overrides[get_publish_announcement_use_case] = container.publish_announcement
+    app.dependency_overrides[get_archive_announcement_use_case] = container.archive_announcement
+    app.dependency_overrides[get_list_all_announcements_use_case] = container.list_all_announcements
+    app.dependency_overrides[get_list_published_announcements_use_case] = container.list_published_announcements
     app.dependency_overrides[get_record_attendance_use_case] = container.record_attendance
+    app.dependency_overrides[get_preview_student_import_use_case] = container.preview_student_import
+    app.dependency_overrides[get_commit_student_import_use_case] = container.commit_student_import
+    app.dependency_overrides[get_get_attendance_roster_use_case] = container.get_attendance_roster
+    app.dependency_overrides[get_record_class_attendance_use_case] = container.record_class_attendance
     app.dependency_overrides[get_billing_service] = container.billing_service
     app.dependency_overrides[get_list_class_attendance_use_case] = container.list_class_attendance
     app.dependency_overrides[get_get_attendance_statistics_use_case] = container.get_attendance_statistics

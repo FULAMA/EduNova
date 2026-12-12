@@ -1,3 +1,13 @@
+from src.communications.application.use_cases.create_announcement import CreateAnnouncement
+from src.communications.application.use_cases.lifecycle_announcement import (
+    ArchiveAnnouncement,
+    PublishAnnouncement,
+)
+from src.communications.application.use_cases.list_announcements import (
+    ListAllAnnouncements,
+    ListPublishedAnnouncements,
+)
+from src.infrastructure.repositories.sqlite_announcement_repository import SQLiteAnnouncementRepository
 from src.identity.application.use_cases.logout_user import LogoutUser
 from src.academic.application.use_cases.get_direction_dashboard import GetDirectionDashboard
 from pathlib import Path
@@ -53,6 +63,10 @@ from src.identity.infrastructure.security.pyotp_two_factor_service import (
 
 from src.academic.application.use_cases.add_subject_result import AddSubjectResult
 from src.academic.application.use_cases.record_attendance import RecordAttendance
+from src.academic.application.use_cases.record_class_attendance import (
+    GetAttendanceRoster,
+    RecordClassAttendance,
+)
 from src.academic.application.use_cases.list_class_attendance import ListClassAttendance
 from src.academic.application.use_cases.get_attendance_statistics import GetAttendanceStatistics
 from src.academic.application.use_cases.correct_attendance import CorrectAttendance
@@ -115,6 +129,10 @@ from src.academic.application.use_cases.list_students import ListStudents
 from src.academic.application.use_cases.list_student_academic_periods import ListStudentAcademicPeriods
 from src.academic.application.use_cases.get_student import GetStudent
 from src.academic.application.use_cases.create_student import CreateStudent
+from src.academic.application.use_cases.student_import import (
+    CommitStudentImport,
+    PreviewStudentImport,
+)
 from src.academic.application.use_cases.list_subjects import ListSubjects
 from src.academic.application.use_cases.create_subject import CreateSubject
 from src.academic.application.use_cases.update_subject import UpdateSubject
@@ -324,6 +342,22 @@ class ApplicationContainer:
     def list_class_attendance(self) -> ListClassAttendance:
         return ListClassAttendance(self._attendance_repository(), self._academic_period_repository())
 
+    def get_attendance_roster(self) -> GetAttendanceRoster:
+        return GetAttendanceRoster(
+            self._attendance_repository(),
+            self._academic_period_repository(),
+            self._teacher_assignment_repository(),
+        )
+
+    def record_class_attendance(self) -> RecordClassAttendance:
+        return RecordClassAttendance(
+            self._attendance_repository(),
+            self._student_repository(),
+            self._academic_year_repository(),
+            self._academic_period_repository(),
+            self._teacher_assignment_repository(),
+        )
+
     def get_attendance_statistics(self) -> GetAttendanceStatistics:
         return GetAttendanceStatistics(self._attendance_repository())
 
@@ -337,6 +371,12 @@ class ApplicationContainer:
 
     def list_student_attendance(self) -> ListStudentAttendance:
         return ListStudentAttendance(self._attendance_repository())
+
+    def preview_student_import(self) -> PreviewStudentImport:
+        return PreviewStudentImport(self._student_repository())
+
+    def commit_student_import(self) -> CommitStudentImport:
+        return CommitStudentImport(self.create_student())
 
     def prepare_deliberation(self) -> PrepareDeliberation:
         return PrepareDeliberation(self._student_academic_record_repository(), deliberations=SQLiteDeliberationRepository(self._database))
@@ -992,3 +1032,21 @@ class ApplicationContainer:
 
     def change_membership_status(self) -> ChangeMembershipStatus:
         return ChangeMembershipStatus(self._membership_repository())
+
+    def _announcement_repository(self) -> SQLiteAnnouncementRepository:
+        return SQLiteAnnouncementRepository(self._database)
+
+    def create_announcement(self) -> CreateAnnouncement:
+        return CreateAnnouncement(self._announcement_repository())
+
+    def publish_announcement(self) -> PublishAnnouncement:
+        return PublishAnnouncement(self._announcement_repository())
+
+    def archive_announcement(self) -> ArchiveAnnouncement:
+        return ArchiveAnnouncement(self._announcement_repository())
+
+    def list_all_announcements(self) -> ListAllAnnouncements:
+        return ListAllAnnouncements(self._announcement_repository())
+
+    def list_published_announcements(self) -> ListPublishedAnnouncements:
+        return ListPublishedAnnouncements(self._announcement_repository())
