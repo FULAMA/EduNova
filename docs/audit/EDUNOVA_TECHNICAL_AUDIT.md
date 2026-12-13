@@ -89,3 +89,18 @@ Corrections appliquées par-dessus l'état décrit ci-dessus (aucune désactivat
 3. **Bandit B608** : `list_published_for_audiences` réécrite en SQL 100 % statique — 4 emplacements `?` fixes (un par valeur de `AnnouncementAudience`), slots inutilisés remplis par sentinelle vide, garde-fou `RuntimeError` si l'enum change. Aucune construction dynamique de SQL.
 
 Résultats après corrections : compileall OK · MyPy **0 erreur** (561 fichiers) · Ruff **0 erreur** (`src` + `tests`) · Bandit **0 alerte** moyenne+ · pip-audit **aucune vulnérabilité** · **pytest 1569 passés** (288 s).
+
+---
+
+## 5. Mise à jour — Idempotence de la préparation de délibération (`fix/deliberation-idempotence`)
+
+**Anomalie découverte lors de la validation de bout en bout des portails (peuplement de démonstration).** Deux appels consécutifs à `GET /academic-records/{student_id}/{academic_period_id}/deliberation` produisaient une erreur 500 : `sqlite3.IntegrityError: UNIQUE constraint failed: academic_deliberations.tenant_id, academic_deliberations.student_id, academic_deliberations.academic_period_id, academic_deliberations.record_version, academic_deliberations.version`. La contrainte UNIQUE impose qu'une délibération soit unique par (établissement, élève, période, version du dossier, version) ; le use case `PrepareDeliberation` créait systématiquement une nouvelle ligne au lieu de retourner la délibération existante.
+
+**Correction appliquée à la couche applicative** (règle métier, pas contournement) :
+
+1. `src/academic/application/use_cases/prepare_deliberation.py` : avant création, recherche d'une délibération existante pour la même version du dossier validé. Si elle existe en `PREPARED`/`VALIDATED`/`ISSUED`, elle est retournée telle quelle (la décision est déterministe pour une version de dossier donnée) ; si elle est `REJECTED`, un `ValueError` explicite est levé (corriger le dossier pour produire une nouvelle version). Une modification du dossier (nouvelle version) crée bien une nouvelle délibération.
+2. `src/academic/application/interfaces/deliberation_repository.py` : nouvelle méthode `find_for_record(tenant_id, student_id, academic_period_id, record_version)` avec implémentation par défaut `None` (les fakes existants restent valides).
+3. `src/infrastructure/repositories/sqlite_deliberation_repository.py` : implémentation SQLite de `find_for_record` (requête statique paramétrée, `ORDER BY version DESC LIMIT 1`).
+4. `tests/unit/academic/application/use_cases/test_prepare_deliberation.py` : 3 nouveaux tests — idempotence (2 exécutions → 1 seule sauvegarde, même identifiant), nouvelle délibération après changement de version du dossier, refus explicite d'une délibération rejetée.
+
+**Vérification en conditions réelles** : double `execute()` sur `ApplicationContainer(database_path=":memory:")` (migrations complètes) → le second appel retourne la délibération existante (`IDEMPOTENT: True`) au lieu du 500. Résultats : compileall OK · MyPy **0 erreur** (472 fichiers `src`) · Ruff **0 erreur** · Bandit **0 alerte** · pytest **119 passés** (tests unitaires academic + intégration relevés/HTTP).

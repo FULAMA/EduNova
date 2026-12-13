@@ -66,6 +66,29 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             return None
         return self._from_row(row)
 
+    def find_for_record(
+        self,
+        tenant_id,
+        student_id,
+        academic_period_id,
+        record_version: int,
+    ):
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM academic_deliberations "
+                "WHERE tenant_id = ? AND student_id = ? AND academic_period_id = ? "
+                "AND record_version = ? ORDER BY version DESC LIMIT 1",
+                (
+                    str(tenant_id),
+                    str(student_id),
+                    str(academic_period_id),
+                    int(record_version),
+                ),
+            ).fetchone()
+        if row is None:
+            return None
+        return self._from_row(row)
+
     @staticmethod
     def _from_row(row):
         return Deliberation(

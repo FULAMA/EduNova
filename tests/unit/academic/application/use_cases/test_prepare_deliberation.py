@@ -1,8 +1,11 @@
 from uuid import UUID, uuid4
+import dataclasses
+from datetime import datetime
 
 import pytest
 
 from src.academic.application.use_cases.prepare_deliberation import PrepareDeliberation
+from src.academic.domain.entities.deliberation import Deliberation, DeliberationStatus
 from src.academic.domain.entities.student_academic_record import (
     AcademicRecordStatus,
     StudentAcademicRecord,
@@ -21,6 +24,31 @@ class FakeRecordRepository:
         if tenant_id != TENANT_ID:
             return None
         return self.record
+
+
+class FakeDeliberationRepository:
+    def __init__(self):
+        self.saved: list[Deliberation] = []
+
+    def save(self, deliberation):
+        persisted = (
+            dataclasses.replace(deliberation, id=uuid4())
+            if deliberation.id is None
+            else deliberation
+        )
+        self.saved.append(persisted)
+        return persisted
+
+    def find_for_record(self, tenant_id, student_id, academic_period_id, record_version):
+        for deliberation in reversed(self.saved):
+            if (
+                deliberation.tenant_id == tenant_id
+                and deliberation.student_id == student_id
+                and deliberation.academic_period_id == academic_period_id
+                and deliberation.record_version == record_version
+            ):
+                return deliberation
+        return None
 
 
 def make_record(status=AcademicRecordStatus.VALIDATED, credits_obtained=0):
@@ -103,3 +131,53 @@ def test_prepare_deliberation_does_not_use_credits_for_the_decision():
     )
 
     assert without_credits.decision == with_credits.decision
+
+
+def test_prepare_deliberation_is_idempotent_for_same_record_version():
+    record = make_record()
+    deliberations = FakeDeliberationRepository()
+    use_case = PrepareDeliberation(FakeRecordRepository(record), deliberations=deliberations)
+
+    first = use_case.execute(TENANT_ID, record.student_id, record.academic_period_id)
+    second = use_case.execute(TENANT_ID, record.student_id, record.academic_period_id)
+
+    assert first.id == second.id
+    assert len(deliberations.saved) == 1
+
+
+def test_prepare_deliberation_creates_new_version_after_record_change():
+    record = make_record()
+    deliberations = FakeDeliberationRepository()
+    use_case = PrepareDeliberation(FakeRecordRepository(record), deliberations=deliberations)
+
+    first = use_case.execute(TENANT_ID, record.student_id, record.academic_period_id)
+
+    updated_record = dataclasses.replace(
+        record, version=4,
+    )
+    repo = FakeRecordRepository(updated_record)
+    second = PrepareDeliberation(repo, deliberations=deliberations).execute(
+        TENANT_ID, updated_record.student_id, updated_record.academic_period_id
+    )
+
+    assert first.id != second.id
+    assert len(deliberations.saved) == 2
+
+
+def test_prepare_deliberation_refuses_rejected_deliberation():
+    record = make_record()
+    deliberations = FakeDeliberationRepository()
+    use_case = PrepareDeliberation(FakeRecordRepository(record), deliberations=deliberations)
+
+    existing = use_case.execute(TENANT_ID, record.student_id, record.academic_period_id)
+    rejected = dataclasses.replace(
+        existing,
+        status=DeliberationStatus.REJECTED,
+        rejected_by=uuid4(),
+        rejected_at=datetime.now(),
+        rejection_reason="notes erronees",
+    )
+    deliberations.saved[-1] = rejected
+
+    with pytest.raises(ValueError, match="rejetee"):
+        use_case.execute(TENANT_ID, record.student_id, record.academic_period_id)
