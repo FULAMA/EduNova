@@ -95,6 +95,30 @@ class BillingService:
         self._repository.save_charge(charge)
         return charge
 
+    def cancel_charge(
+        self,
+        tenant_id: UUID,
+        charge_id: UUID,
+        reason: str,
+        actor_id: UUID,
+        actor_role: str = "ADMIN",
+    ) -> Charge:
+        return self._repository.close_charge(
+            tenant_id, charge_id, "CANCEL", reason, actor_id, actor_role
+        )
+
+    def write_off_charge(
+        self,
+        tenant_id: UUID,
+        charge_id: UUID,
+        reason: str,
+        actor_id: UUID,
+        actor_role: str = "ADMIN",
+    ) -> Charge:
+        return self._repository.close_charge(
+            tenant_id, charge_id, "WRITE_OFF", reason, actor_id, actor_role
+        )
+
     def create_fee_type(self, tenant_id: UUID, name: str, description: str, category: str,
                         amount: Decimal, currency: Currency, academic_period_id: UUID | None,
                         applicability: str, actor_id: UUID, target_class_id: UUID | None = None) -> FeeType:

@@ -15,6 +15,10 @@ class ChargeCreateRequest(BaseModel):
     due_date: date | None = None
 
 
+class ChargeCloseRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
 class FeeTypeCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=500)

@@ -11,6 +11,7 @@ import {
 } from '../../auth/services/auth.service'
 import { GoogleLoginButton } from '../../auth/components/GoogleLoginButton'
 import { DashboardHeader } from '../components/DashboardHeader/DashboardHeader'
+import { QuickActions } from '../components/QuickActions/QuickActions'
 import { StatCard } from '../components/StatCard/StatCard'
 import { DashboardResourceState } from '../components/DashboardResourceState/DashboardResourceState'
 import { getDirectionDashboard } from '../services/dashboard.service'
@@ -219,6 +220,8 @@ function DashboardPage() {
         </div>
       ) : user ? (
         <>
+          <QuickActions role={user.role} />
+
           {/* Business KPI Metrics Grid */}
           <section className="dashboard-page__section" aria-labelledby="dashboard-metrics-title">
             <h2 id="dashboard-metrics-title" className="dashboard-page__section-title">
@@ -245,7 +248,14 @@ function DashboardPage() {
             <section className="dashboard-page__grid-2" aria-label="Détails opérationnels">
               {/* Class Headcounts */}
               <div className="dashboard-page__panel">
-                <h3 className="dashboard-page__panel-title">Effectifs par classe</h3>
+                <div className="dashboard-page__panel-header">
+                  <h3 className="dashboard-page__panel-title">Effectifs par classe</h3>
+                  {dashboardData.headcount_by_class.length > 0 ? (
+                    <span className="dashboard-page__panel-count">
+                      {dashboardData.headcount_by_class.length} classe{dashboardData.headcount_by_class.length > 1 ? 's' : ''}
+                    </span>
+                  ) : null}
+                </div>
                 {dashboardData.headcount_by_class.length === 0 ? (
                   <p className="dashboard-page__empty-state">
                     Aucune classe avec élèves actifs pour le moment.
@@ -262,7 +272,7 @@ function DashboardPage() {
                       <tbody>
                         {dashboardData.headcount_by_class.map((item) => (
                           <tr key={item.class_id}>
-                            <td>{item.class_name}</td>
+                            <td className="dashboard-page__table-primary">{item.class_name}</td>
                             <td>{item.active_students}</td>
                           </tr>
                         ))}
@@ -274,7 +284,14 @@ function DashboardPage() {
 
               {/* Financial situation by class */}
               <div className="dashboard-page__panel">
-                <h3 className="dashboard-page__panel-title">Situation financière par classe</h3>
+                <div className="dashboard-page__panel-header">
+                  <h3 className="dashboard-page__panel-title">Situation financière par classe</h3>
+                  {dashboardData.financial_by_class.length > 0 ? (
+                    <span className="dashboard-page__panel-count">
+                      {dashboardData.financial_by_class.length} classe{dashboardData.financial_by_class.length > 1 ? 's' : ''}
+                    </span>
+                  ) : null}
+                </div>
                 {dashboardData.financial_by_class.length === 0 ? (
                   <p className="dashboard-page__empty-state">
                     Aucune obligation financière enregistrée par classe.
@@ -293,7 +310,7 @@ function DashboardPage() {
                       <tbody>
                         {dashboardData.financial_by_class.map((item) => (
                           <tr key={item.class_id}>
-                            <td>{item.class_name}</td>
+                            <td className="dashboard-page__table-primary">{item.class_name}</td>
                             <td>
                               {item.expected.length > 0
                                 ? item.expected.map((e) => formatMoney(String(e.amount), e.currency)).join(' / ')
@@ -327,7 +344,10 @@ function DashboardPage() {
             <div className="dashboard-page__quick-links">
               {/* Common modules for DIRECTION and ADMIN */}
               <Link to="/app/students" className="quick-link-card">
-                <span className="quick-link-card__badge">Scolarité</span>
+                <div className="quick-link-card__top">
+                  <span className="quick-link-card__badge">Scolarité</span>
+                  <span className="quick-link-card__arrow" aria-hidden="true">→</span>
+                </div>
                 <strong className="quick-link-card__title">Élèves & Dossiers</strong>
                 <p className="quick-link-card__desc">
                   Consulter les élèves, fiches individuelles et parcours scolaires.
@@ -335,7 +355,10 @@ function DashboardPage() {
               </Link>
 
               <Link to="/app/classes" className="quick-link-card">
-                <span className="quick-link-card__badge">Structure</span>
+                <div className="quick-link-card__top">
+                  <span className="quick-link-card__badge">Structure</span>
+                  <span className="quick-link-card__arrow" aria-hidden="true">→</span>
+                </div>
                 <strong className="quick-link-card__title">Classes & Effectifs</strong>
                 <p className="quick-link-card__desc">
                   Consulter les classes et effectifs de votre établissement.
@@ -343,7 +366,10 @@ function DashboardPage() {
               </Link>
 
               <Link to="/app/finance" className="quick-link-card">
-                <span className="quick-link-card__badge">Finances</span>
+                <div className="quick-link-card__top">
+                  <span className="quick-link-card__badge">Finances</span>
+                  <span className="quick-link-card__arrow" aria-hidden="true">→</span>
+                </div>
                 <strong className="quick-link-card__title">Situation financière</strong>
                 <p className="quick-link-card__desc">
                   Consulter les frais, paiements, arriérés et reçus de caisse.
@@ -354,7 +380,10 @@ function DashboardPage() {
               {!isDirection && (
                 <>
                   <Link to="/app/enrollments" className="quick-link-card">
-                    <span className="quick-link-card__badge">Inscriptions</span>
+                    <div className="quick-link-card__top">
+                      <span className="quick-link-card__badge">Inscriptions</span>
+                      <span className="quick-link-card__arrow" aria-hidden="true">→</span>
+                    </div>
                     <strong className="quick-link-card__title">Années & Affectations</strong>
                     <p className="quick-link-card__desc">
                       Activer une année scolaire et gérer les inscriptions.
@@ -362,7 +391,10 @@ function DashboardPage() {
                   </Link>
 
                   <Link to="/app/academic-catalogues" className="quick-link-card">
-                    <span className="quick-link-card__badge">Pédagogie</span>
+                    <div className="quick-link-card__top">
+                      <span className="quick-link-card__badge">Pédagogie</span>
+                      <span className="quick-link-card__arrow" aria-hidden="true">→</span>
+                    </div>
                     <strong className="quick-link-card__title">Catalogues & Périodes</strong>
                     <p className="quick-link-card__desc">
                       Gérer les matières et périodes académiques de l’établissement.
@@ -370,7 +402,10 @@ function DashboardPage() {
                   </Link>
 
                   <Link to="/app/attendance" className="quick-link-card">
-                    <span className="quick-link-card__badge">Suivi scolaire</span>
+                    <div className="quick-link-card__top">
+                      <span className="quick-link-card__badge">Suivi scolaire</span>
+                      <span className="quick-link-card__arrow" aria-hidden="true">→</span>
+                    </div>
                     <strong className="quick-link-card__title">Présences & Risque</strong>
                     <p className="quick-link-card__desc">
                       Enregistrer les présences et évaluer le risque académique.
@@ -383,46 +418,64 @@ function DashboardPage() {
 
           {/* User Session and Security Account Block */}
           <section className="dashboard-page__account" aria-labelledby="dashboard-account-title">
-            <div>
-              <p className="dashboard-page__eyebrow">Session active</p>
-              <h2 id="dashboard-account-title">{roleLabel(user.role)}</h2>
-              <p>{user.email}</p>
+            <div className="dashboard-page__account-summary">
+              <div className="dashboard-page__account-identity">
+                <p className="dashboard-page__eyebrow">Session active</p>
+                <h2 id="dashboard-account-title">{roleLabel(user.role)}</h2>
+                <p className="dashboard-page__account-email">{user.email}</p>
+              </div>
+              <dl className="dashboard-page__account-facts">
+                <div>
+                  <dt>Compte</dt>
+                  <dd>
+                    <span className={`dashboard-page__status-pill ${user.is_active ? 'dashboard-page__status-pill--ok' : 'dashboard-page__status-pill--off'}`}>
+                      {user.is_active ? 'Actif' : 'Inactif'}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Deux facteurs</dt>
+                  <dd>
+                    <span className={`dashboard-page__status-pill ${user.two_factor_enabled ? 'dashboard-page__status-pill--ok' : 'dashboard-page__status-pill--muted'}`}>
+                      {user.two_factor_enabled ? 'Activés' : 'Non activés'}
+                    </span>
+                  </dd>
+                </div>
+              </dl>
             </div>
-            <dl className="dashboard-page__account-facts">
-              <div>
-                <dt>Compte</dt>
-                <dd>{user.is_active ? 'Actif' : 'Inactif'}</dd>
-              </div>
-              <div>
-                <dt>Deux facteurs</dt>
-                <dd>{user.two_factor_enabled ? 'Activés' : 'Non activés'}</dd>
-              </div>
-            </dl>
             <div className="dashboard-page__google-link">
-              <p>Liaison de compte. Confirmez votre mot de passe EduNova
-                {user.two_factor_enabled ? ' et votre code 2FA' : ''}.</p>
-              <label>
-                Mot de passe EduNova
-                <input
-                  type="password"
-                  autoComplete="current-password"
-                  value={linkPassword}
-                  onChange={(event) => setLinkPassword(event.target.value)}
-                />
-              </label>
-              {user.two_factor_enabled ? (
-                <label>
-                  Code 2FA
+              <p className="dashboard-page__google-link-desc">
+                Liaison de compte Google. Confirmez votre mot de passe EduNova
+                {user.two_factor_enabled ? ' et votre code 2FA' : ''}.
+              </p>
+              <div className="dashboard-page__google-fields">
+                <label className="dashboard-page__field">
+                  <span>Mot de passe EduNova</span>
                   <input
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    value={linkTotpCode}
-                    onChange={(event) => setLinkTotpCode(event.target.value)}
+                    type="password"
+                    autoComplete="current-password"
+                    value={linkPassword}
+                    onChange={(event) => setLinkPassword(event.target.value)}
                   />
                 </label>
-              ) : null}
-              <GoogleLoginButton onCredential={handleGoogleLink} />
-              {linkMessage ? <p role="status">{linkMessage}</p> : null}
+                {user.two_factor_enabled ? (
+                  <label className="dashboard-page__field">
+                    <span>Code 2FA</span>
+                    <input
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      value={linkTotpCode}
+                      onChange={(event) => setLinkTotpCode(event.target.value)}
+                    />
+                  </label>
+                ) : null}
+                <GoogleLoginButton onCredential={handleGoogleLink} />
+                {linkMessage ? (
+                  <p className="dashboard-page__link-status" role="status">
+                    {linkMessage}
+                  </p>
+                ) : null}
+              </div>
             </div>
           </section>
         </>

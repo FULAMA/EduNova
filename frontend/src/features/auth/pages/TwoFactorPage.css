@@ -198,3 +198,22 @@
     letter-spacing: 0.3rem;
   }
 }
+
+/* EduNova design-system alignment */
+.two-factor-page { padding: clamp(16px, 4vw, 40px); background: radial-gradient(circle at 15% 10%, rgba(28,130,144,.12), transparent 34%), var(--color-background); }
+.two-factor-page__container { max-width: 420px; }
+.two-factor-page__card { padding: clamp(22px, 5vw, 36px); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); }
+.two-factor-page__title { margin: 0 0 8px; color: var(--color-text); font-size: clamp(24px, 4vw, 30px); letter-spacing: -.035em; }
+.two-factor-page__description { color: var(--color-text-muted); font-size: 14px; line-height: 1.65; }
+.two-factor-page__email { color: var(--color-text); background: var(--color-surface-subtle); border: 1px solid var(--color-border); overflow-wrap: anywhere; }
+.two-factor-page__error { color: var(--color-danger); background: #fff3f1; border-color: rgba(180,35,24,.2); }
+.two-factor-page__code-label { color: var(--color-text); }
+.two-factor-page__code-input { min-height: 58px; color: var(--color-text); background: var(--color-surface-subtle); border: 1px solid var(--color-border); border-radius: 10px; font-variant-numeric: tabular-nums; }
+.two-factor-page__code-input:focus-visible { outline: 3px solid var(--color-primary-soft); border-color: var(--color-primary); }
+.two-factor-page__code-hint { color: var(--color-text-muted); line-height: 1.5; }
+.two-factor-page__submit { min-height: 46px; padding: 0 16px; background: var(--color-primary); border-radius: 9px; font-size: 14px; }
+.two-factor-page__submit:hover:not(:disabled) { background: var(--color-primary-hover); }
+.two-factor-page__cancel { color: var(--color-text-muted); }
+.two-factor-page__cancel:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-subtle); }
+.two-factor-page button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .two-factor-page * { animation: none !important; transition: none !important; } }

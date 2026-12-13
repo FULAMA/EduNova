@@ -22,3 +22,11 @@ class TeacherAssignmentResponse(BaseModel):
     academic_year_label: str | None = None
     assigned_by: UUID
     assigned_at: datetime
+
+
+class RevokeTeacherAssignmentInput(BaseModel):
+    teacher_user_id: UUID
+    academic_class_id: UUID
+    subject_id: UUID
+    academic_year_id: UUID
+    reason: str = Field(..., min_length=1, max_length=500)

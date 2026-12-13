@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -24,3 +24,14 @@ class ParentStudentLinkResponse(BaseModel):
 class ParentChildResponse(BaseModel):
     student: StudentSummaryResponse
     relationship_type: str
+
+
+class ParentChildAttendanceResponse(BaseModel):
+    id: UUID
+    attendance_date: date
+    status: str
+    justified: bool
+
+
+class ParentChildBillingResponse(BaseModel):
+    balances: list[dict]

@@ -195,3 +195,19 @@
 .register-form__login-link--action:hover {
   text-decoration: underline;
 }
+
+/* EduNova design-system refinement */
+.register-page { background: radial-gradient(circle at 15% 10%, rgba(28,130,144,.12), transparent 34%), var(--color-background); }
+.register-card { border-radius: 18px; box-shadow: var(--shadow-lg); }
+.register-card__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; }
+.register-card h1 { font-size: clamp(26px, 4vw, 32px); font-weight: 800; letter-spacing: -.04em; }
+.register-card__description { line-height: 1.6; }
+.register-form { gap: 18px; }
+.register-form__label { gap: 7px; font-size: 12px; }
+.register-form input { border-radius: 9px; }
+.register-form input:focus-visible { outline: 3px solid var(--color-primary-soft); border-color: var(--color-primary); }
+.register-form__password-toggle { display: grid; place-items: center; width: 36px; height: 36px; right: 7px; border-radius: 8px; }
+.register-form__password-toggle:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.register-form__submit { min-height: 46px; border-radius: 9px; font-size: 14px; }
+.register-form__error, .register-form__success { border-radius: 9px; line-height: 1.5; }
+@media (prefers-reduced-motion: reduce) { .register-page *, .register-card * { animation: none !important; transition: none !important; } }

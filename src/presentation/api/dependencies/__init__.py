@@ -1,3 +1,12 @@
+from src.communications.application.use_cases.create_announcement import CreateAnnouncement
+from src.communications.application.use_cases.lifecycle_announcement import (
+    ArchiveAnnouncement,
+    PublishAnnouncement,
+)
+from src.communications.application.use_cases.list_announcements import (
+    ListAllAnnouncements,
+    ListPublishedAnnouncements,
+)
 from src.identity.application.interfaces.rate_limiter import RateLimiter
 from src.academic.application.use_cases.add_subject_result import AddSubjectResult
 from src.academic.application.use_cases.create_academic_calendar import CreateAcademicCalendar
@@ -24,6 +33,10 @@ from src.academic.application.use_cases.list_students import ListStudents
 from src.academic.application.use_cases.list_student_academic_periods import ListStudentAcademicPeriods
 from src.academic.application.use_cases.get_student import GetStudent
 from src.academic.application.use_cases.create_student import CreateStudent
+from src.academic.application.use_cases.student_import import (
+    CommitStudentImport,
+    PreviewStudentImport,
+)
 from src.academic.application.use_cases.update_student import UpdateStudent
 from src.academic.application.use_cases.get_direction_dashboard import GetDirectionDashboard
 from src.academic.application.use_cases.list_subjects import ListSubjects
@@ -41,6 +54,10 @@ from src.academic.application.use_cases.change_academic_year_status import Chang
 from src.academic.application.use_cases.create_student_assignment import CreateStudentAssignment
 from src.academic.application.use_cases.list_student_assignments import ListStudentAssignments
 from src.academic.application.use_cases.record_attendance import RecordAttendance
+from src.academic.application.use_cases.record_class_attendance import (
+    GetAttendanceRoster,
+    RecordClassAttendance,
+)
 from src.academic.application.use_cases.list_class_attendance import ListClassAttendance
 from src.academic.application.use_cases.get_attendance_statistics import GetAttendanceStatistics
 from src.academic.application.use_cases.correct_attendance import CorrectAttendance
@@ -61,6 +78,7 @@ from src.identity.application.use_cases.link_parent_student import LinkParentStu
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
 from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
 from src.academic.application.use_cases.assign_teacher import AssignTeacher
+from src.academic.application.use_cases.revoke_teacher_assignment import RevokeTeacherAssignment
 from src.academic.application.use_cases.list_teacher_assignments import ListTeacherAssignments
 from src.academic.application.use_cases.generate_report_card_ai_feedback import (
     GenerateReportCardAIFeedback,
@@ -113,6 +131,19 @@ from src.presentation.api.container import ApplicationContainer
 from src.billing.application.service import BillingService
 from src.school.application.use_cases.get_school_profile import GetSchoolProfile
 from src.school.application.use_cases.update_school_profile import UpdateSchoolProfile
+from src.academic.application.use_cases.change_student_status import ChangeStudentStatus
+from src.academic.application.use_cases.enroll_student import (
+    ChangeEnrollmentStatus,
+    EnrollStudent,
+    ListStudentEnrollments,
+    TransferEnrollment,
+)
+from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
+from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import SQLiteLifecycleAuditRepository
+from src.tenancy.application.use_cases.manage_membership_lifecycle import (
+    ChangeMembershipStatus,
+    ListTenantMemberships,
+)
 
 
 _container: ApplicationContainer | None = None
@@ -438,6 +469,10 @@ def get_assign_teacher_use_case() -> AssignTeacher:
     return get_container().assign_teacher()
 
 
+def get_revoke_teacher_assignment_use_case() -> RevokeTeacherAssignment:
+    return get_container().revoke_teacher_assignment()
+
+
 def get_list_teacher_assignments_use_case() -> ListTeacherAssignments:
     return get_container().list_teacher_assignments()
 
@@ -452,3 +487,75 @@ def get_generate_student_risk_ai_diagnosis_use_case() -> GenerateStudentRiskAIDi
 
 def get_generate_parent_portal_ai_summary_use_case() -> GenerateParentPortalAISummary:
     return get_container().generate_parent_portal_ai_summary()
+
+
+def get_lifecycle_audit_repository() -> SQLiteLifecycleAuditRepository:
+    return get_container()._lifecycle_audit_repository()
+
+
+def get_change_student_status_use_case() -> ChangeStudentStatus:
+    return get_container().change_student_status()
+
+
+def get_enroll_student_use_case() -> EnrollStudent:
+    return get_container().enroll_student()
+
+
+def get_transfer_enrollment_use_case() -> TransferEnrollment:
+    return get_container().transfer_enrollment()
+
+
+def get_change_enrollment_status_use_case() -> ChangeEnrollmentStatus:
+    return get_container().change_enrollment_status()
+
+
+def get_list_student_enrollments_use_case() -> ListStudentEnrollments:
+    return get_container().list_student_enrollments()
+
+
+def get_reject_deliberation_use_case() -> RejectDeliberation:
+    return get_container().reject_deliberation()
+
+
+def get_list_tenant_memberships_use_case() -> ListTenantMemberships:
+    return get_container().list_tenant_memberships()
+
+
+def get_change_membership_status_use_case() -> ChangeMembershipStatus:
+    return get_container().change_membership_status()
+
+
+def get_create_announcement_use_case() -> CreateAnnouncement:
+    return get_container().create_announcement()
+
+
+def get_publish_announcement_use_case() -> PublishAnnouncement:
+    return get_container().publish_announcement()
+
+
+def get_archive_announcement_use_case() -> ArchiveAnnouncement:
+    return get_container().archive_announcement()
+
+
+def get_list_all_announcements_use_case() -> ListAllAnnouncements:
+    return get_container().list_all_announcements()
+
+
+def get_list_published_announcements_use_case() -> ListPublishedAnnouncements:
+    return get_container().list_published_announcements()
+
+
+def get_get_attendance_roster_use_case() -> GetAttendanceRoster:
+    return get_container().get_attendance_roster()
+
+
+def get_record_class_attendance_use_case() -> RecordClassAttendance:
+    return get_container().record_class_attendance()
+
+
+def get_preview_student_import_use_case() -> PreviewStudentImport:
+    return get_container().preview_student_import()
+
+
+def get_commit_student_import_use_case() -> CommitStudentImport:
+    return get_container().commit_student_import()

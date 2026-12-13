@@ -69,12 +69,6 @@
   font-weight: 700;
   border-radius: var(--radius-full);
   letter-spacing: 0.05em;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
 }
 
 .preview-topbar__login-link {
@@ -137,3 +131,10 @@
     display: none;
   }
 }
+
+/* EduNova preview alignment */
+.preview-topbar { height: 68px; padding-inline: clamp(16px, 2.5vw, 28px); background: rgba(255,255,255,.94); box-shadow: 0 1px 0 var(--color-border); backdrop-filter: blur(14px); }
+.preview-topbar__demo-badge { background: var(--color-primary-soft); color: var(--color-primary); animation: none; }
+.preview-topbar__avatar { background: var(--color-primary-soft); color: var(--color-primary); }
+.preview-topbar__login-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .preview-topbar__login-link { transition: none; } }

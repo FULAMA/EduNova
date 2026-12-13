@@ -50,6 +50,49 @@ class SQLiteBillingRepository:
                  charge.status.value),
             )
 
+    def close_charge(
+        self,
+        tenant_id: UUID,
+        charge_id: UUID,
+        action: str,
+        reason: str,
+        actor_id: UUID,
+        actor_role: str = "ADMIN",
+    ) -> Charge:
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT * FROM billing_charges WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), str(charge_id)),
+            ).fetchone()
+            if row is None:
+                raise LookupError("Obligation financiere introuvable dans cet etablissement.")
+            current = self._charge(row)
+            if action == "CANCEL":
+                transitioned = current.cancel(actor_id, actor_role, reason)
+            elif action == "WRITE_OFF":
+                transitioned = current.write_off(actor_id, actor_role, reason)
+            else:
+                raise ValueError("Action de cloture financiere invalide.")
+            connection.execute(
+                """
+                UPDATE billing_charges
+                SET status = 'CANCELLED', lifecycle_status = ?
+                WHERE tenant_id = ? AND id = ?
+                """,
+                (transitioned.status.value, str(tenant_id), str(charge_id)),
+            )
+            if transitioned.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    transitioned.lifecycle_event,
+                    connection,
+                )
+            updated = connection.execute(
+                "SELECT * FROM billing_charges WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), str(charge_id)),
+            ).fetchone()
+        return self._charge(updated)
+
     def create_fee_type(
         self, tenant_id, name, description, category, money, academic_period_id,
         applicability, actor_id, target_class_id=None,

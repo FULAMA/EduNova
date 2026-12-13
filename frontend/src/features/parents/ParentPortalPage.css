@@ -60,3 +60,17 @@
     flex-direction: column;
   }
 }
+
+/* EduNova UI refresh */
+.role-portal { gap: 22px; max-width: 1280px; padding: clamp(16px, 2vw, 28px); }
+.role-portal__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; }
+.role-portal h1 { margin: 0; color: var(--color-text); font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
+.role-portal__field { gap: 8px; color: var(--color-text); font-size: 13px; font-weight: 650; }
+.role-portal__field select { min-height: 44px; padding-inline: 12px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-surface); }
+.role-portal__list { gap: 12px; }
+.role-portal__card { padding: 18px; border-color: var(--color-border); border-radius: 14px; box-shadow: var(--shadow-sm); }
+.role-portal__card h3 { color: var(--color-text); font-size: 15px; font-weight: 750; }
+.role-portal__card p { color: var(--color-text-muted); font-size: 13px; line-height: 1.55; }
+.role-portal button { min-height: 42px; padding: 0 14px; border: 1px solid var(--color-primary); border-radius: 9px; background: var(--color-primary); color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.role-portal button:hover { background: var(--color-primary-hover); }
+@media (max-width: 36rem) { .role-portal { padding: 12px; } .role-portal__card { padding: 15px; } .role-portal button { width: 100%; } }

@@ -30,3 +30,8 @@
   font-size: var(--font-size-xs);
   font-weight: 400;
 }
+
+.google-login-button { min-height: 46px; border-radius: 9px; font-size: 13px; cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease; }
+.google-login-button:hover:not(:disabled) { background: var(--color-surface-subtle); border-color: #B9C9CF; }
+.google-login-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.google-login-button--unavailable { opacity: .6; }

@@ -30,7 +30,7 @@ function LocationLabel() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-function renderTopbar() {
+function renderTopbar(role = currentUser.role) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -41,7 +41,7 @@ function renderTopbar() {
         { initialEntries: ['/app'] },
         createElement(
           CurrentUserProvider,
-          { user: currentUser },
+          { user: { ...currentUser, role } },
           createElement(Fragment, null, createElement(Topbar), createElement(LocationLabel)),
         ),
       ),
@@ -76,6 +76,15 @@ describe('Topbar account controls', () => {
 
     act(() => accountButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     expect(accountButton.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it.each([
+    ['PARENT', 'Parent'],
+    ['PROF', 'Enseignant'],
+    ['TEACHER', 'Enseignant'],
+  ])('displays a human-readable label for the %s role', (role, label) => {
+    const page = renderTopbar(role)
+    expect(page.textContent).toContain(label)
   })
 
   it('revokes the session via logout and navigates to login on sign out', async () => {

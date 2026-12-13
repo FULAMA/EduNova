@@ -31,7 +31,7 @@ from src.shared.application.context.tenant_context import TenantContext
 
 
 router = APIRouter(tags=["AI Pedagogical Assistant"])
-_staff = [Depends(require_role("ADMIN", "DIRECTION", "PROF", "TEACHER"))]
+_staff = [Depends(require_role("ADMIN", "DIRECTION"))]
 _parent = [Depends(require_role("PARENT"))]
 
 

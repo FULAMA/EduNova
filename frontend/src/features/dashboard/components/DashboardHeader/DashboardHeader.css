@@ -1,31 +1,39 @@
-﻿.dashboard-header {
+.dashboard-header {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 9px;
+  padding: 4px 0 8px;
 }
-
 .dashboard-header__eyebrow {
+  width: fit-content;
   margin: 0;
-  color: var(--color-primary);
-  font-size: 0.8125rem;
-  font-weight: 700;
+  padding: 6px 10px;
+  color: #17606C;
+  background: #E4F2F3;
+  border: 1px solid #D0E8E9;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
-
 .dashboard-header__title {
   margin: 0;
   color: var(--color-text);
-  font-size: 1.75rem;
-  line-height: 1.2;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 780;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
 }
-
 .dashboard-header__description {
+  max-width: 68ch;
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: 14px;
+  line-height: 1.65;
 }
-
 @media (max-width: 640px) {
-  .dashboard-header__title {
-    font-size: 1.5rem;
-  }
+  .dashboard-header { gap: 8px; }
+  .dashboard-header__title { font-size: 25px; }
+  .dashboard-header__description { font-size: 13px; }
 }

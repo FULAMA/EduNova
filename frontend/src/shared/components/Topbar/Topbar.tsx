@@ -8,9 +8,10 @@ import './Topbar.css'
 
 type TopbarProps = {
   onMenuOpen?: () => void
+  isMenuOpen?: boolean
 }
 
-export function Topbar({ onMenuOpen }: TopbarProps) {
+export function Topbar({ onMenuOpen, isMenuOpen = false }: TopbarProps) {
   const user = useCurrentUser()
   const navigate = useNavigate()
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
@@ -60,6 +61,9 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
       ACCOUNTANT: 'Comptable',
       CASHIER: 'Caissier',
       STUDENT: 'Élève',
+      PARENT: 'Parent',
+      PROF: 'Enseignant',
+      TEACHER: 'Enseignant',
     }
     return roleLabels[role] || role
   }
@@ -69,8 +73,11 @@ export function Topbar({ onMenuOpen }: TopbarProps) {
       <div className="topbar__leading">
         <button
           type="button"
+          id="topbar-menu-button"
           className="topbar__menu"
           aria-label="Ouvrir la navigation"
+          aria-expanded={isMenuOpen}
+          aria-controls="app-sidebar"
           onClick={onMenuOpen}
         >
           <span className="topbar__menu-bar" aria-hidden="true" />

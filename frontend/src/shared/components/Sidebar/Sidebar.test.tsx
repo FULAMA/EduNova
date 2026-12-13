@@ -2,7 +2,7 @@
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Sidebar } from './Sidebar'
 
@@ -11,11 +11,18 @@ import { Sidebar } from './Sidebar'
 let root: Root | undefined
 let host: HTMLDivElement
 
-function renderSidebar(initialEntries = ['/app']) {
+function renderSidebar(
+  initialEntries = ['/app'],
+  props: { isMobileOpen?: boolean; onClose?: () => void } = {},
+) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
-  act(() => root?.render(createElement(MemoryRouter, { initialEntries }, createElement(Sidebar))))
+  act(() =>
+    root?.render(
+      createElement(MemoryRouter, { initialEntries }, createElement(Sidebar, props)),
+    ),
+  )
   return host
 }
 
@@ -23,6 +30,7 @@ describe('Sidebar', () => {
   afterEach(() => {
     act(() => root?.unmount())
     host?.remove()
+    document.getElementById('topbar-menu-button')?.remove()
   })
 
   it('keeps every navigation link named and labeled in compact viewport layouts', () => {
@@ -62,4 +70,45 @@ describe('Sidebar', () => {
     expect(activeLink?.getAttribute('href')).toBe('/app/classes')
     expect(activeLink?.textContent).toContain('Classes')
   })
+
+  it('closes on Escape and restores focus to the menu trigger', () => {
+    const onClose = vi.fn()
+    const trigger = document.createElement('button')
+    trigger.id = 'topbar-menu-button'
+    document.body.append(trigger)
+
+    renderSidebar(['/app'], { isMobileOpen: true, onClose })
+
+    expect(document.activeElement?.className).toBe('sidebar__close')
+
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(document.activeElement).toBe(trigger)
+  })
+  it('keeps keyboard focus inside the open mobile navigation', () => {
+    const trigger = document.createElement('button')
+    trigger.id = 'topbar-menu-button'
+    document.body.append(trigger)
+
+    const page = renderSidebar(['/app'], { isMobileOpen: true, onClose: vi.fn() })
+    const closeButton = page.querySelector<HTMLButtonElement>('.sidebar__close')
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
+    const lastLink = links[links.length - 1]
+
+    expect(document.activeElement).toBe(closeButton)
+
+    act(() => {
+      closeButton?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
+    })
+    expect(document.activeElement).toBe(lastLink)
+
+    act(() => {
+      lastLink?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+    })
+    expect(document.activeElement).toBe(closeButton)
+  })
+
 })

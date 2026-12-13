@@ -66,6 +66,29 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             return None
         return self._from_row(row)
 
+    def find_for_record(
+        self,
+        tenant_id,
+        student_id,
+        academic_period_id,
+        record_version: int,
+    ):
+        with self._database.connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM academic_deliberations "
+                "WHERE tenant_id = ? AND student_id = ? AND academic_period_id = ? "
+                "AND record_version = ? ORDER BY version DESC LIMIT 1",
+                (
+                    str(tenant_id),
+                    str(student_id),
+                    str(academic_period_id),
+                    int(record_version),
+                ),
+            ).fetchone()
+        if row is None:
+            return None
+        return self._from_row(row)
+
     @staticmethod
     def _from_row(row):
         return Deliberation(
@@ -135,6 +158,66 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             if updated.rowcount != 1:
                 raise DeliberationConcurrencyError(
                     "La délibération a déjà été validée ou modifiée."
+                )
+            if transitioned.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    transitioned.lifecycle_event,
+                    connection,
+                )
+            row = connection.execute(
+                "SELECT * FROM academic_deliberations WHERE id = ? AND tenant_id = ?",
+                (str(deliberation_id), str(tenant_id)),
+            ).fetchone()
+        return self._from_row(row)
+
+    def reject(
+        self,
+        deliberation_id,
+        tenant_id,
+        expected_version,
+        actor_id,
+        reason: str,
+        actor_role: str = "ADMIN",
+    ):
+        rejected_at = datetime.now(timezone.utc)
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = connection.execute(
+                "SELECT * FROM academic_deliberations "
+                "WHERE id = ? AND tenant_id = ?",
+                (str(deliberation_id), str(tenant_id)),
+            ).fetchone()
+            if current is None:
+                raise DeliberationConcurrencyError(
+                    "La délibération est introuvable."
+                )
+            transitioned = self._from_row(current).reject(
+                actor_id,
+                actor_role,
+                reason,
+                rejected_at,
+            )
+            updated = connection.execute(
+                """
+                UPDATE academic_deliberations
+                SET version = version + 1,
+                    lifecycle_status = 'REJECTED',
+                    rejected_by = ?, rejected_at = ?, rejection_reason = ?
+                WHERE id = ? AND tenant_id = ?
+                  AND lifecycle_status = 'PREPARED' AND version = ?
+                """,
+                (
+                    str(actor_id),
+                    rejected_at.isoformat(),
+                    transitioned.rejection_reason,
+                    str(deliberation_id),
+                    str(tenant_id),
+                    expected_version,
+                ),
+            )
+            if updated.rowcount != 1:
+                raise DeliberationConcurrencyError(
+                    "La délibération a déjà été traitée ou modifiée."
                 )
             if transitioned.lifecycle_event is not None:
                 SQLiteLifecycleAuditRepository.save_event(

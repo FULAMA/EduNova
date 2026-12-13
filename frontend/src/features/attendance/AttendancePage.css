@@ -250,3 +250,18 @@
     transition: none;
   }
 }
+
+/* EduNova UI refresh */
+.attendance-page { gap: clamp(24px, 3vw, 36px); max-width: 1280px; }
+.attendance-page > header h1, .attendance-page__header h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
+.attendance-page > header p:last-child, .attendance-page__header p:last-child { margin: 0; font-size: 14px; line-height: 1.65; }
+.attendance-page__eyebrow { font-size: 10px; letter-spacing: .1em; }
+.attendance-page__header-mark { width: 48px; height: 48px; border-radius: 14px; font-size: 20px; }
+.attendance-page__section { gap: 18px; padding: 22px; border-radius: 15px; }
+.attendance-page__section h2 { margin: 0; font-size: 16px; font-weight: 750; }
+.attendance-page__stats-grid > div { padding: 16px; background: #F3F7F8; border: 1px solid #E8EEF0; border-radius: 12px; }
+.attendance-page__stats-grid span { font-size: 11px; }
+.attendance-page__stats-grid strong { font-size: 26px; font-weight: 800; letter-spacing: -.04em; }
+.attendance-page__records li { padding: 14px 16px; border-radius: 12px; }
+.attendance-page__status { padding: 5px 9px; border-radius: 999px; }
+@media (max-width: 767px) { .attendance-page__section { padding: 16px; } }

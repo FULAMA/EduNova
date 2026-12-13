@@ -33,6 +33,32 @@ class SQLiteAttendanceRepository(AttendanceRepository):
             ))
         return attendance
 
+    def record_many(self, attendances: tuple[Attendance, ...]) -> tuple[Attendance, ...]:
+        if not attendances:
+            return ()
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            for attendance in attendances:
+                connection.execute("""INSERT INTO attendance_records
+                    (id, tenant_id, student_id, academic_class_id, academic_year_id,
+                     academic_period_id, attendance_date, status, justified, recorded_by, version)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""", (
+                    str(attendance.id), str(attendance.tenant_id), str(attendance.student_id),
+                    str(attendance.academic_class_id), str(attendance.academic_year_id),
+                    str(attendance.academic_period_id), attendance.attendance_date.isoformat(),
+                    attendance.status.value, int(attendance.justified),
+                    str(attendance.recorded_by) if attendance.recorded_by else None,
+                ))
+                connection.execute("""INSERT INTO attendance_history
+                    (tenant_id, attendance_id, version, previous_status, previous_justified,
+                     new_status, new_justified, changed_by, changed_at)
+                    VALUES (?, ?, 1, NULL, NULL, ?, ?, ?, ?)""", (
+                    str(attendance.tenant_id), str(attendance.id), attendance.status.value,
+                    int(attendance.justified), str(attendance.recorded_by),
+                    datetime.now(timezone.utc).isoformat(),
+                ))
+        return attendances
+
     def find_by_id(self, tenant_id: UUID, attendance_id: UUID) -> Attendance | None:
         with self._database.connect() as connection:
             row = connection.execute(

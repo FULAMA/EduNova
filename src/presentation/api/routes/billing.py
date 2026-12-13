@@ -5,12 +5,20 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from src.billing.application.service import BillingService
 from src.presentation.api.dependencies import get_billing_service
-from src.presentation.api.dependencies.auth import get_active_membership_role, get_current_user, get_tenant_context, require_finance_manager_role, require_finance_role
+from src.presentation.api.dependencies.auth import (
+    get_active_membership_role,
+    get_current_user,
+    get_tenant_context,
+    require_finance_manager_role,
+    require_finance_role,
+    require_role,
+)
 from src.presentation.api.schemas.billing import (
     ArrearItemResponse,
     ArrearListResponse,
     BillingSummaryResponse,
     CurrencyBalanceResponse,
+    ChargeCloseRequest,
     ChargeCreateRequest,
     ChargeResponse,
     PaymentCreateRequest,
@@ -79,6 +87,60 @@ def create_charge(data: ChargeCreateRequest, service: BillingService = Depends(g
         raise HTTPException(status_code=404, detail="Eleve introuvable dans cet etablissement.") from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post(
+    "/charges/{charge_id}/cancel",
+    response_model=ChargeResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def cancel_charge(
+    charge_id: UUID,
+    data: ChargeCloseRequest,
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+) -> ChargeResponse:
+    try:
+        return _charge_response(
+            service.cancel_charge(
+                tenant.tenant_id, charge_id, data.reason, current_user.id, actor_role
+            )
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post(
+    "/charges/{charge_id}/write-off",
+    response_model=ChargeResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def write_off_charge(
+    charge_id: UUID,
+    data: ChargeCloseRequest,
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+) -> ChargeResponse:
+    try:
+        return _charge_response(
+            service.write_off_charge(
+                tenant.tenant_id, charge_id, data.reason, current_user.id, actor_role
+            )
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.post("/payments", response_model=PaymentResponse, dependencies=_finance)

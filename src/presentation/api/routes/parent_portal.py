@@ -3,7 +3,9 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
 from src.academic.application.interfaces.report_card_renderer import ReportCardRenderer
+
 from src.academic.application.use_cases.get_student_report_card import GetStudentReportCard
+from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
 from src.academic.application.use_cases.list_student_report_cards import ListStudentReportCards
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.identity.application.interfaces.parent_student_link_repository import (
@@ -11,7 +13,10 @@ from src.identity.application.interfaces.parent_student_link_repository import (
 )
 from src.identity.application.use_cases.link_parent_student import LinkParentStudent
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
+from src.billing.application.service import BillingService
 from src.presentation.api.dependencies import (
+    get_billing_service,
+    get_list_student_attendance_use_case,
     get_link_parent_student_use_case,
     get_list_parent_children_use_case,
     get_list_student_report_cards_use_case,
@@ -26,6 +31,8 @@ from src.presentation.api.dependencies.auth import (
 )
 from src.presentation.api.schemas.parent_portal import (
     LinkParentStudentRequest,
+    ParentChildAttendanceResponse,
+    ParentChildBillingResponse,
     ParentChildResponse,
     ParentStudentLinkResponse,
 )
@@ -170,4 +177,71 @@ def download_child_report_card_pdf(
         content=content,
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="bulletin-{report_card.id}.pdf"'},
+    )
+
+
+@router.get(
+    "/parent-portal/students/{student_id}/attendance",
+    response_model=list[ParentChildAttendanceResponse],
+    dependencies=_parent_only,
+)
+def list_child_attendance(
+    student_id: UUID,
+    academic_period_id: UUID,
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    link_repo: ParentStudentLinkRepository = Depends(get_parent_student_link_repository),
+    attendance_use_case: ListStudentAttendance = Depends(get_list_student_attendance_use_case),
+):
+    """Presences de l'enfant (RB-PORT-001) — rattachement verifie."""
+    if not link_repo.is_parent_of(tenant.tenant_id, current_user.id, student_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acces refuse : cet eleve n est pas associe a votre compte parent.",
+        )
+    records = attendance_use_case.execute(tenant.tenant_id, student_id, academic_period_id)
+    return [
+        ParentChildAttendanceResponse(
+            id=record.id,
+            attendance_date=record.attendance_date,
+            status=record.status.value,
+            justified=record.justified,
+        )
+        for record in records
+    ]
+
+
+@router.get(
+    "/parent-portal/students/{student_id}/billing/summary",
+    response_model=ParentChildBillingResponse,
+    dependencies=_parent_only,
+)
+def get_child_billing_summary(
+    student_id: UUID,
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    link_repo: ParentStudentLinkRepository = Depends(get_parent_student_link_repository),
+    billing: BillingService = Depends(get_billing_service),
+):
+    """Situation financiere de l'enfant (RB-PORT-001) — rattachement verifie."""
+    if not link_repo.is_parent_of(tenant.tenant_id, current_user.id, student_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acces refuse : cet eleve n est pas associe a votre compte parent.",
+        )
+    try:
+        summary = billing.summary(tenant.tenant_id, student_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    balances = billing.calculate_balances(summary)
+    return ParentChildBillingResponse(
+        balances=[
+            {
+                "currency": balance.currency.value,
+                "total_charged": str(balance.total_charged),
+                "total_paid": str(balance.total_paid),
+                "outstanding": str(balance.outstanding),
+            }
+            for balance in balances
+        ]
     )

@@ -25,3 +25,6 @@ class MembershipRepository(ABC):
         tenant_id: UUID,
     ) -> Membership | None:
         pass
+
+    def find_by_tenant(self, tenant_id: UUID) -> list[Membership]:
+        raise NotImplementedError

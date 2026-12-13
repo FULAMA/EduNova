@@ -311,3 +311,117 @@ def test_assign_teacher_foreign_tenant_isolation():
     assert resp.status_code == 400
     assert "enseignant actif" in resp.json()["detail"]
 
+
+
+def test_admin_can_revoke_teacher_assignment_and_reassign_with_immutable_history():
+    client_admin, container, admin_user = _make_client(role="ADMIN")
+    year_id, class_id, subject_id = _seed_academic_fixtures(container)
+    teacher = _create_teacher_user(container)
+
+    assigned = client_admin.post(
+        "/teacher-assignments",
+        json={
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(class_id),
+            "subject_id": str(subject_id),
+            "academic_year_id": str(year_id),
+        },
+    )
+    assert assigned.status_code == 201, assigned.text
+    assert len(client_admin.get(
+        f"/teacher-assignments?teacher_user_id={teacher.id}"
+    ).json()) == 1
+    assert container._teacher_assignment_repository().is_teacher_assigned(
+        TEST_TENANT_ID, teacher.id, class_id, subject_id, year_id
+    ) is True
+
+    revoked = client_admin.post(
+        "/teacher-assignments/revoke",
+        json={
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(class_id),
+            "subject_id": str(subject_id),
+            "academic_year_id": str(year_id),
+            "reason": "Fin de remplacement.",
+        },
+    )
+    assert revoked.status_code == 200, revoked.text
+    assert revoked.json()["status"] == "REVOKED"
+    assert client_admin.get(
+        f"/teacher-assignments?teacher_user_id={teacher.id}"
+    ).json() == []
+
+    assert container._teacher_assignment_repository().is_teacher_assigned(
+        TEST_TENANT_ID, teacher.id, class_id, subject_id, year_id
+    ) is False
+
+    with container._database.connect() as connection:
+        events = connection.execute(
+            """
+            SELECT event_type, actor_id, reason
+            FROM teacher_assignment_events
+            WHERE tenant_id = ? AND teacher_user_id = ?
+            ORDER BY occurred_at, event_id
+            """,
+            (str(TEST_TENANT_ID), str(teacher.id)),
+        ).fetchall()
+    assert [event["event_type"] for event in events] == ["ASSIGNED", "REVOKED"]
+    assert events[1]["actor_id"] == str(admin_user.id)
+    assert events[1]["reason"] == "Fin de remplacement."
+
+    duplicate_revoke = client_admin.post(
+        "/teacher-assignments/revoke",
+        json={
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(class_id),
+            "subject_id": str(subject_id),
+            "academic_year_id": str(year_id),
+            "reason": "Deuxième tentative.",
+        },
+    )
+    assert duplicate_revoke.status_code == 404
+
+    reassigned = client_admin.post(
+        "/teacher-assignments",
+        json={
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(class_id),
+            "subject_id": str(subject_id),
+            "academic_year_id": str(year_id),
+        },
+    )
+    assert reassigned.status_code == 201, reassigned.text
+    assert len(client_admin.get(
+        f"/teacher-assignments?teacher_user_id={teacher.id}"
+    ).json()) == 1
+
+    with container._database.connect() as connection:
+        event_types = connection.execute(
+            """
+            SELECT event_type FROM teacher_assignment_events
+            WHERE tenant_id = ? AND teacher_user_id = ?
+            ORDER BY occurred_at, event_id
+            """,
+            (str(TEST_TENANT_ID), str(teacher.id)),
+        ).fetchall()
+    assert [event["event_type"] for event in event_types] == [
+        "ASSIGNED", "REVOKED", "ASSIGNED"
+    ]
+
+
+def test_only_admin_and_direction_can_revoke_teacher_assignment():
+    for role in ("TEACHER", "PROF", "STUDENT", "PARENT"):
+        client, container, _ = _make_client(role=role)
+        year_id, class_id, subject_id = _seed_academic_fixtures(container)
+        teacher = _create_teacher_user(container)
+        response = client.post(
+            "/teacher-assignments/revoke",
+            json={
+                "teacher_user_id": str(teacher.id),
+                "academic_class_id": str(class_id),
+                "subject_id": str(subject_id),
+                "academic_year_id": str(year_id),
+                "reason": "Révocation non autorisée.",
+            },
+        )
+        assert response.status_code == 403, f"{role}: {response.status_code}"

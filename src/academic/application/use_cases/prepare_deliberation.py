@@ -3,7 +3,7 @@ from uuid import UUID
 from src.academic.application.interfaces.student_academic_record_repository import (
     StudentAcademicRecordRepository,
 )
-from src.academic.domain.entities.deliberation import Deliberation
+from src.academic.domain.entities.deliberation import Deliberation, DeliberationStatus
 from src.academic.domain.entities.student_academic_record import AcademicRecordStatus
 from src.academic.domain.services.deliberation_engine import DeliberationEngine
 from src.academic.domain.policies.academic_policy import AcademicPolicy
@@ -49,6 +49,18 @@ class PrepareDeliberation:
         else:
             average = record.general_average
             failed_subjects = record.failed_subjects
+
+        if self._deliberations is not None:
+            existing = self._deliberations.find_for_record(
+                tenant_id, student_id, academic_period_id, record.version
+            )
+            if existing is not None:
+                if existing.status is DeliberationStatus.REJECTED:
+                    raise ValueError(
+                        "La deliberation de cette version du dossier a ete rejetee; "
+                        "corrigez le dossier pour en produire une nouvelle version."
+                    )
+                return existing
 
         result = self._engine.deliberate(
             student_id=record.student_id,

@@ -6,7 +6,7 @@ from src.academic.application.dto.student_summary import StudentSummary
 from src.academic.application.interfaces.student_repository import (
     StudentRepository,
 )
-from src.academic.domain.entities.student import Student
+from src.academic.domain.entities.student import Student, StudentStatus
 from src.infrastructure.persistence.database import SQLiteDatabase
 from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
     SQLiteLifecycleAuditRepository,
@@ -194,3 +194,63 @@ class SQLiteStudentRepository(StudentRepository):
                 if "registration_number" in str(exc).lower() or "uq_students_tenant_registration_number" in str(exc).lower():
                     raise ValueError("Le matricule scolaire est deja attribue dans cet etablissement.") from exc
                 raise
+
+    def get_entity_by_id_and_tenant(
+        self,
+        student_id: UUID,
+        tenant_id: UUID,
+    ) -> Student | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT id, tenant_id, first_name, last_name, email, phone,
+                       registration_number, active, lifecycle_status
+                FROM students
+                WHERE id = ? AND tenant_id = ?
+                """,
+                (str(student_id), str(tenant_id)),
+            ).fetchone()
+        if row is None:
+            return None
+        status = StudentStatus(row["lifecycle_status"])
+        if not row["active"] and status is StudentStatus.ENROLLED:
+            status = StudentStatus.SUSPENDED
+        return Student(
+            id=UUID(row["id"]),
+            tenant_id=UUID(row["tenant_id"]),
+            first_name=row["first_name"],
+            last_name=row["last_name"],
+            email=row["email"],
+            phone=row["phone"],
+            registration_number=row["registration_number"],
+            active=status is StudentStatus.ENROLLED,
+            status=status,
+        )
+
+    def update_status(self, student: Student) -> Student:
+        lifecycle_status = student.status
+        if lifecycle_status is None:
+            raise RuntimeError("Le statut de l'élève n'a pas été initialisé.")
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                """
+                UPDATE students
+                SET active = ?, lifecycle_status = ?
+                WHERE id = ? AND tenant_id = ?
+                """,
+                (
+                    int(student.active),
+                    lifecycle_status.value,
+                    str(student.id),
+                    str(student.tenant_id),
+                ),
+            )
+            if cursor.rowcount == 0:
+                raise LookupError("Eleve introuvable.")
+            if student.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(
+                    student.lifecycle_event,
+                    connection,
+                )
+        return student

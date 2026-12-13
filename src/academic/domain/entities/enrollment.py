@@ -15,6 +15,7 @@ class EnrollmentStatus(str, Enum):
     """Status of a student's enrollment."""
     ACTIVE = "ACTIVE"
     TRANSFERRED = "TRANSFERRED"
+    INTERNAL_TRANSFER = "INTERNAL_TRANSFER"
     GRADUATED = "GRADUATED"
     WITHDRAWN = "WITHDRAWN"
 
@@ -34,6 +35,7 @@ class Enrollment:
     - A student can have multiple enrollments (for different academic years)
     - A student can have only ONE ACTIVE enrollment per academic year
     - TRANSFERRED enrollments must have provenance information
+    - INTERNAL_TRANSFER records a class change within the same establishment
     - end_date must be >= enrollment_date
     """
     id: UUID
@@ -87,7 +89,7 @@ class Enrollment:
             if not self.previous_establishment:
                 raise ValueError(
                     "La provenance de l'etablissement precedent est obligatoire "
-                    "pour un transfert (D12)."
+                    "pour un transfert interetablissements (D12)."
                 )
 
     @property

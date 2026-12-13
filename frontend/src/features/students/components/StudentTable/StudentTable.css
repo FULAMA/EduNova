@@ -1,4 +1,4 @@
-﻿.student-table {
+.student-table {
   min-width: 0;
 
   background: var(--color-surface);
@@ -128,3 +128,10 @@
   }
 }
 
+/* EduNova UI refresh */
+.student-table { overflow: hidden; border-radius: 15px; box-shadow: var(--shadow-sm); }
+.student-table table { font-size: 13px; }
+.student-table th, .student-table td { padding: 14px 16px; }
+.student-table th { background: #F3F7F8; color: #5E7179; font-size: 10px; letter-spacing: .07em; }
+.student-table tbody tr:hover { background: #F7FAFB; }
+.student-table__status { min-height: 26px; padding-inline: 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }

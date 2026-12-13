@@ -69,6 +69,7 @@ from src.presentation.api.dependencies import (
     get_list_eligible_student_subjects_use_case,
     get_prepare_deliberation_use_case,
     get_validate_deliberation_use_case,
+    get_reject_deliberation_use_case,
     get_student_academic_record_repository,
 )
 from src.presentation.api.schemas.create_academic_record_request import (
@@ -81,6 +82,7 @@ from src.academic.application.use_cases.list_eligible_student_periods import Lis
 from src.academic.application.use_cases.list_eligible_student_subjects import ListEligibleStudentSubjects
 from src.academic.application.use_cases.prepare_deliberation import PrepareDeliberation
 from src.academic.application.use_cases.validate_deliberation import ValidateDeliberation
+from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
 from src.academic.application.exceptions import DeliberationConcurrencyError
 from src.academic.application.interfaces.student_academic_record_repository import StudentAcademicRecordRepository
 
@@ -257,6 +259,60 @@ def validate_deliberation(
     return DeliberationResponse(
         student_id=result.student_id,
         academic_period_id=validated_period_id,
+        record_version=result.record_version or 0,
+        average=result.average,
+        failed_subjects=result.failed_subjects,
+        decision=result.decision.value,
+        deliberation_id=result.id,
+        deliberation_status=result.status,
+        deliberation_version=result.version,
+    )
+
+
+class RejectDeliberationRequest(BaseModel):
+    expected_version: int = Field(ge=1)
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@router.post(
+    "/deliberations/{deliberation_id}/reject",
+    response_model=DeliberationResponse,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def reject_deliberation(
+    deliberation_id: UUID,
+    data: RejectDeliberationRequest,
+    use_case: RejectDeliberation = Depends(get_reject_deliberation_use_case),
+    tenant_context: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
+) -> DeliberationResponse:
+    try:
+        result = use_case.execute(
+            tenant_context.tenant_id,
+            deliberation_id,
+            data.expected_version,
+            current_user.id,
+            data.reason,
+            actor_role,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except DeliberationConcurrencyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        status_code = (
+            status.HTTP_404_NOT_FOUND
+            if str(exc) == "Délibération introuvable."
+            else status.HTTP_400_BAD_REQUEST
+        )
+        raise HTTPException(status_code=status_code, detail=str(exc)) from exc
+    rejected_period_id = result.academic_period_id
+    if rejected_period_id is None:
+        raise HTTPException(status_code=500, detail="La période de délibération est manquante.")
+    return DeliberationResponse(
+        student_id=result.student_id,
+        academic_period_id=rejected_period_id,
         record_version=result.record_version or 0,
         average=result.average,
         failed_subjects=result.failed_subjects,

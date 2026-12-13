@@ -48,3 +48,28 @@ Conformément aux règles strictes d'intervention :
 ### 3.3 Vérification sur Copie Temporaire de Base Historique (`edunova.db`)
 - Un essai d'upgrade a été exécuté sur une copie temporaire isolée de `edunova.db` (passant de la version **`046`** à **`051`**, soit les 51 migrations appliquées).
 - **Résultat observé** : passage `046 -> 051` réussi sans perte de données et `PRAGMA foreign_key_check` = **`0` erreur**.
+
+---
+
+## 4. Mise à jour 2025-12-09 — Contrôle PHASE C (`feat/stabilization-phase-b`)
+
+Contrôle exécuté sur une base SQLite **temporaire isolée** (`tempfile`, supprimée après contrôle) ; `edunova.db` et `edunova_dev.db` n'ont pas été touchées.
+
+| Contrôle | Résultat |
+|---|---|
+| Migrations appliquées sur base vide | **55 / 55** (`001` → `055`), chaîne complète sans erreur |
+| Continuité des versions (`001`..`055` sans trou) | OK |
+| Dernière version | `055` — `migration_055_communications.py` (annonces) |
+| `PRAGMA integrity_check` | `ok` |
+| `PRAGMA foreign_key_check` | **0 violation** (45 tables) |
+| Idempotence (second passage complet du `MigrationRunner`) | OK — aucun changement de `schema_migrations` |
+| Index sondés | `announcements` (2), `attendance_records` (3), `students` (4), `schema_migrations` (1) |
+
+Nouvelles migrations depuis l'audit précédent (51) :
+
+| Version | Contenu | Provenance |
+|---|---|---|
+| `052` | `migration_052_teacher_assignment_lifecycle.py` — cycle de vie affectations enseignants | Travaux post-consolidation `main` |
+| `053` | `migration_053_enrollments_active_index.py` — index inscriptions actives | Travaux post-consolidation `main` |
+| `054` | `migration_054_enrollment_internal_transfer.py` — transferts internes atomiques | Travaux post-consolidation `main` |
+| `055` | `migration_055_communications.py` — table `announcements` (audiences, statuts DRAFT/PUBLISHED/ARCHIVED) | DM communications (`466b7d4`) |

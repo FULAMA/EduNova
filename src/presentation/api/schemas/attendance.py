@@ -52,3 +52,19 @@ class AttendanceStatisticsResponse(BaseModel):
     unjustified_absences: int
     lates: int
     attendance_rate: float | None
+
+
+class BulkAttendanceEntryInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    student_id: UUID
+    status: AttendanceStatus
+    justified: bool = False
+
+
+class BulkAttendanceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    academic_class_id: UUID
+    academic_year_id: UUID
+    academic_period_id: UUID
+    attendance_date: date
+    entries: list[BulkAttendanceEntryInput]

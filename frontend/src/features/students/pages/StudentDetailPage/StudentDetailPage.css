@@ -343,3 +343,22 @@
   .student-detail-page__results-table caption { padding-right: var(--space-4); padding-left: var(--space-4); }
   .student-detail-page__result-form { margin-right: var(--space-4); margin-left: var(--space-4); }
 }
+
+/* EduNova UI refresh */
+.student-detail-page { max-width: 1280px; margin-inline: auto; gap: clamp(24px, 3vw, 36px); }
+.student-detail-page__header { align-items: flex-end; }
+.student-detail-page__title { font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
+.student-detail-page__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; }
+.student-detail-page__card { overflow: hidden; border-radius: 15px; box-shadow: var(--shadow-sm); }
+.student-detail-page__card-header { padding: 20px 22px; }
+.student-detail-page__card-header h2 { font-size: 16px; font-weight: 750; }
+.student-detail-page__info-item { padding: 18px 22px; }
+.student-detail-page__info-item dt, .student-detail-page__summary-grid dt { font-size: 10px; letter-spacing: .07em; }
+.student-detail-page__summary-grid > div { border: 1px solid var(--color-border); border-radius: 11px; }
+.student-detail-page__results-table { font-size: 13px; }
+.student-detail-page__results-table th { font-size: 10px; letter-spacing: .06em; }
+.student-detail-page__result-form { border: 1px solid var(--color-border); border-radius: 11px; }
+.student-detail-page__result-form input, .student-detail-page__result-form select { border-radius: 9px; }
+.student-detail-page__result-form button, .student-detail-page__retry { min-height: 42px; border-radius: 9px; }
+.student-detail-page__period-picker select { border-radius: 9px; }
+@media (max-width: 767px) { .student-detail-page__header { align-items: flex-start; flex-direction: column; } .student-detail-page__card-header { padding: 16px; } }
