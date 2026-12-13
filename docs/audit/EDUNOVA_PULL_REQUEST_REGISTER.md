@@ -84,3 +84,13 @@ Vérifié par `git rev-list --count main..origin/<branche>` = 0 (ou contenu abso
 ### 3.3 Rappel
 
 Aucune PR ne sera clôturée ni fusionnée automatiquement : les statuts ci-dessus sont des recommandations soumises à validation humaine. Aucun push direct sur `main` n'a été effectué.
+
+---
+
+## 4. Mise à jour — PR de correction ouverte (`fix/deliberation-idempotence`)
+
+| PR | Objectif | Branche | Dépendances | Risques | Tests | Décision | État |
+|---|---|---|---|---|---|---|---|
+| #36 | Idempotence de la préparation de délibération (le 2e appel `GET .../deliberation` renvoyait 500 par violation UNIQUE) | `fix/deliberation-idempotence` (`a71697d`) | Aucune (correctif autonome, sans migration) | Faible — retour de l'existant au lieu d'un doublon ; refus explicite si `REJECTED` ; nouvelle délibération si nouvelle version du dossier | 7/7 unitaires (3 nouveaux) · 119 integration/unitaires academic · MyPy 0 · Ruff 0 · Bandit 0 · CI `edunova-check` **verte** (run 49131889736) | ACCEPTABLE — prête pour revue humaine | Ouverte, en attente de fusion manuelle |
+
+Découverte : anomalie identifiée pendant la validation de bout en bout des portails (peuplement de démonstration), documentée dans `EDUNOVA_TECHNICAL_AUDIT.md` §5.

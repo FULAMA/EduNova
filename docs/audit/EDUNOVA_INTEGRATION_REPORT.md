@@ -67,3 +67,15 @@
 - **État de la CI** : dernier run `origin/main` success ; CI de la branche à déclencher par push de branche (jamais de push direct `main`).
 - **Risques résiduels** : rate limiter en mémoire (non persistant) ; artefacts générés `frontend/styled-system/` non committés ; PR #22 delta résiduel non arbitré.
 - **Prochaines actions** : validation humaine puis (1) push de `feat/stabilization-phase-b` + PR de consolidation vers `main` ; (2) clôture des PR supersédées ; (3) arbitrage PR #22 ; (4) évaluation du prototype #21 hors chemin critique.
+
+---
+
+## 3. Mise à jour — Correctif idempotence délibération (PR #36)
+
+- **Contexte** : découverte pendant la validation de bout en bout des portails (peuplement de démonstration sur `edunova_test.db`).
+- **Problème découvert** : `GET /academic-records/{sid}/{pid}/deliberation` renvoyait 500 au second appel (`sqlite3.IntegrityError` — UNIQUE sur `academic_deliberations`), faute de gestion d'idempotence dans `PrepareDeliberation`.
+- **Correction réalisée** : commit `a71697d` sur `fix/deliberation-idempotence` — retour de la délibération existante pour la même version de dossier, `ValueError` explicite si rejetée, nouvelle délibération si nouvelle version du dossier ; nouvelle méthode de contrat `DeliberationRepository.find_for_record` + implémentation SQLite ; 3 tests unitaires nouveaux. 5 fichiers, +144/−1.
+- **Résultats des tests** : 7/7 unitaires prepare_deliberation · 119 tests unitaires+intégration academic · MyPy 0 (472 fichiers) · Ruff 0 · Bandit 0 · vérification réelle sur `ApplicationContainer(':memory:')` (double appel → même délibération).
+- **État de la CI** : PR #36 `edunova-check` **verte** (run 49131889736, 4 min 26 s). PR de consolidation #35 également verte (run 48956101114).
+- **Risques résiduels** : inchangés (cf. §2) ; le serveur local de démonstration (port 8017) tourne encore sur le code antérieur au correctif — redémarrage nécessaire pour le tester en direct.
+- **Prochaines actions** (validation humaine requise) : (1) revue + fusion PR #36 ; (2) fusion PR #35 ; (3) clôture des 19 PR supersédées ; (4) arbitrage PR #22 ; (5) prototype #21 conservé séparément.
