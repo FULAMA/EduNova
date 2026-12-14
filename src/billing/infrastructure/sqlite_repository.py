@@ -861,7 +861,7 @@ class SQLiteBillingRepository:
                     actor_id=actor_id,
                     actor_role=actor_role,
                     allowed_roles=frozenset(
-                        {"ADMIN", "DIRECTION", "ACCOUNTANT", "CASHIER"}
+                        {"ADMIN", "DIRECTION", "ACCOUNTANT"}
                     ),
                     reason=reason,
                     reason_required=True,

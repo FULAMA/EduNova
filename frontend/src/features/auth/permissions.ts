@@ -39,6 +39,18 @@ export function canManageFeeCatalog(role: string | undefined): boolean {
   return role !== undefined && FEE_CATALOG_MANAGERS.includes(role)
 }
 
+// Miroir de FINANCE_ENTRY_ROLES (backend) : création de charges, correction et annulation
+// de paiements. CASHIER encaisse mais ne crée ni frais ni contre-écriture.
+const FINANCE_ENTRY_MANAGERS: readonly string[] = ['ADMIN', 'DIRECTION', 'ACCOUNTANT']
+
+export function canCreateCharges(role: string | undefined): boolean {
+  return role !== undefined && FINANCE_ENTRY_MANAGERS.includes(role)
+}
+
+export function canCorrectPayments(role: string | undefined): boolean {
+  return role !== undefined && FINANCE_ENTRY_MANAGERS.includes(role)
+}
+
 export function canManageStudents(role: string | undefined): boolean {
   return role !== undefined && STUDENT_DIRECTORY_ROLES.includes(role as never)
 }

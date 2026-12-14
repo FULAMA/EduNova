@@ -125,7 +125,7 @@ def test_record_arrear_reminder_rejects_invalid_channel():
 
 
 def test_record_arrear_reminder_rejects_fully_paid_charge():
-    client, _, student_id = _make_client(role="CASHIER")
+    client, _, student_id = _make_client(role="ACCOUNTANT")
     charge = _create_charge(client, student_id, amount="100.00", currency="USD")
     charge_id = charge["id"]
 

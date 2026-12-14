@@ -159,6 +159,7 @@ from src.academic.application.use_cases.reject_deliberation import RejectDeliber
 from src.infrastructure.repositories.sqlite_enrollment_repository import SQLiteEnrollmentRepository
 from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import SQLiteLifecycleAuditRepository
 from src.tenancy.application.use_cases.manage_membership_lifecycle import (
+    AssignMembershipRole,
     ChangeMembershipStatus,
     ListTenantMemberships,
 )
@@ -1032,6 +1033,9 @@ class ApplicationContainer:
 
     def change_membership_status(self) -> ChangeMembershipStatus:
         return ChangeMembershipStatus(self._membership_repository())
+
+    def assign_membership_role(self) -> AssignMembershipRole:
+        return AssignMembershipRole(self._membership_repository())
 
     def _announcement_repository(self) -> SQLiteAnnouncementRepository:
         return SQLiteAnnouncementRepository(self._database)

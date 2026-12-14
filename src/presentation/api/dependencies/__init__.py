@@ -141,6 +141,7 @@ from src.academic.application.use_cases.enroll_student import (
 from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
 from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import SQLiteLifecycleAuditRepository
 from src.tenancy.application.use_cases.manage_membership_lifecycle import (
+    AssignMembershipRole,
     ChangeMembershipStatus,
     ListTenantMemberships,
 )
@@ -523,6 +524,10 @@ def get_list_tenant_memberships_use_case() -> ListTenantMemberships:
 
 def get_change_membership_status_use_case() -> ChangeMembershipStatus:
     return get_container().change_membership_status()
+
+
+def get_assign_membership_role_use_case() -> AssignMembershipRole:
+    return get_container().assign_membership_role()
 
 
 def get_create_announcement_use_case() -> CreateAnnouncement:

@@ -16,6 +16,33 @@ class ListTenantMemberships:
         return self._repository.find_by_tenant(tenant_id)
 
 
+class AssignMembershipRole:
+    """Assign a financial role (ACCOUNTANT/CASHIER) to a tenant membership.
+
+    Tenant scoping and privilege rules are enforced in the domain entity;
+    the use case adds the explicit tenant ownership check (DM-005).
+    """
+
+    def __init__(self, repository: MembershipRepository):
+        self._repository = repository
+
+    def execute(
+        self,
+        tenant_id: UUID,
+        membership_id: UUID,
+        new_role: str,
+        actor_id: UUID,
+        actor_role: str,
+        reason: str | None = None,
+    ) -> Membership:
+        membership = self._repository.find_by_id(membership_id)
+        if membership is None or membership.tenant_id != tenant_id:
+            raise LookupError("Membership introuvable dans cet etablissement.")
+        updated = membership.assign_role(actor_id, actor_role, new_role, reason)
+        self._repository.save(updated)
+        return updated
+
+
 class ChangeMembershipStatus:
     """Execute audited tenant membership transitions with self-lockout protection."""
 

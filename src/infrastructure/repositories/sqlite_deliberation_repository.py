@@ -1,3 +1,5 @@
+import sqlite3
+import time
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
@@ -14,11 +16,36 @@ from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import (
 )
 
 
+_SAVE_MAX_ATTEMPTS = 3
+_SAVE_RETRY_DELAY_SECONDS = 0.05
+
+
 class SQLiteDeliberationRepository(DeliberationRepository):
     def __init__(self, database: SQLiteDatabase):
         self._database = database
 
     def save(self, deliberation: Deliberation) -> Deliberation:
+        last_error: sqlite3.Error | None = None
+        for attempt in range(1, _SAVE_MAX_ATTEMPTS + 1):
+            try:
+                return self._insert(deliberation)
+            except sqlite3.IntegrityError as exc:
+                if not self._is_expected_unique_conflict(exc):
+                    raise
+                existing = self._find_conflicting_existing(deliberation)
+                if existing is not None:
+                    return existing
+                last_error = exc
+            except sqlite3.OperationalError as exc:
+                if not self._is_transient_lock(exc):
+                    raise
+                last_error = exc
+            if attempt < _SAVE_MAX_ATTEMPTS:
+                time.sleep(_SAVE_RETRY_DELAY_SECONDS * attempt)
+        assert last_error is not None
+        raise last_error
+
+    def _insert(self, deliberation: Deliberation) -> Deliberation:
         now = deliberation.created_at or datetime.now().astimezone()
         saved = Deliberation(
             student_id=deliberation.student_id, average=deliberation.average,
@@ -58,6 +85,48 @@ class SQLiteDeliberationRepository(DeliberationRepository):
                     connection,
                 )
         return saved
+
+    @staticmethod
+    def _is_expected_unique_conflict(exc: sqlite3.IntegrityError) -> bool:
+        code = getattr(exc, "sqlite_errorcode", None)
+        if code is not None and (code & 0xFF) != sqlite3.SQLITE_CONSTRAINT:
+            return False
+        message = str(exc)
+        return (
+            "UNIQUE constraint failed" in message
+            and "academic_deliberations." in message
+        )
+
+    @staticmethod
+    def _is_transient_lock(exc: sqlite3.OperationalError) -> bool:
+        code = getattr(exc, "sqlite_errorcode", None)
+        if code is not None and (code & 0xFF) in (
+            sqlite3.SQLITE_BUSY,
+            sqlite3.SQLITE_LOCKED,
+        ):
+            return True
+        message = str(exc).lower()
+        return "database is locked" in message or "database table is locked" in message
+
+    def _find_conflicting_existing(self, deliberation: Deliberation) -> Deliberation | None:
+        if deliberation.record_version is None:
+            return None
+        existing = self.find_for_record(
+            deliberation.tenant_id,
+            deliberation.student_id,
+            deliberation.academic_period_id,
+            deliberation.record_version,
+        )
+        if existing is None:
+            return None
+        if (
+            existing.tenant_id != deliberation.tenant_id
+            or existing.student_id != deliberation.student_id
+            or existing.academic_period_id != deliberation.academic_period_id
+            or existing.record_version != deliberation.record_version
+        ):
+            return None
+        return existing
 
     def find_by_id(self, deliberation_id, tenant_id):
         with self._database.connect() as connection:

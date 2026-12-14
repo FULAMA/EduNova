@@ -127,6 +127,7 @@ from src.presentation.api.dependencies import (
     get_change_enrollment_status_use_case,
     get_list_student_enrollments_use_case,
     get_reject_deliberation_use_case,
+    get_assign_membership_role_use_case,
     get_list_tenant_memberships_use_case,
     get_change_membership_status_use_case,
 )
@@ -496,6 +497,7 @@ def create_app(
     app.dependency_overrides[get_reject_deliberation_use_case] = container.reject_deliberation
     app.dependency_overrides[get_list_tenant_memberships_use_case] = container.list_tenant_memberships
     app.dependency_overrides[get_change_membership_status_use_case] = container.change_membership_status
+    app.dependency_overrides[get_assign_membership_role_use_case] = container.assign_membership_role
     app.include_router(school_profile_router)
     app.include_router(audit_router)
     app.include_router(enrollments_router)

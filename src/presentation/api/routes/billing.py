@@ -9,6 +9,7 @@ from src.presentation.api.dependencies.auth import (
     get_active_membership_role,
     get_current_user,
     get_tenant_context,
+    require_finance_entry_role,
     require_finance_manager_role,
     require_finance_role,
     require_role,
@@ -41,6 +42,7 @@ from src.identity.application.dto.authenticated_user import AuthenticatedUser
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
 _finance = [Depends(require_finance_role())]
+_finance_entry = [Depends(require_finance_entry_role())]
 
 
 def _charge_response(charge) -> ChargeResponse:
@@ -79,7 +81,7 @@ def _fee_assignment_response(item) -> FeeAssignmentResponse:
                                  created_by=item.created_by, created_at=item.created_at)
 
 
-@router.post("/charges", response_model=ChargeResponse, status_code=status.HTTP_201_CREATED, dependencies=_finance)
+@router.post("/charges", response_model=ChargeResponse, status_code=status.HTTP_201_CREATED, dependencies=_finance_entry)
 def create_charge(data: ChargeCreateRequest, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context)):
     try:
         return _charge_response(service.create_charge(tenant.tenant_id, data.student_id, data.description, data.amount, data.currency, data.due_date))
@@ -351,7 +353,7 @@ def assign_fee_type_to_class(
         raise HTTPException(status_code=409 if "publie" in str(exc) or "cible" in str(exc) else 400, detail=str(exc)) from exc
 
 
-@router.post("/payments/{payment_id}/correction", response_model=CounterEntryResponse, dependencies=_finance)
+@router.post("/payments/{payment_id}/correction", response_model=CounterEntryResponse, dependencies=_finance_entry)
 def correct_payment(data: PaymentCorrectionRequest, payment_id: UUID, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context), current_user: AuthenticatedUser = Depends(get_current_user), actor_role: str = Depends(get_active_membership_role)):
     try:
         entry = service.reverse_payment(
@@ -360,6 +362,8 @@ def correct_payment(data: PaymentCorrectionRequest, payment_id: UUID, service: B
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Paiement introuvable dans cet etablissement.") from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return CounterEntryResponse(id=entry.id, original_payment_id=entry.original_payment_id, amount=entry.amount.amount, currency=entry.amount.currency, reason=entry.reason, recorded_by=entry.recorded_by, recorded_at=entry.recorded_at)

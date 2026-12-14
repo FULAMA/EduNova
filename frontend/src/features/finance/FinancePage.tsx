@@ -6,7 +6,7 @@ import { Badge } from '../../shared/components/Badge/Badge'
 import { saveBlob } from '../../shared/utils/download'
 import { formatDate, formatDateTime, formatMoney } from '../../shared/utils/format'
 import { useCurrentUser } from '../auth/components/useCurrentUser'
-import { canManageFeeCatalog } from '../auth/permissions'
+import { canCorrectPayments, canCreateCharges, canManageFeeCatalog } from '../auth/permissions'
 import { listStudents } from '../students/services/student.service'
 import type { Student } from '../students/types/student.types'
 import FeeCatalogPanel from './FeeCatalogPanel'
@@ -35,6 +35,8 @@ function newIdempotencyKey(): string {
 export default function FinancePage() {
   const user = useCurrentUser()
   const canManage = canManageFeeCatalog(user.role)
+  const canEnterCharges = canCreateCharges(user.role)
+  const canCorrect = canCorrectPayments(user.role)
 
   const [students, setStudents] = useState<Student[]>([])
   const [studentsError, setStudentsError] = useState('')
@@ -248,27 +250,37 @@ export default function FinancePage() {
               </div>
             )}
 
-            <form className="finance-form" aria-label="Ajouter des frais" onSubmit={submitCharge}>
-              <label className="finance-field finance-field--wide">Description
-                <input required maxLength={200} value={chargeDescription} onChange={(event) => setChargeDescription(event.target.value)} />
-              </label>
-              <label className="finance-field">Montant
-                <input required type="number" min="0.01" step="0.01" value={chargeAmount} onChange={(event) => setChargeAmount(event.target.value)} />
-              </label>
-              <label className="finance-field">Devise
-                <select value={chargeCurrency} onChange={(event) => setChargeCurrency(event.target.value as Currency)}>
-                  <option value="USD">USD</option>
-                  <option value="CDF">CDF</option>
-                </select>
-              </label>
-              <button type="submit" className="finance-button" disabled={busy}>Ajouter les frais</button>
-            </form>
+            {canEnterCharges ? (
+              <form className="finance-form" aria-label="Ajouter des frais" onSubmit={submitCharge}>
+                <label className="finance-field finance-field--wide">Description
+                  <input required maxLength={200} value={chargeDescription} onChange={(event) => setChargeDescription(event.target.value)} />
+                </label>
+                <label className="finance-field">Montant
+                  <input required type="number" min="0.01" step="0.01" value={chargeAmount} onChange={(event) => setChargeAmount(event.target.value)} />
+                </label>
+                <label className="finance-field">Devise
+                  <select value={chargeCurrency} onChange={(event) => setChargeCurrency(event.target.value as Currency)}>
+                    <option value="USD">USD</option>
+                    <option value="CDF">CDF</option>
+                  </select>
+                </label>
+                <button type="submit" className="finance-button" disabled={busy}>Ajouter les frais</button>
+              </form>
+            ) : (
+              <p className="finance-empty" role="status">
+                La création de frais est réservée aux profils de gestion financière (administration, direction, comptabilité).
+              </p>
+            )}
           </section>
 
           <section className="finance-card" aria-labelledby="finance-payment-title">
             <h2 id="finance-payment-title">Enregistrer un paiement</h2>
             {summary.charges.length === 0 ? (
-              <p className="finance-empty" role="status">Ajoutez d’abord des frais pour cet élève.</p>
+              <p className="finance-empty" role="status">
+                {canEnterCharges
+                  ? 'Ajoutez d’abord des frais pour cet élève.'
+                  : 'Aucun frais ouvert pour cet élève : la création de frais est réservée aux profils de gestion financière.'}
+              </p>
             ) : (
               <form className="finance-form" aria-label="Enregistrer un paiement" onSubmit={submitPayment}>
                 <label className="finance-field finance-field--wide">Frais à payer
@@ -350,7 +362,11 @@ export default function FinancePage() {
             <p className="finance-card__hint">
               Une correction enregistre une contre-écriture tracée avec son motif. Le paiement n’est jamais modifié.
             </p>
-            {correctablePayments.length === 0 ? (
+            {!canCorrect ? (
+              <p className="finance-empty" role="status">
+                La correction des paiements est réservée aux profils de gestion financière (administration, direction, comptabilité).
+              </p>
+            ) : correctablePayments.length === 0 ? (
               <p className="finance-empty" role="status">Aucun paiement à corriger.</p>
             ) : (
               <form

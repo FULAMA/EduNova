@@ -116,7 +116,7 @@ def test_list_payments_rejects_unauthorized_role():
 
 
 def test_list_arrears_detects_overdue_partial_payments():
-    client, _, student_id = make_client(role="CASHIER")
+    client, _, student_id = make_client(role="ACCOUNTANT")
     past = (date.today() - timedelta(days=5)).isoformat()
     charge = client.post(
         "/billing/charges",

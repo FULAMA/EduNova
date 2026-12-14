@@ -146,6 +146,39 @@ class Membership:
             occurred_at=occurred_at,
         )
 
+    def assign_role(
+        self,
+        actor_id: UUID,
+        actor_role: str,
+        new_role: str,
+        reason: str | None = None,
+        *,
+        occurred_at: datetime | None = None,
+    ) -> "Membership":
+        current = self.status
+        if current is None:
+            raise RuntimeError("Le statut de membership n'a pas été initialisé.")
+        if self.user_id == actor_id:
+            raise ValueError("Un utilisateur ne peut pas modifier son propre role.")
+        target = MembershipRole.parse(new_role)
+        if target not in (MembershipRole.ACCOUNTANT, MembershipRole.CASHIER):
+            raise ValueError(
+                "Seuls les roles ACCOUNTANT et CASHIER peuvent etre attribues."
+            )
+        event = create_lifecycle_event(
+            aggregate_type="MEMBERSHIP",
+            aggregate_id=self.id,
+            tenant_id=self.tenant_id,
+            from_status=f"ROLE:{MembershipRole(self.role).value}",
+            to_status=f"ROLE:{target.value}",
+            actor_id=actor_id,
+            actor_role=actor_role,
+            allowed_roles=frozenset({"ADMIN", "DIRECTION"}),
+            reason=reason,
+            occurred_at=occurred_at,
+        )
+        return replace(self, role=target, lifecycle_event=event)
+
     def _transition(
         self,
         target: MembershipStatus,

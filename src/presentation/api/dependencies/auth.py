@@ -19,6 +19,7 @@ from src.identity.application.dto.authenticated_user import AuthenticatedUser
 
 
 FINANCE_ROLES = ("ADMIN", "DIRECTION", "ACCOUNTANT", "CASHIER")
+FINANCE_ENTRY_ROLES = ("ADMIN", "DIRECTION", "ACCOUNTANT")
 FINANCE_MANAGEMENT_ROLES = ("ADMIN", "DIRECTION")
 
 
@@ -173,6 +174,10 @@ def require_role(*allowed_roles: str):
 
 def require_finance_role():
     return require_role(*FINANCE_ROLES)
+
+
+def require_finance_entry_role():
+    return require_role(*FINANCE_ENTRY_ROLES)
 
 
 def require_finance_manager_role():

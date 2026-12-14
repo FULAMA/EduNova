@@ -20,6 +20,9 @@ class SQLiteDatabase:
                 self._connection.execute(
                     "PRAGMA foreign_keys = ON"
                 )
+                self._connection.execute(
+                    "PRAGMA busy_timeout = 5000"
+                )
 
             return self._connection
 
@@ -27,6 +30,9 @@ class SQLiteDatabase:
         connection.row_factory = sqlite3.Row
         connection.execute(
             "PRAGMA foreign_keys = ON"
+        )
+        connection.execute(
+            "PRAGMA busy_timeout = 5000"
         )
 
         return connection
