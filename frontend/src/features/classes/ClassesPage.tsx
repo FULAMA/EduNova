@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 
 import { ApiError } from '../../shared/api/client'
@@ -52,12 +52,12 @@ export default function ClassesPage() {
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState(false)
   const [notice, setNotice] = useState('')
-  const { register, handleSubmit, setValue, reset, getValues, watch, formState: { errors, isSubmitting } } = useForm<AssignmentFormValues, unknown, z.output<typeof assignmentSchema>>({
+  const { control, register, handleSubmit, setValue, reset, getValues, formState: { errors, isSubmitting } } = useForm<AssignmentFormValues, unknown, z.output<typeof assignmentSchema>>({
     resolver: zodResolver(assignmentSchema),
     defaultValues: { classId: '', subjectId: '', coefficient: '1' },
   })
-  const selectedClassId = watch('classId')
-  const selectedSubjectId = watch('subjectId')
+  const selectedClassId = useWatch({ control, name: 'classId', defaultValue: '' })
+  const selectedSubjectId = useWatch({ control, name: 'subjectId', defaultValue: '' })
 
   const load = useCallback(async () => {
     setLoading(true)

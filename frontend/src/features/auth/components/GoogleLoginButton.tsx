@@ -70,8 +70,23 @@ export function GoogleLoginButton({
   }, [])
 
   useEffect(() => {
-    if (clientId) void refreshNonce()
-  }, [attempt, clientId, refreshNonce])
+    if (!clientId) return
+
+    let active = true
+    void issueGoogleNonce()
+      .then((nextNonce) => {
+        if (!active) return
+        setNonce(nextNonce)
+        setStatus('ready')
+      })
+      .catch(() => {
+        if (active) setStatus('error')
+      })
+
+    return () => {
+      active = false
+    }
+  }, [attempt, clientId])
 
   useEffect(() => {
     if (!clientId || !nonce || !buttonRef.current) {
@@ -122,7 +137,7 @@ export function GoogleLoginButton({
     script.onload = render
     script.onerror = () => setStatus('error')
     document.head.appendChild(script)
-  }, [clientId, nonce, onCredential])
+  }, [clientId, nonce, onCredential, refreshNonce])
 
   useEffect(() => () => {
     if (cancelTimerRef.current !== undefined) {
@@ -163,7 +178,7 @@ export function GoogleLoginButton({
     return (
       <div>
         <p role="alert">La connexion Google est momentanément indisponible.</p>
-        <button type="button" onClick={() => setAttempt((value) => value + 1)}>
+        <button type="button" onClick={() => { setStatus('loading'); setAttempt((value) => value + 1) }}>
           Réessayer
         </button>
       </div>

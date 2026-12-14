@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react'
+import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -20,15 +20,13 @@ function renderAs(role: string): HTMLDivElement {
   const user = { role } as unknown as AuthenticatedUser
   act(() => {
     root?.render(
-      createElement(
-        MemoryRouter,
-        null,
-        createElement(
-          CurrentUserContext.Provider,
-          { value: user },
-          createElement(RequireRole, { module: 'students', children: createElement('p', null, 'Contenu protégé') }),
-        ),
-      ),
+      <MemoryRouter>
+        <CurrentUserContext.Provider value={user}>
+          <RequireRole module="students">
+            <p>Contenu protégé</p>
+          </RequireRole>
+        </CurrentUserContext.Provider>
+      </MemoryRouter>
     )
   })
   return host

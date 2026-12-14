@@ -17,7 +17,7 @@ self.addEventListener('install', (event) => {
     if (shellResponse.ok) {
       const html = await shellResponse.clone().text()
       await cache.put(APP_SHELL, shellResponse)
-      const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^\"]+)"/g)]
+      const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
         .map((match) => match[1])
       await cache.addAll([...STATIC_ASSETS.filter((path) => path !== APP_SHELL), ...assets])
     } else {

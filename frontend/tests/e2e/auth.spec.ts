@@ -45,7 +45,7 @@ test.describe('EduNova Authentication E2E Tests', () => {
   });
 
   // Test 3: Inscription d'un nouvel établissement
-  test('03 - Should register a new establishment', async ({ page, context }) => {
+  test('03 - Should register a new establishment', async ({ page }) => {
     // Aller à la page d'inscription
     await page.goto('http://127.0.0.1:5173/register');
     await page.waitForLoadState('networkidle');
@@ -75,7 +75,7 @@ test.describe('EduNova Authentication E2E Tests', () => {
   });
 
   // Test 4: Connexion avec un compte valide
-  test('04 - Should login with valid credentials', async ({ page, context }) => {
+  test('04 - Should login with valid credentials', async ({ page }) => {
     // Utiliser un compte créé précédemment ou créer-en un nouveau
     const timestamp = Date.now();
     const email = `test.login.${timestamp}@example.com`;
@@ -151,7 +151,7 @@ test.describe('EduNova Authentication E2E Tests', () => {
 });
 
 test.describe('EduNova Connection Tests', () => {
-  test('07 - Should verify backend connection', async ({ page, request }) => {
+  test('07 - Should verify backend connection', async ({ request }) => {
     // Tester la connexion directe au backend
     const response = await request.get('http://127.0.0.1:8017/health');
     
@@ -162,7 +162,7 @@ test.describe('EduNova Connection Tests', () => {
     expect(data.status).toBe('ok');
   });
   
-  test('08 - Should verify CORS headers', async ({ page, request }) => {
+  test('08 - Should verify CORS headers', async ({ request }) => {
     // Tester les headers CORS
     const response = await request.get('http://127.0.0.1:8017/health', {
       headers: {

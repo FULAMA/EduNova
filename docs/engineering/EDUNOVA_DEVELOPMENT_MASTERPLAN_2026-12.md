@@ -132,7 +132,9 @@ Critères de sortie : déploiement reproductible, restauration démontrée, seui
 - [x] Parseur PowerShell : 5 scripts analysés sans erreur.
 - [x] Test de garde réseau : l'écoute 0.0.0.0 est refusée par défaut et ne crée aucune base.
 - [x] Suite backend complète sur le worktree autonome : 1 614 tests réussis, 2 avertissements de dépréciation, 203,74 s.
-- [x] Frontend : 220 tests réussis (47 fichiers), TypeScript sans erreur, build Vite réussi ; lint sans erreur avec 9 avertissements à traiter.
+- [x] Frontend : 220 tests réussis (47 fichiers), TypeScript sans erreur, build Vite réussi ; lint ramené à 0 avertissement et 0 erreur.
+- [x] Nettoyage qualité frontend : paramètres inutilisés, expression régulière du service worker, enfants React, effet OAuth Google et abonnement React Hook Form corrigés.
+- [ ] Traiter les avertissements d'exécution React act(...) dans plusieurs tests et réduire le coût de création des environnements jsdom.
 - [x] Démarrage backend réel sur base SQLite temporaire : /health HTTP 200, OpenAPI HTTP 200, Cache-Control no-store et X-Content-Type-Options nosniff.
 - [x] Démarrage coordonné start.ps1 : API HTTP 200 et frontend HTTP 200 sur ports temporaires configurés ; base temporaire supprimée.
 - [x] Démarrage frontend autonome sur port configurable : HTTP 200 ; processus arrêté.
