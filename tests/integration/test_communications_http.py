@@ -26,11 +26,22 @@ from tests.support.security import TEST_JWT_SECRET
 from tests.support.tenant import TEST_TENANT_ID, seed_membership
 
 
-def _make_client(role: str = "ADMIN", tenant_id=TEST_TENANT_ID, container=None):
+def _make_client(
+    role: str = "ADMIN",
+    tenant_id=TEST_TENANT_ID,
+    container=None,
+    *,
+    membership_role: str | None = None,
+):
     container = container or ApplicationContainer(database_path=":memory:")
     user = User(uuid4(), f"{role.lower()}-{uuid4().hex[:6]}@edunova.test", "hashed-pass", role)
     container._user_repository().save(user)
-    seed_membership(container, user.id, tenant_id=tenant_id, role=role)
+    seed_membership(
+        container,
+        user.id,
+        tenant_id=tenant_id,
+        role=membership_role or role,
+    )
 
     token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
         user_id=user.id, role=role, tenant_id=tenant_id,
@@ -122,6 +133,39 @@ def test_teacher_does_not_see_parents_audience():
     teacher_client, _, _ = _make_client(role="TEACHER", container=container)
     visible = {a["title"] for a in teacher_client.get("/announcements/published").json()}
     assert visible == {"Conseil pedagogique"}
+
+
+def test_published_audience_uses_active_membership_role_not_global_role():
+    admin_client, container, _ = _make_client(role="ADMIN")
+    for title, audience in (
+        ("Infos parents", "PARENTS"),
+        ("Infos enseignants", "TEACHERS"),
+        ("General", "ALL"),
+    ):
+        admin_client.post(
+            "/announcements",
+            json={"title": title, "body": "Information.", "audience": audience},
+        )
+    for announcement in admin_client.get("/announcements").json():
+        admin_client.post(f"/announcements/{announcement['id']}/publish")
+
+    global_admin_parent = _make_client(
+        role="ADMIN", container=container, membership_role="PARENT"
+    )[0]
+    parent_titles = {
+        item["title"]
+        for item in global_admin_parent.get("/announcements/published").json()
+    }
+    assert parent_titles == {"Infos parents", "General"}
+
+    global_parent_prof = _make_client(
+        role="PARENT", container=container, membership_role="PROF"
+    )[0]
+    prof_titles = {
+        item["title"]
+        for item in global_parent_prof.get("/announcements/published").json()
+    }
+    assert prof_titles == {"Infos enseignants", "General"}
 
 
 def test_tenant_isolation_on_published_list():

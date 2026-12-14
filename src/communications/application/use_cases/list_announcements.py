@@ -9,7 +9,7 @@ _ROLE_AUDIENCES: dict[str, tuple[AnnouncementAudience, ...]] = {
     "DIRECTION": (AnnouncementAudience.ALL, AnnouncementAudience.PARENTS,
                   AnnouncementAudience.TEACHERS, AnnouncementAudience.STUDENTS),
     "PARENT": (AnnouncementAudience.ALL, AnnouncementAudience.PARENTS),
-    "TEACHER": (AnnouncementAudience.ALL, AnnouncementAudience.TEACHERS),
+    "PROF": (AnnouncementAudience.ALL, AnnouncementAudience.TEACHERS),
     "STUDENT": (AnnouncementAudience.ALL, AnnouncementAudience.STUDENTS),
     "ACCOUNTANT": (AnnouncementAudience.ALL,),
     "CASHIER": (AnnouncementAudience.ALL,),
@@ -17,7 +17,10 @@ _ROLE_AUDIENCES: dict[str, tuple[AnnouncementAudience, ...]] = {
 
 
 def audiences_for_role(role: str) -> tuple[AnnouncementAudience, ...]:
-    return _ROLE_AUDIENCES.get(role, ())
+    normalized_role = role.strip().upper()
+    if normalized_role == "TEACHER":
+        normalized_role = "PROF"
+    return _ROLE_AUDIENCES.get(normalized_role, ())
 
 
 class ListPublishedAnnouncements:

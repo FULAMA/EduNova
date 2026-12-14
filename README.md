@@ -14,7 +14,7 @@ Plateforme SaaS multi-tenants de gestion scolaire (Python 3.13 / FastAPI / SQLit
 - `src/billing/` : Frais (`Charge`), catalogue de frais (`FeeType` avec snapshots versionnés), paiements idempotents, contre-écritures comptables, reçus PDF, soldes multidevises (`USD` / `CDF`).
 - `src/integrations/` : Adaptateurs et contrats pour notifications, LMS, visioconférence et passerelles externes.
 - `src/shared/` : Contexte tenant (`TenantContext`), contrat d'audit des cycles de vie (`LifecycleAuditEvent`).
-- `src/infrastructure/` : Moteur SQLite (`SQLiteDatabase`), 51 migrations ordonnées (`001` à `051`), dépôts SQLite, sécurité JWT, rendu PDF (`fpdf2`).
+- `src/infrastructure/` : Moteur SQLite (`SQLiteDatabase`), 55 migrations ordonnées (`001` à `055`), dépôts SQLite, sécurité JWT, rendu PDF (`fpdf2`).
 - `src/presentation/` : API FastAPI (`create_app`), conteneur DI (`ApplicationContainer`), contrôle d'accès RBAC strict par adhésion (`get_active_membership_role`, `require_role`), schémas Pydantic.
 
 ### Frontend (`frontend/`)
@@ -28,6 +28,8 @@ Plateforme SaaS multi-tenants de gestion scolaire (Python 3.13 / FastAPI / SQLit
 ---
 
 ## Démarrage et Vérifications Locales
+
+Pour un démarrage Windows sécurisé et reproductible, utiliser `start.ps1`. Les scripts utilisent le worktree courant, écoutent sur loopback par défaut et désactivent le seed de démonstration. Voir `docs/engineering/LOCAL_DEVELOPMENT.md` pour les paramètres et l'activation explicite d'un seed local jetable.
 
 ### Backend (Python 3.13)
 ```powershell

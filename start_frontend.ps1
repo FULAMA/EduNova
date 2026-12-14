@@ -1,51 +1,22 @@
 #!/usr/bin/env powershell
-# Script pour démarrer uniquement le frontend EduNova
-
+# Démarrage du frontend EduNova.
 $ErrorActionPreference = "Stop"
-
-# Chemin du projet
-$ProjectRoot = "F:\EduNova"
-$FrontendPath = "$ProjectRoot\frontend"
-
-# Changer de répertoire
-Set-Location -Path $FrontendPath
-
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host "  EduNova Frontend - Démarrage" -ForegroundColor Cyan
-Write-Host "==========================================" -ForegroundColor Cyan
-Write-Host ""
-
-# Configuration
-$ApiUrl = "http://127.0.0.1:8017"
-
-# Définir les variables d'environnement pour Vite
-$env:VITE_API_URL = $ApiUrl
-
-Write-Host "[CONFIG] API URL : $ApiUrl" -ForegroundColor Yellow
-Write-Host "[CONFIG] Frontend URL : http://127.0.0.1:5173" -ForegroundColor Yellow
-Write-Host ""
-
-# Vérifier que npm est disponible
-try {
-    npm --version | Out-Null
-    Write-Host "[CHECK] npm est disponible" -ForegroundColor Green
-} catch {
-    Write-Host "[ERREUR] npm n'est pas disponible. Installez Node.js d'abord." -ForegroundColor Red
-    exit 1
+$ProjectRoot = $PSScriptRoot
+$FrontendPath = Join-Path $ProjectRoot "frontend"
+$FrontendPort = if ($env:EDUNOVA_FRONTEND_PORT) { [int]$env:EDUNOVA_FRONTEND_PORT } else { 5173 }
+$env:EDUNOVA_FRONTEND_PORT = "$FrontendPort"
+Set-Location -LiteralPath $FrontendPath
+if (-not (Test-Path -LiteralPath (Join-Path $FrontendPath "package.json"))) { throw "package.json introuvable dans $FrontendPath." }
+if (-not (Test-Path -LiteralPath (Join-Path $FrontendPath "node_modules"))) { throw "Dépendances frontend absentes. Exécutez npm ci dans $FrontendPath." }
+if (-not $env:VITE_API_URL) {
+    $ApiPort = if ($env:EDUNOVA_PORT) { $env:EDUNOVA_PORT } else { "8017" }
+    $env:VITE_API_URL = "http://127.0.0.1:" + $ApiPort
 }
-
-# Démarrer Vite
-Write-Host "[START] Démarrage de Vite (React)..." -ForegroundColor Yellow
-Write-Host ""
-
-try {
-    npm run dev
-} catch {
-    Write-Host "[ERREUR] Impossible de démarrer le frontend : $_" -ForegroundColor Red
-    Write-Host ""
-    Write-Host "Vérifiez que :" -ForegroundColor Yellow
-    Write-Host "  1. Node.js est installé" -ForegroundColor Yellow
-    Write-Host "  2. Les dépendances sont installées (npm install)" -ForegroundColor Yellow
-    Write-Host "  3. Le port 5173 est disponible" -ForegroundColor Yellow
-    exit 1
+Write-Host ("Frontend : http://127.0.0.1:" + $FrontendPort) -ForegroundColor Cyan
+Write-Host ("API : " + $env:VITE_API_URL) -ForegroundColor DarkGray
+$ErrorActionPreference = "Continue"
+npm run dev -- --host 127.0.0.1 --port $FrontendPort 2>&1
+$ExitCode = $LASTEXITCODE
+if ($ExitCode -ne 0) {
+    throw "Le serveur frontend s'est arrêté avec le code $ExitCode."
 }

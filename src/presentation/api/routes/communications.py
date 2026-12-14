@@ -20,7 +20,12 @@ from src.presentation.api.dependencies import (
     get_list_published_announcements_use_case,
     get_publish_announcement_use_case,
 )
-from src.presentation.api.dependencies.auth import get_current_user, get_tenant_context, require_role
+from src.presentation.api.dependencies.auth import (
+    get_active_membership_role,
+    get_current_user,
+    get_tenant_context,
+    require_role,
+)
 from src.presentation.api.schemas.communications import (
     AnnouncementInput,
     AnnouncementResponse,
@@ -105,8 +110,8 @@ def list_announcements(
 def list_published_announcements(
     use_case: ListPublishedAnnouncements = Depends(get_list_published_announcements_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
-    current_user: AuthenticatedUser = Depends(get_current_user),
+    membership_role: str = Depends(get_active_membership_role),
 ):
-    """Annonces publiées visibles selon le rôle (RB-PORT-001, RB-PORT-003, RB-PORT-002)."""
+    """Annonces publiées visibles selon le rôle actif dans le tenant."""
     return [_response(announcement) for announcement in
-            use_case.execute(tenant.tenant_id, current_user.role)]
+            use_case.execute(tenant.tenant_id, membership_role)]
