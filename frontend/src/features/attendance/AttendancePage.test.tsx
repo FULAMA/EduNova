@@ -139,6 +139,9 @@ describe('AttendancePage', () => {
     })
     expect(mockedCorrect).toHaveBeenCalledTimes(1)
     expect(statusSelect.disabled).toBe(true)
-    resolveCorrection?.()
+    await act(async () => {
+      resolveCorrection?.()
+      await Promise.resolve()
+    })
   })
 })

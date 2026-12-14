@@ -132,9 +132,13 @@ Critères de sortie : déploiement reproductible, restauration démontrée, seui
 - [x] Parseur PowerShell : 5 scripts analysés sans erreur.
 - [x] Test de garde réseau : l'écoute 0.0.0.0 est refusée par défaut et ne crée aucune base.
 - [x] Suite backend complète sur le worktree autonome : 1 614 tests réussis, 2 avertissements de dépréciation, 203,74 s.
-- [x] Frontend : 220 tests réussis (47 fichiers), TypeScript sans erreur, build Vite réussi ; lint ramené à 0 avertissement et 0 erreur.
+- [x] Frontend après mise à jour des dépendances : 220 tests réussis (47 fichiers), TypeScript sans erreur, build Vite réussi, lint à 0 avertissement et 0 erreur.
+- [x] npm audit : 0 vulnérabilité après mise à jour du lockfile (React Router 7.18.7, Vite 8.4.2, Undici 8.14.1, Rolldown 1.4.0, PostCSS 8.5.35) et réinstallation npm ci propre.
+- [x] Vitest configuré avec vmThreads : 220 tests en 12,90 s au lieu du coût élevé de création de 47 environnements jsdom isolés.
+- [x] Configuration globale React act(...) et correction de la résolution asynchrone du test de correction des présences ; suite relancée sans avertissements act(...).
 - [x] Nettoyage qualité frontend : paramètres inutilisés, expression régulière du service worker, enfants React, effet OAuth Google et abonnement React Hook Form corrigés.
-- [ ] Traiter les avertissements d'exécution React act(...) dans plusieurs tests et réduire le coût de création des environnements jsdom.
+- [x] CI renforcée : permissions minimales contents:read, timeout de job, npm audit bloquant et lint frontend bloquant.
+- [ ] Réduire la taille du bundle JavaScript principal (environ 961 Ko minifiés, 279 Ko gzip) par découpage de routes et chargement différé.
 - [x] Démarrage backend réel sur base SQLite temporaire : /health HTTP 200, OpenAPI HTTP 200, Cache-Control no-store et X-Content-Type-Options nosniff.
 - [x] Démarrage coordonné start.ps1 : API HTTP 200 et frontend HTTP 200 sur ports temporaires configurés ; base temporaire supprimée.
 - [x] Démarrage frontend autonome sur port configurable : HTTP 200 ; processus arrêté.
