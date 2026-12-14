@@ -95,6 +95,12 @@ from src.infrastructure.repositories.sqlite_teacher_assignment_repository import
 from src.academic.application.use_cases.assign_teacher import AssignTeacher
 from src.academic.application.use_cases.revoke_teacher_assignment import RevokeTeacherAssignment
 from src.academic.application.use_cases.list_teacher_assignments import ListTeacherAssignments
+from src.timetable.application.interfaces.timetable_session_repository import TimetableSessionRepository
+from src.infrastructure.repositories.sqlite_timetable_session_repository import SQLiteTimetableSessionRepository
+from src.timetable.application.use_cases.create_timetable_session import CreateTimetableSession
+from src.timetable.application.use_cases.publish_timetable_session import PublishTimetableSession
+from src.timetable.application.use_cases.list_timetable_sessions import ListTimetableSessions
+from src.timetable.application.use_cases.list_timetable_class_options import ListTimetableClassOptions
 from src.academic.application.interfaces.ai_pedagogical_service import AIPedagogicalService
 from src.infrastructure.ai.pedagogical_ai_service import EduNovaAIPedagogicalService
 from src.academic.application.use_cases.generate_report_card_ai_feedback import (
@@ -478,6 +484,21 @@ class ApplicationContainer:
             self._subject_repository(),
             self._academic_year_repository(),
         )
+
+    def _timetable_session_repository(self) -> TimetableSessionRepository:
+        return SQLiteTimetableSessionRepository(self._database)
+
+    def create_timetable_session(self) -> CreateTimetableSession:
+        return CreateTimetableSession(self._timetable_session_repository())
+
+    def publish_timetable_session(self) -> PublishTimetableSession:
+        return PublishTimetableSession(self._timetable_session_repository())
+
+    def list_timetable_sessions(self) -> ListTimetableSessions:
+        return ListTimetableSessions(self._timetable_session_repository())
+
+    def list_timetable_class_options(self) -> ListTimetableClassOptions:
+        return ListTimetableClassOptions(self._timetable_session_repository())
 
     def _ai_pedagogical_service(self) -> AIPedagogicalService:
         if not hasattr(self, "_ai_pedagogical_service_instance"):

@@ -28,6 +28,7 @@ const navigationItems: NavigationItem[] = [
   { label: 'Configuration scolaire', to: '/app/academic-catalogues', module: 'academic-catalogues', iconPath: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.77.7l-.04.07h-3.4l-.04-.07a1.7 1.7 0 0 0-1.77-.7l-.08.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 9.6 15l-.08-.04v-3.4l.08-.04a1.7 1.7 0 0 0-.34-1.88l-.06-.06 1.7-2.94.08.02a1.7 1.7 0 0 0 1.77-.7l.04-.07h3.4l.04.07a1.7 1.7 0 0 0 1.77.7l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 11l.08.04v3.4z' },
   { label: 'Espace parent', to: '/app/parent-portal', module: 'parent-portal', iconPath: 'M3 21a9 9 0 0 1 18 0 M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8' },
   { label: 'Espace enseignant', to: '/app/teacher-portal', module: 'teacher-portal', iconPath: 'M3 5h18v14H3z M7 9h10 M7 13h6 M8 19l-2 3 M16 19l2 3' },
+  { label: 'Emploi du temps', to: '/app/timetable', module: 'timetable', iconPath: 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z' },
 ]
 
 export function Sidebar({

@@ -80,6 +80,10 @@ from src.academic.application.interfaces.teacher_assignment_repository import Te
 from src.academic.application.use_cases.assign_teacher import AssignTeacher
 from src.academic.application.use_cases.revoke_teacher_assignment import RevokeTeacherAssignment
 from src.academic.application.use_cases.list_teacher_assignments import ListTeacherAssignments
+from src.timetable.application.use_cases.create_timetable_session import CreateTimetableSession
+from src.timetable.application.use_cases.publish_timetable_session import PublishTimetableSession
+from src.timetable.application.use_cases.list_timetable_sessions import ListTimetableSessions
+from src.timetable.application.use_cases.list_timetable_class_options import ListTimetableClassOptions
 from src.academic.application.use_cases.generate_report_card_ai_feedback import (
     GenerateReportCardAIFeedback,
 )
@@ -476,6 +480,22 @@ def get_revoke_teacher_assignment_use_case() -> RevokeTeacherAssignment:
 
 def get_list_teacher_assignments_use_case() -> ListTeacherAssignments:
     return get_container().list_teacher_assignments()
+
+
+def get_create_timetable_session_use_case() -> CreateTimetableSession:
+    return get_container().create_timetable_session()
+
+
+def get_publish_timetable_session_use_case() -> PublishTimetableSession:
+    return get_container().publish_timetable_session()
+
+
+def get_list_timetable_sessions_use_case() -> ListTimetableSessions:
+    return get_container().list_timetable_sessions()
+
+
+def get_list_timetable_class_options_use_case() -> ListTimetableClassOptions:
+    return get_container().list_timetable_class_options()
 
 
 def get_generate_report_card_ai_feedback_use_case() -> GenerateReportCardAIFeedback:

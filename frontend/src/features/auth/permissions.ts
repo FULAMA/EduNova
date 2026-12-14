@@ -9,6 +9,7 @@ export type AppModule =
   | 'parent-portal'
   | 'student-portal'
   | 'teacher-portal'
+  | 'timetable'
 
 const FINANCE_ROLES = ['ADMIN', 'DIRECTION', 'ACCOUNTANT', 'CASHIER'] as const
 const STUDENT_DIRECTORY_ROLES = ['ADMIN', 'DIRECTION'] as const
@@ -25,6 +26,7 @@ const MODULE_ROLES: Record<AppModule, readonly string[]> = {
   'parent-portal': ['PARENT'],
   'student-portal': ['STUDENT'],
   'teacher-portal': ['PROF', 'TEACHER'],
+  timetable: ['ADMIN', 'DIRECTION', 'PROF', 'TEACHER'],
   finance: FINANCE_ROLES,
 }
 

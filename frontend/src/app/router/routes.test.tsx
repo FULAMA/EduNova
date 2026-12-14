@@ -74,6 +74,7 @@ describe('frontend routes', () => {
       'parent-portal',
       'student-portal',
       'teacher-portal',
+      'timetable',
     ]
 
     expect(loginRoute?.lazy).toBeTypeOf('function')

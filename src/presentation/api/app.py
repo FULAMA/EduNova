@@ -111,6 +111,10 @@ from src.presentation.api.dependencies import (
     get_teacher_assignment_repository,
     get_assign_teacher_use_case,
     get_list_teacher_assignments_use_case,
+    get_create_timetable_session_use_case,
+    get_publish_timetable_session_use_case,
+    get_list_timetable_sessions_use_case,
+    get_list_timetable_class_options_use_case,
     get_revoke_teacher_assignment_use_case,
     get_generate_report_card_ai_feedback_use_case,
     get_generate_student_risk_ai_diagnosis_use_case,
@@ -158,6 +162,7 @@ from src.presentation.api.routes.memberships import router as memberships_router
 from src.presentation.api.routes.grade_disputes import router as grade_disputes_router
 from src.presentation.api.routes.parent_portal import router as parent_portal_router
 from src.presentation.api.routes.teacher_assignments import router as teacher_assignments_router
+from src.presentation.api.routes.timetable import router as timetable_router, class_options_router as timetable_class_options_router
 from src.presentation.api.routes.ai_pedagogical import router as ai_pedagogical_router
 
 
@@ -474,6 +479,10 @@ def create_app(
     app.dependency_overrides[get_assign_teacher_use_case] = container.assign_teacher
     app.dependency_overrides[get_list_teacher_assignments_use_case] = container.list_teacher_assignments
     app.dependency_overrides[get_revoke_teacher_assignment_use_case] = container.revoke_teacher_assignment
+    app.dependency_overrides[get_create_timetable_session_use_case] = container.create_timetable_session
+    app.dependency_overrides[get_publish_timetable_session_use_case] = container.publish_timetable_session
+    app.dependency_overrides[get_list_timetable_sessions_use_case] = container.list_timetable_sessions
+    app.dependency_overrides[get_list_timetable_class_options_use_case] = container.list_timetable_class_options
     app.dependency_overrides[get_generate_report_card_ai_feedback_use_case] = container.generate_report_card_ai_feedback
     app.dependency_overrides[get_generate_student_risk_ai_diagnosis_use_case] = container.generate_student_risk_ai_diagnosis
     app.dependency_overrides[get_generate_parent_portal_ai_summary_use_case] = container.generate_parent_portal_ai_summary
@@ -485,6 +494,8 @@ def create_app(
     app.include_router(grade_disputes_router)
     app.include_router(parent_portal_router)
     app.include_router(teacher_assignments_router)
+    app.include_router(timetable_router)
+    app.include_router(timetable_class_options_router)
     app.include_router(ai_pedagogical_router)
     app.dependency_overrides[get_school_profile_use_case] = container.get_school_profile
     app.dependency_overrides[update_school_profile_use_case] = container.update_school_profile

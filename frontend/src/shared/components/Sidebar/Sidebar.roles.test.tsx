@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe('Sidebar by role', () => {
   it('shows every module to ADMIN', () => {
-    expect(hrefsFor('ADMIN')).toHaveLength(7)
+    expect(hrefsFor('ADMIN')).toHaveLength(8)
   })
 
   it('opens the student portal from the dashboard entry', () => {
@@ -44,8 +44,8 @@ describe('Sidebar by role', () => {
   })
 
   it('shows only the teacher area to canonical and legacy teacher roles', () => {
-    expect(hrefsFor('PROF')).toEqual(['/app/teacher-portal'])
-    expect(hrefsFor('TEACHER')).toEqual(['/app/teacher-portal'])
+    expect(hrefsFor('PROF')).toEqual(['/app/teacher-portal', '/app/timetable'])
+    expect(hrefsFor('TEACHER')).toEqual(['/app/teacher-portal', '/app/timetable'])
   })
 
   it('shows dashboard and finance to a cashier', () => {
@@ -53,6 +53,6 @@ describe('Sidebar by role', () => {
   })
 
   it('shows dashboard, students, classes and finance to direction', () => {
-    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/classes', '/app/finance'])
+    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/classes', '/app/finance', '/app/timetable'])
   })
 })

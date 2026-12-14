@@ -18,6 +18,7 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/app\/parent-portal/, 'Portail parent'],
   [/^\/app\/student-portal/, 'Portail élève'],
   [/^\/app\/teacher-portal/, 'Portail enseignant'],
+  [/^\/app\/timetable/, 'Emploi du temps'],
   [/^\/app/, 'Tableau de bord'],
 ]
 

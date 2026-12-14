@@ -159,3 +159,26 @@ Une tâche est terminée seulement si :
 - le code passe les contrôles pertinents ;
 - la documentation et le registre de changements sont à jour ;
 - aucun changement non lié ni donnée persistante n'a été altéré.
+
+
+## 7. Phase 4 — Emploi du temps (première tranche)
+
+- [x] Migration additive 056 : séances et journal d'événements append-only.
+- [x] Contrats domaine/application et adaptateur SQLite tenant-scoped.
+- [x] Création de séances en brouillon et publication explicite.
+- [x] Détection atomique des conflits de classe, groupe/option, enseignant et salle.
+- [x] Vérification de l'année scolaire, de l'affectation active et de la matière autorisée.
+- [x] API de gestion ADMIN/DIRECTION et lecture personnelle PROF/TEACHER (sans brouillons), filtres et pagination bornée.
+- [x] Endpoint de consultation des groupes/options actifs par classe.
+- [x] Interface responsive `/app/timetable`, formulaire, filtres de période et publication.
+- [x] Navigation et permissions par rôle mises à jour.
+- [x] Tests d'intégration backend : 8 réussis.
+- [x] Mypy ciblé : 0 erreur sur 20 fichiers ; Ruff ciblé réussi.
+- [x] Frontend lint : 0 avertissement/erreur ; TypeScript réussi ; 223 tests/48 fichiers réussis.
+- [ ] Suite backend complète non certifiée dans cette tranche : une exécution de diagnostic a dépassé le budget de temps disponible et a été interrompue volontairement après plusieurs dizaines de tests réussis, sans échec observé. Relancer la suite complète dans une fenêtre dédiée.
+- [ ] Ajouter tests de concurrence sur base SQLite fichier et tests d'isolation inter-tenant dédiés.
+- [ ] Ajouter édition, déplacement, transitions de séance et motif obligatoire.
+- [ ] Ajouter modèles récurrents, vue calendrier hebdomadaire et exports.
+- [ ] Ajouter les vues parent/élève après validation des règles d'affectation de classe et des relations parent-enfant.
+
+Rapport détaillé : `docs/audits/phase-4-timetable-implementation.md`.

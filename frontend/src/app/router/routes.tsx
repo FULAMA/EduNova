@@ -119,6 +119,10 @@ export const routes: RouteObject[] = [
         path: 'teacher-portal',
         lazy: lazyGuardedPage('teacher-portal', () => import('../../features/teachers/TeacherPortalPage')),
       },
+      {
+        path: 'timetable',
+        lazy: lazyGuardedPage('timetable', () => import('../../features/timetable/TimetablePage')),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
