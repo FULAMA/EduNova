@@ -60,6 +60,28 @@ describe('frontend routes', () => {
     expect(appRoute && isValidElement(appRoute.element) && appRoute.element.type).toBe(RequireAuth)
   })
 
+  it('lazy loads authentication and feature page modules', () => {
+    const loginRoute = routes.find((route) => route.path === '/login')
+    const appRoute = routes.find((route) => route.path === '/app')
+    const lazyFeaturePaths = [
+      'students',
+      'students/:studentId',
+      'academic-catalogues',
+      'classes',
+      'enrollments',
+      'attendance',
+      'finance',
+      'parent-portal',
+      'student-portal',
+      'teacher-portal',
+    ]
+
+    expect(loginRoute?.lazy).toBeTypeOf('function')
+    for (const path of lazyFeaturePaths) {
+      expect(appRoute?.children?.find((route) => route.path === path)?.lazy).toBeTypeOf('function')
+    }
+  })
+
   it('only displays sidebar links that resolve to declared app routes', () => {
     host = document.createElement('div')
     document.body.append(host)
