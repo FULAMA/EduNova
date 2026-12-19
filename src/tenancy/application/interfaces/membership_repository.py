@@ -28,3 +28,15 @@ class MembershipRepository(ABC):
 
     def find_by_tenant(self, tenant_id: UUID) -> list[Membership]:
         raise NotImplementedError
+
+    def list_staff_by_tenant(
+        self,
+        tenant_id: UUID,
+        *,
+        role: str | None = None,
+        status: str | None = None,
+        search: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict]:
+        raise NotImplementedError

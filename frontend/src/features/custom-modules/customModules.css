@@ -1,0 +1,26 @@
+.custom-modules { color: var(--text-primary, #172b3a); }
+.custom-modules__builder, .custom-modules__card { border: 1px solid #d9e1e8; border-radius: 14px; background: #fff; padding: 20px; margin: 16px 0; }
+.custom-modules__heading, .custom-modules__actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.custom-modules h1, .custom-modules h2, .custom-modules h3 { margin: 0 0 8px; }
+.custom-modules p { color: #526373; margin: 4px 0 14px; }
+.custom-modules form, .custom-modules label:not(.custom-modules__check) { display: grid; gap: 7px; }
+.custom-modules form { gap: 14px; }
+.custom-modules input:not([type=checkbox]), .custom-modules textarea, .custom-modules select {
+  width: 100%; min-width: 0; box-sizing: border-box; border: 1px solid #c8d3dc; border-radius: 8px;
+  padding: 9px 11px; color: #172b3a; background: white; font: inherit;
+}
+.custom-modules button { cursor: pointer; border: 1px solid #c8d3dc; border-radius: 8px; padding: 8px 13px; background: white; color: #243d50; font: inherit; }
+.custom-modules button:disabled { opacity: .55; cursor: default; }
+.custom-modules button.custom-modules__primary { background: #175a78; color: white; border-color: #175a78; justify-self: start; }
+.custom-modules__field { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; padding: 12px; background: #f4f7fa; border-radius: 9px; }
+.custom-modules__check { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; }
+.custom-modules__checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.custom-modules__error { color: #a12b24 !important; }
+.custom-modules__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.custom-modules__grid .custom-modules__card { margin: 0; }
+.custom-modules__links { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.custom-modules__links a { color: #175a78; text-decoration: underline; }
+.custom-modules__record { border-top: 1px solid #e0e6eb; padding: 14px 0; }
+.custom-modules__record dl { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr; gap: 5px 14px; }
+.custom-modules__record dt { font-weight: 600; }
+.custom-modules__record dd { margin: 0; overflow-wrap: anywhere; }

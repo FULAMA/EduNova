@@ -50,6 +50,10 @@ def create_test_database(tmp_path):
             total_credits REAL NOT NULL,
             version INTEGER NOT NULL DEFAULT 1,
             status TEXT NOT NULL DEFAULT 'DRAFT',
+            grading_scale REAL NOT NULL DEFAULT 20.0,
+            policy_profile_id TEXT,
+            policy_version INTEGER,
+            policy_snapshot_json TEXT,
 
             PRIMARY KEY (student_id, academic_period_id),
 
@@ -63,6 +67,14 @@ def create_test_database(tmp_path):
             tenant_id,
             student_id,
             academic_period_id
+        );
+
+        CREATE TABLE integration_outbox (
+            event_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, event_type TEXT NOT NULL,
+            schema_version INTEGER NOT NULL, aggregate_type TEXT NOT NULL, aggregate_id TEXT NOT NULL,
+            occurred_at TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL,
+            attempt_count INTEGER NOT NULL, available_at TEXT NOT NULL, delivered_at TEXT,
+            last_error TEXT, created_at TEXT NOT NULL
         );
 
         CREATE TABLE subject_results (
@@ -805,9 +817,13 @@ def test_concurrent_subject_additions_detect_stale_version_without_losing_result
                 read_barrier.wait()
             return record
 
-        def save(self, record, *, expected_version=None, operation="SAVE"):
+        def save(
+            self, record, *, expected_version=None, operation="SAVE",
+            actor_id=None, reason=None, events=(),
+        ):
             return base_repository.save(
-                record, expected_version=expected_version, operation=operation
+                record, expected_version=expected_version, operation=operation,
+                actor_id=actor_id, reason=reason, events=events,
             )
 
     subject_ids = [uuid4(), uuid4()]
@@ -840,3 +856,39 @@ def test_concurrent_subject_additions_detect_stale_version_without_losing_result
     assert len(persisted.subject_results) == 1
     assert persisted.subject_results[0].subject_id in subject_ids
     assert persisted.version == 2
+
+
+def test_aggregate_update_rolls_back_when_outbox_insert_fails(tmp_path):
+    from src.academic.domain.events.subject_result_added import SubjectResultAdded
+    from datetime import datetime, timezone
+
+    database = create_test_database(tmp_path)
+    repository = SQLiteStudentAcademicRecordRepository(database)
+    tenant_id, student_id, period_id, subject_id = uuid4(), uuid4(), uuid4(), uuid4()
+    insert_student(database, student_id, tenant_id)
+    initial = make_record(tenant_id, student_id, period_id)
+    repository.save(initial)
+    updated = StudentAcademicRecord(
+        tenant_id=tenant_id, student_id=student_id, academic_period_id=period_id,
+        subject_results=(SubjectResult(subject_id=subject_id, average=15.0, coefficient=2.0),),
+        general_average=15.0, failed_subjects=0, credits_obtained=30.0,
+        total_credits=30.0, version=2,
+    )
+    event = SubjectResultAdded.create(
+        occurred_at=datetime.now(timezone.utc), tenant_id=tenant_id, student_id=student_id,
+        academic_period_id=period_id, subject_id=subject_id, average=15.0,
+        coefficient=2.0, record_version=2,
+    )
+    with database.connect() as connection:
+        connection.execute("""CREATE TRIGGER reject_outbox_insert BEFORE INSERT ON integration_outbox
+            BEGIN SELECT RAISE(ABORT, 'outbox unavailable'); END""")
+
+    with pytest.raises(sqlite3.IntegrityError, match="outbox unavailable"):
+        repository.save(updated, expected_version=1, operation="SUBJECT_RESULT_ADDED", events=(event,))
+
+    persisted = repository.find_by_student_and_period(student_id, period_id, tenant_id)
+    assert persisted is not None
+    assert persisted.version == 1
+    assert persisted.subject_results == ()
+    with database.connect() as connection:
+        assert connection.execute("SELECT count(*) FROM integration_outbox").fetchone()[0] == 0

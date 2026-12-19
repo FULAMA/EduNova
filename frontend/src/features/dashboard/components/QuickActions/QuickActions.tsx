@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { canAccess, type AppModule } from '../../../auth/permissions'
@@ -16,43 +17,43 @@ const ACTIONS: QuickAction[] = [
   {
     module: 'students',
     to: '/app/students',
-    label: 'Élèves',
-    description: 'Répertoire et dossiers élèves',
+    label: 'Gérer les élèves',
+    description: 'Consulter et mettre à jour les dossiers',
     icon: 'students',
   },
   {
     module: 'enrollments',
     to: '/app/enrollments',
-    label: 'Inscriptions',
-    description: 'Nouvelles inscriptions et transferts',
+    label: 'Traiter les inscriptions',
+    description: 'Inscrire un élève ou gérer un transfert',
     icon: 'enrollments',
   },
   {
     module: 'attendance',
     to: '/app/attendance',
-    label: 'Présences',
-    description: 'Pointage quotidien',
+    label: 'Faire l’appel',
+    description: 'Enregistrer les présences du jour',
     icon: 'attendance',
   },
   {
     module: 'finance',
     to: '/app/finance',
-    label: 'Finances',
-    description: 'Frais, paiements et reçus',
+    label: 'Gérer les finances',
+    description: 'Gérer les frais, encaissements et reçus',
     icon: 'finance',
   },
   {
     module: 'classes',
     to: '/app/classes',
-    label: 'Classes',
-    description: 'Effectifs et titulaires',
+    label: 'Gérer les classes',
+    description: 'Consulter les effectifs et titulaires',
     icon: 'classes',
   },
   {
     module: 'academic-catalogues',
     to: '/app/academic-catalogues',
-    label: 'Catalogues',
-    description: 'Matières et années scolaires',
+    label: 'Configurer la scolarité',
+    description: 'Gérer les matières et périodes scolaires',
     icon: 'catalogues',
   },
 ]
@@ -73,15 +74,27 @@ const ICON_PATHS: Record<QuickAction['icon'], string> = {
 }
 
 export function QuickActions({ role }: { role: string | undefined }) {
+  const [expanded, setExpanded] = useState(false)
   const visible = ACTIONS.filter((action) => canAccess(role, action.module))
 
   if (visible.length === 0) return null
 
   return (
     <nav className="quick-actions" aria-label="Actions rapides">
-      <h2 className="quick-actions__title">Actions rapides</h2>
+      <div className="quick-actions__heading">
+        <div>
+          <p className="quick-actions__eyebrow">Raccourcis</p>
+          <h2 className="quick-actions__title">Actions courantes</h2>
+        </div>
+        {visible.length > 4 && (
+          <button type="button" className="quick-actions__expand" aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}>
+            {expanded ? 'Réduire' : 'Toutes les actions'}
+          </button>
+        )}
+      </div>
       <ul className="quick-actions__list">
-        {visible.map((action) => (
+        {(expanded ? visible : visible.slice(0, 4)).map((action) => (
           <li key={action.module}>
             <Link className="quick-actions__item" to={action.to}>
               <svg

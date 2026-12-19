@@ -26,6 +26,7 @@ class UpdateStudent:
         phone: str | None = None,
         active: bool | None = None,
         registration_number: str | None = None,
+        personal_details: dict[str, object] | None = None,
     ) -> StudentSummary:
         existing = self._repository.get_by_id_and_tenant(student_id, tenant_id)
         if existing is None:
@@ -50,6 +51,7 @@ class UpdateStudent:
             phone=_optional_text(phone),
             registration_number=clean_reg,
             active=existing.active,
+            personal_details=existing.personal_details.with_changes(personal_details or {}),
         )
         self._repository.update(student)
         return StudentSummary(
@@ -59,4 +61,7 @@ class UpdateStudent:
             email=student.email,
             active=student.active,
             registration_number=student.registration_number,
+            status=existing.status,
+            phone=student.phone,
+            personal_details=student.personal_details,
         )

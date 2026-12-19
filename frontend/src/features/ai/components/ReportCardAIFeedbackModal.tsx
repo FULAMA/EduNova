@@ -1,3 +1,4 @@
+import { Icon } from '../../../shared/components/Icon'
 import { useEffect, useState } from 'react'
 
 import { getReportCardAIFeedback, type ReportCardAIFeedback } from '../ai.service'
@@ -53,10 +54,10 @@ export function ReportCardAIFeedbackModal({
       <div className="ai-feedback-modal">
         <div className="ai-feedback-modal__header">
           <h3 id="ai-feedback-title">
-            <AIIcon name="sparkles" /> Copilote IA — Appréciations de Bulletin
+            <Icon name="document" /> Copilote IA — Appréciations de Bulletin
           </h3>
           <button type="button" className="ai-feedback-modal__close" onClick={onClose} aria-label="Fermer">
-            ×
+            <Icon name="close" />
           </button>
         </div>
 
@@ -79,7 +80,7 @@ export function ReportCardAIFeedbackModal({
                     className="ai-feedback-modal__copy-btn"
                     onClick={() => void copyToClipboard(data.encouraging, 'encouraging')}
                   >
-                    {copiedKey === 'encouraging' ? '✓ Copié !' : 'Copier'}
+                    {copiedKey === 'encouraging' ? <><Icon name="check" size={15} /> Copié !</> : 'Copier'}
                   </button>
                   {onApply && (
                     <button
@@ -105,7 +106,7 @@ export function ReportCardAIFeedbackModal({
                     className="ai-feedback-modal__copy-btn"
                     onClick={() => void copyToClipboard(data.analytical, 'analytical')}
                   >
-                    {copiedKey === 'analytical' ? '✓ Copié !' : 'Copier'}
+                    {copiedKey === 'analytical' ? <><Icon name="check" size={15} /> Copié !</> : 'Copier'}
                   </button>
                   {onApply && (
                     <button
@@ -131,7 +132,7 @@ export function ReportCardAIFeedbackModal({
                     className="ai-feedback-modal__copy-btn"
                     onClick={() => void copyToClipboard(data.demanding, 'demanding')}
                   >
-                    {copiedKey === 'demanding' ? '✓ Copié !' : 'Copier'}
+                    {copiedKey === 'demanding' ? <><Icon name="check" size={15} /> Copié !</> : 'Copier'}
                   </button>
                   {onApply && (
                     <button

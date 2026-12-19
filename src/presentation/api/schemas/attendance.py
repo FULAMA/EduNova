@@ -1,7 +1,7 @@
 from datetime import date
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from src.academic.domain.entities.attendance import AttendanceStatus
 
@@ -67,4 +67,4 @@ class BulkAttendanceInput(BaseModel):
     academic_year_id: UUID
     academic_period_id: UUID
     attendance_date: date
-    entries: list[BulkAttendanceEntryInput]
+    entries: list[BulkAttendanceEntryInput] = Field(min_length=1, max_length=2000)

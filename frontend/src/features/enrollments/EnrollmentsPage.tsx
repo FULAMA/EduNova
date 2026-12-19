@@ -1,21 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Icon } from '../../shared/components/Icon'
+import { useEffect, useRef, useState } from 'react'
 
 import { ApiError } from '../../shared/api/client'
-import { listAcademicClasses, type AcademicClass } from '../classes/classes.service'
-import { getStudentDeliberation, listEligibleStudentPeriods, listStudents, type EligibleAcademicPeriod } from '../students/services/student.service'
-import type { Deliberation } from '../students/types/student-detail.types'
+import { listAcademicClasses, listAcademicOptions, listClassOptions, type AcademicClass } from '../classes/classes.service'
+import { listStudents } from '../students/services/student.service'
+import { AnnualPromotionPanel } from './AnnualPromotionPanel'
 import type { Student } from '../students/types/student.types'
 import {
   activateAcademicYear,
   changeStudentAssignmentStatus,
   createAcademicYear,
+  createEnrollment,
   createStudentAssignment,
   listAcademicYears,
   listStudentAssignments,
-  promoteStudent,
+  listStudentEnrollments,
+  transferEnrollment,
   type AcademicYear,
   type StudentAssignment,
+  type Enrollment,
 } from './enrollment.service'
+import ContextualHelp from '../guide/ContextualHelp'
 import './EnrollmentsPage.css'
 
 function errorText(error: unknown): string {
@@ -37,24 +42,38 @@ export default function EnrollmentsPage() {
   const [students, setStudents] = useState<Student[]>([])
   const [classes, setClasses] = useState<AcademicClass[]>([])
   const [assignments, setAssignments] = useState<StudentAssignment[]>([])
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([])
+  const [enrollmentsStatus, setEnrollmentsStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
+  const [enrollmentsError, setEnrollmentsError] = useState('')
+  const [transferMode, setTransferMode] = useState<'internal' | 'external'>('internal')
+  const [transferTargetClassId, setTransferTargetClassId] = useState('')
+  const [transferOptions, setTransferOptions] = useState<Array<{ id: string; name: string }>>([])
+  const [transferOptionsLoading, setTransferOptionsLoading] = useState(false)
+  const [transferOptionId, setTransferOptionId] = useState('')
+  const [externalDestination, setExternalDestination] = useState('')
+  const [transferDate, setTransferDate] = useState('')
+  const [transferReason, setTransferReason] = useState('')
+  const [transferSubmitting, setTransferSubmitting] = useState(false)
   const [assignmentsStudentId, setAssignmentsStudentId] = useState('')
   const [assignmentsStatusStudentId, setAssignmentsStatusStudentId] = useState('')
   const [studentId, setStudentId] = useState('')
   const [yearId, setYearId] = useState('')
   const [classId, setClassId] = useState('')
+  const [admissionYearId, setAdmissionYearId] = useState('')
+  const [admissionClassId, setAdmissionClassId] = useState('')
+  const [admissionOptionId, setAdmissionOptionId] = useState('')
+  const [admissionOptions, setAdmissionOptions] = useState<Array<{ id: string; name: string }>>([])
+  const [admissionOptionsLoading, setAdmissionOptionsLoading] = useState(false)
+  const [admissionDate, setAdmissionDate] = useState('')
+  const [admissionPreviousEstablishment, setAdmissionPreviousEstablishment] = useState('')
+  const [admissionPreviousClass, setAdmissionPreviousClass] = useState('')
+  const [admissionReason, setAdmissionReason] = useState('')
+  const [admissionSubmitting, setAdmissionSubmitting] = useState(false)
   const [label, setLabel] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [promotionPeriods, setPromotionPeriods] = useState<EligibleAcademicPeriod[]>([])
-  const [promotionPeriodId, setPromotionPeriodId] = useState('')
-  const [promotionYearId, setPromotionYearId] = useState('')
-  const [promotionClassId, setPromotionClassId] = useState('')
-  const [promotionDeliberation, setPromotionDeliberation] = useState<Deliberation>()
-  const [promotionLoading, setPromotionLoading] = useState(false)
-  const [promotionSubmitting, setPromotionSubmitting] = useState(false)
-  const [promotionError, setPromotionError] = useState('')
   const [loading, setLoading] = useState(true)
   const [resourcesFailed, setResourcesFailed] = useState(false)
   const [assignmentsStatus, setAssignmentsStatus] = useState<'loading' | 'loaded' | 'error'>('loading')
@@ -63,6 +82,7 @@ export default function EnrollmentsPage() {
   const [actionInProgressId, setActionInProgressId] = useState<string | null>(null)
   const [yearActionInProgressId, setYearActionInProgressId] = useState<string | null>(null)
   const assignmentsRequestId = useRef(0)
+  const enrollmentsRequestId = useRef(0)
 
   const load = async () => {
     setLoading(true)
@@ -78,14 +98,38 @@ export default function EnrollmentsPage() {
       setStudents(loadedStudents)
       setClasses(loadedClasses)
       setResourcesFailed(false)
-      setStudentId((current) => current || loadedStudents[0]?.id || '')
+      setStudentId((current) => current || loadedStudents.find((student) => student.status === 'active')?.id || loadedStudents[0]?.id || '')
       setYearId((current) => current || loadedYears.find((year) => year.status === 'ACTIVE')?.id || loadedYears[0]?.id || '')
-      setClassId((current) => current || loadedClasses[0]?.id || '')
+      setClassId((current) => current || loadedClasses.find((item) => item.active)?.id || '')
+      setAdmissionYearId((current) => current || loadedYears.find((year) => year.status === 'ACTIVE')?.id || '')
+      setAdmissionClassId((current) => current || loadedClasses.find((item) => item.active)?.id || '')
     } catch (reason) {
       setResourcesFailed(true)
       setError(errorText(reason))
     } finally {
       setLoading(false)
+    }
+  }
+
+  const loadEnrollments = async (selectedStudentId: string) => {
+    const requestId = ++enrollmentsRequestId.current
+    if (!selectedStudentId) {
+      setEnrollments([])
+      setEnrollmentsStatus('loaded')
+      return
+    }
+    setEnrollments([])
+    setEnrollmentsStatus('loading')
+    setEnrollmentsError('')
+    try {
+      const loaded = await listStudentEnrollments(selectedStudentId)
+      if (requestId !== enrollmentsRequestId.current) return
+      setEnrollments(loaded)
+      setEnrollmentsStatus('loaded')
+    } catch (reason) {
+      if (requestId !== enrollmentsRequestId.current) return
+      setEnrollmentsStatus('error')
+      setEnrollmentsError(errorText(reason))
     }
   }
 
@@ -113,58 +157,83 @@ export default function EnrollmentsPage() {
     }
   }
 
-  const loadPromotionPeriods = async (selectedStudentId: string) => {
-    setPromotionPeriods([])
-    setPromotionPeriodId('')
-    setPromotionDeliberation(undefined)
-    setPromotionError('')
-    if (!selectedStudentId) return
-    try {
-      const periods = await listEligibleStudentPeriods(selectedStudentId)
-      setPromotionPeriods(periods)
-      setPromotionPeriodId(periods[0]?.id ?? '')
-    } catch {
-      setPromotionError('Les périodes de délibération ne peuvent pas être chargées.')
-    }
-  }
-
-  const loadPromotionDeliberation = useCallback(async (periodId: string) => {
-    setPromotionDeliberation(undefined)
-    if (!periodId) return
-    setPromotionLoading(true)
-    setPromotionError('')
-    try {
-      setPromotionDeliberation(await getStudentDeliberation(studentId, periodId))
-    } catch (reason) {
-      setPromotionError(reason instanceof ApiError && reason.status === 404
-        ? 'Aucune délibération disponible pour cette période.'
-        : 'La délibération ne peut pas être chargée.')
-    } finally {
-      setPromotionLoading(false)
-    }
-  }, [studentId])
-
   useEffect(() => {
     queueMicrotask(() => void load())
   }, [])
 
   useEffect(() => {
     queueMicrotask(() => void loadAssignments(studentId))
-    queueMicrotask(() => void loadPromotionPeriods(studentId))
+    queueMicrotask(() => void loadEnrollments(studentId))
   }, [studentId])
 
-  useEffect(() => {
-    queueMicrotask(() => void loadPromotionDeliberation(promotionPeriodId))
-  }, [loadPromotionDeliberation, promotionPeriodId])
 
-  const activeSource = assignments.find((assignment) => assignment.status === 'ACTIVE')
-  const promotionYears = years.filter((year) => year.id !== activeSource?.academic_year_id)
-  const promotionTargetYearId = promotionYears.some((year) => year.id === promotionYearId)
-    ? promotionYearId
-    : promotionYears.find((year) => year.status === 'ACTIVE')?.id ?? promotionYears[0]?.id ?? ''
-  const promotionTargetClassId = classes.some((academicClass) => academicClass.id === promotionClassId)
-    ? promotionClassId
-    : classes[0]?.id ?? ''
+  useEffect(() => {
+    if (transferMode !== 'internal' || !transferTargetClassId) return
+    let current = true
+    Promise.all([listClassOptions(transferTargetClassId), listAcademicOptions()])
+      .then(([links, options]) => {
+        if (!current) return
+        const byId = new Map(options.map((option) => [option.id, option.name]))
+        setTransferOptions(links.filter((link) => link.active).map((link) => ({
+          id: link.academic_option_id,
+          name: byId.get(link.academic_option_id) ?? 'Option non libellée',
+        })))
+      })
+      .catch(() => {
+        if (current) setTransferOptions([])
+      })
+      .finally(() => { if (current) setTransferOptionsLoading(false) })
+    return () => { current = false }
+  }, [transferMode, transferTargetClassId])
+
+  useEffect(() => {
+    if (!admissionClassId) return
+    let current = true
+    Promise.all([listClassOptions(admissionClassId), listAcademicOptions()])
+      .then(([links, options]) => {
+        if (!current) return
+        const byId = new Map(options.filter((option) => option.active).map((option) => [option.id, option.name]))
+        setAdmissionOptions(links.filter((link) => link.active && byId.has(link.academic_option_id)).map((link) => ({
+          id: link.academic_option_id,
+          name: byId.get(link.academic_option_id) ?? 'Option',
+        })))
+        setAdmissionOptionId('')
+      })
+      .catch(() => { if (current) setAdmissionOptions([]) })
+      .finally(() => { if (current) setAdmissionOptionsLoading(false) })
+    return () => { current = false }
+  }, [admissionClassId])
+
+  const submitAdmission = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (admissionSubmitting || !studentId || !admissionYearId || !admissionClassId) return
+    setAdmissionSubmitting(true)
+    setError('')
+    setSuccess('')
+    try {
+      await createEnrollment({
+        student_id: studentId,
+        academic_year_id: admissionYearId,
+        academic_class_id: admissionClassId,
+        academic_option_id: admissionOptionId || undefined,
+        enrollment_date: admissionDate || undefined,
+        previous_establishment: admissionPreviousEstablishment.trim() || undefined,
+        previous_class: admissionPreviousClass.trim() || undefined,
+        transfer_reason: admissionReason.trim() || undefined,
+      })
+      await Promise.all([loadEnrollments(studentId), loadAssignments(studentId)])
+      setAdmissionDate('')
+      setAdmissionPreviousEstablishment('')
+      setAdmissionPreviousClass('')
+      setAdmissionReason('')
+      setSuccess('Admission enregistrée. L’inscription et l’affectation active ont été créées ensemble.')
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setAdmissionSubmitting(false)
+    }
+  }
+
 
   const submitYear = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -204,6 +273,30 @@ export default function EnrollmentsPage() {
     }
   }
 
+  const submitTransfer = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const activeEnrollment = enrollments.find((item) => item.status === 'ACTIVE')
+    if (!activeEnrollment || transferSubmitting) return
+    setTransferSubmitting(true)
+    setError('')
+    setSuccess('')
+    try {
+      await transferEnrollment(activeEnrollment.id, transferMode === 'internal'
+        ? { new_class_id: transferTargetClassId, new_option_id: transferOptionId || undefined, transfer_date: transferDate || undefined, reason: transferReason.trim() || undefined }
+        : { external_destination: externalDestination.trim(), transfer_date: transferDate || undefined, reason: transferReason.trim() || undefined })
+      await Promise.all([loadEnrollments(studentId), loadAssignments(studentId)])
+      setExternalDestination('')
+      setTransferReason('')
+      setSuccess(transferMode === 'internal'
+        ? 'Transfert interne enregistré. L’ancienne affectation est clôturée et la nouvelle est active.'
+        : 'Sortie vers un autre établissement enregistrée. L’affectation opérationnelle a été clôturée.')
+    } catch (reason) {
+      setError(errorText(reason))
+    } finally {
+      setTransferSubmitting(false)
+    }
+  }
+
   const handleAssignmentStatusChange = async (assignmentId: string, action: 'activate' | 'cancel' | 'close') => {
     if (actionInProgressId) return
     setActionInProgressId(assignmentId)
@@ -240,29 +333,6 @@ export default function EnrollmentsPage() {
     }
   }
 
-  const promote = async (sourceAssignment: StudentAssignment) => {
-    if (!promotionDeliberation?.deliberation_id
-      || promotionDeliberation.deliberation_status !== 'VALIDATED'
-      || promotionDeliberation.decision !== 'ADMITTED'
-      || promotionSubmitting) return
-    setPromotionSubmitting(true)
-    setPromotionError('')
-    setSuccess('')
-    try {
-      await promoteStudent({
-        source_assignment_id: sourceAssignment.id,
-        deliberation_id: promotionDeliberation.deliberation_id,
-        target_year_id: promotionTargetYearId,
-        target_class_id: promotionTargetClassId,
-      })
-      await loadAssignments(studentId)
-      setSuccess('Passage de classe enregistré. L’affectation précédente reste conservée dans l’historique.')
-    } catch (reason) {
-      setPromotionError(errorText(reason))
-    } finally {
-      setPromotionSubmitting(false)
-    }
-  }
 
   const visibleAssignments = assignmentsStudentId === studentId ? assignments : []
   const visibleAssignmentsStatus = assignmentsStatusStudentId === studentId
@@ -276,12 +346,25 @@ export default function EnrollmentsPage() {
         <h1>Annees et inscriptions</h1>
         <p>Preparez des affectations en brouillon. Les controles de securite restent cote API.</p>
       </header>
+      <ContextualHelp
+        title="Comment gérer le parcours administratif d’un élève ?"
+        summary="Respectez cet ordre pour éviter les inscriptions incohérentes et conserver un historique fiable."
+        steps={[
+          'Créez l’année scolaire avec ses dates, puis activez-la après vérification.',
+          'Sélectionnez le dossier de l’élève, l’année active et une classe active pour enregistrer son admission.',
+          'Consultez l’historique pour vérifier qu’une inscription active existe déjà avant toute nouvelle opération.',
+          'Pour un changement de classe, choisissez un transfert interne ; pour une sortie, indiquez l’établissement de destination.',
+          'Le passage de classe exige une délibération annuelle validée avec une décision « admis ».'
+        ]}
+        warning="Une admission crée ensemble l’inscription et l’affectation active. Un transfert clôture l’affectation précédente. Vérifiez l’élève et la destination avant de confirmer."
+      />
       {loading ? <p role="status" aria-busy="true">Chargement...</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {success ? <p role="status">{success}</p> : null}
 
       <section className="enrollments-page__section" aria-labelledby="academic-year-title">
         <h2 id="academic-year-title">Creer une annee scolaire</h2>
+        <p className="enrollments-page__help-text">Exemple : 2026-2027. La création place l’année en brouillon ; utilisez ensuite « Activer » après contrôle des dates. Une année active est nécessaire pour les admissions.</p>
         <form className="enrollments-page__form" onSubmit={submitYear}>
           <label>Libelle<input required value={label} onChange={(event) => setLabel(event.target.value)} placeholder="2026-2027" /></label>
           <label>Debut<input required type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
@@ -307,6 +390,84 @@ export default function EnrollmentsPage() {
         </ul>
         {!loading && !resourcesFailed && years.length === 0 ? (
           <p role="status">Aucune année scolaire n’est configurée. Créez-en une avec le formulaire ci-dessus.</p>
+        ) : null}
+      </section>
+
+      <section className="enrollments-page__section" aria-labelledby="admission-title">
+        <h2 id="admission-title">Admission / réinscription</h2>
+        <p>L’admission crée simultanément l’inscription administrative et l’affectation opérationnelle active. Vérifiez d’abord que le dossier de l’élève existe et qu’il ne s’agit pas d’un doublon.</p>
+        <p className="enrollments-page__help-text">Choisissez uniquement une année active et une classe active. Les informations sur l’établissement et la classe précédents servent à documenter la provenance ; elles ne remplacent pas le contrôle du dossier.</p>
+        <form className="enrollments-page__form" onSubmit={(event) => void submitAdmission(event)}>
+          <label>Élève
+            <select required value={studentId} onChange={(event) => setStudentId(event.target.value)}>
+              {students.map((student) => <option key={student.id} value={student.id}>{student.firstName} {student.lastName}</option>)}
+            </select>
+          </label>
+          <label>Année scolaire active
+            <select required value={admissionYearId} onChange={(event) => setAdmissionYearId(event.target.value)}>
+              <option value="">Sélectionner une année active</option>
+              {years.filter((year) => year.status === 'ACTIVE').map((year) => <option key={year.id} value={year.id}>{year.label}</option>)}
+            </select>
+          </label>
+          <label>Classe
+            <select required value={admissionClassId} onChange={(event) => { setAdmissionClassId(event.target.value); setAdmissionOptionId(''); setAdmissionOptions([]); setAdmissionOptionsLoading(Boolean(event.target.value)) }}>
+              <option value="">Sélectionner une classe</option>
+              {classes.filter((academicClass) => academicClass.active).map((academicClass) => <option key={academicClass.id} value={academicClass.id}>{academicClass.name}</option>)}
+            </select>
+          </label>
+          {admissionOptionsLoading ? <p role="status">Chargement des options…</p> : null}
+          {admissionOptions.length > 0 ? (
+            <label>Option / filière
+              <select value={admissionOptionId} onChange={(event) => setAdmissionOptionId(event.target.value)}>
+                <option value="">Aucune option</option>
+                {admissionOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+            </label>
+          ) : null}
+          <label>Date d’admission (facultative)<input type="date" value={admissionDate} onChange={(event) => setAdmissionDate(event.target.value)} /></label>
+          <label>Établissement précédent (facultatif)<input maxLength={200} value={admissionPreviousEstablishment} onChange={(event) => setAdmissionPreviousEstablishment(event.target.value)} /></label>
+          <label>Classe précédente (facultatif)<input maxLength={120} value={admissionPreviousClass} onChange={(event) => setAdmissionPreviousClass(event.target.value)} /></label>
+          <label>Motif / provenance (facultatif)<input maxLength={500} value={admissionReason} onChange={(event) => setAdmissionReason(event.target.value)} /></label>
+          {!years.some((year) => year.status === 'ACTIVE') ? <p role="status">Aucune année scolaire active. Activez une année avant d’admettre un élève.</p> : null}
+          <button className="enrollments-page__primary-action" type="submit" disabled={admissionSubmitting || loading || !studentId || !admissionYearId || !admissionClassId}>
+            {admissionSubmitting ? 'Admission en cours…' : 'Enregistrer l’admission'}
+          </button>
+        </form>
+      </section>
+
+      <section className="enrollments-page__section" aria-labelledby="enrollment-history-title">
+        <h2 id="enrollment-history-title">Historique des inscriptions et transferts</h2>
+        {enrollmentsStatus === 'loading' ? <p role="status" aria-busy="true">Chargement de l’historique…</p> : null}
+        {enrollmentsStatus === 'error' ? <div role="alert"><p>{enrollmentsError}</p><button type="button" onClick={() => void loadEnrollments(studentId)}>Réessayer</button></div> : null}
+        {enrollmentsStatus === 'loaded' && enrollments.length === 0 ? <p role="status">Aucune inscription historique pour cet élève.</p> : null}
+        <ul className="enrollments-page__list">
+          {enrollments.map((enrollment) => (
+            <li key={enrollment.id}>
+              <span>{years.find((year) => year.id === enrollment.academic_year_id)?.label ?? 'Année inconnue'} · {classes.find((item) => item.id === enrollment.academic_class_id)?.name ?? 'Classe inconnue'} · {enrollment.status} · {enrollment.enrollment_date}{enrollment.end_date ? <><Icon name="arrow-right" size={14} /> {enrollment.end_date}</> : ''}</span>
+              {enrollment.transfer_reason ? <small>Motif : {enrollment.transfer_reason}</small> : null}
+            </li>
+          ))}
+        </ul>
+        {enrollments.some((item) => item.status === 'ACTIVE') ? (
+          <form className="enrollments-page__form" onSubmit={(event) => void submitTransfer(event)}>
+            <h3>Transférer l’élève</h3>
+            <label>Type de transfert<select value={transferMode} onChange={(event) => { const mode = event.target.value as 'internal' | 'external'; setTransferMode(mode); if (mode === 'internal' && transferTargetClassId) setTransferOptionsLoading(true) }}><option value="internal">Vers une autre classe de l’établissement</option><option value="external">Vers un autre établissement</option></select></label>
+            {transferMode === 'internal' ? (
+              <>
+              <label>Classe de destination<select required value={transferTargetClassId} onChange={(event) => { setTransferTargetClassId(event.target.value); setTransferOptionId(''); setTransferOptions([]); setTransferOptionsLoading(Boolean(event.target.value)) }}><option value="">Sélectionner une classe</option>{classes.filter((item) => item.active && item.id !== enrollments.find((row) => row.status === 'ACTIVE')?.academic_class_id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              {transferOptionsLoading ? <p role="status">Chargement des options de la classe…</p> : null}
+              {transferOptions.length > 0 ? (
+                <label>Option / filière de destination<select value={transferOptionId} onChange={(event) => setTransferOptionId(event.target.value)}><option value="">Conserver l’option actuelle si compatible</option>{transferOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}</select></label>
+              ) : null}
+              </>
+            ) : (
+              <label>Établissement de destination<input required maxLength={200} value={externalDestination} onChange={(event) => setExternalDestination(event.target.value)} /></label>
+            )}
+            <p className="enrollments-page__help-text">{transferMode === 'internal' ? 'Un transfert interne ferme l’affectation actuelle et active la nouvelle classe dans le même établissement.' : 'Un transfert externe enregistre la sortie vers un autre établissement et clôture l’affectation opérationnelle.'}</p>
+            <label>Date effective (facultative)<input type="date" value={transferDate} onChange={(event) => setTransferDate(event.target.value)} /></label>
+            <label>Motif (facultatif)<input maxLength={500} value={transferReason} onChange={(event) => setTransferReason(event.target.value)} /></label>
+            <button className="enrollments-page__primary-action" type="submit" disabled={transferSubmitting || (transferMode === 'internal' ? !transferTargetClassId : !externalDestination.trim())}>{transferSubmitting ? 'Transfert en cours…' : 'Confirmer le transfert'}</button>
+          </form>
         ) : null}
       </section>
 
@@ -377,51 +538,17 @@ export default function EnrollmentsPage() {
           })}
         </ul>
         {visibleAssignments.some((assignment) => assignment.status === 'ACTIVE') ? (
-          <section aria-labelledby="promotion-title">
-            <h3 id="promotion-title">Passage de classe</h3>
-            <label>Période de délibération
-              <select required value={promotionPeriodId} onChange={(event) => setPromotionPeriodId(event.target.value)}>
-                {promotionPeriods.map((period) => (
-                  <option key={period.id} value={period.id}>{period.academic_year_label} · {period.name}</option>
-                ))}
-              </select>
-            </label>
-            {promotionLoading ? <p role="status" aria-busy="true">Chargement de la délibération…</p> : null}
-            {promotionError ? <p role="alert">{promotionError}</p> : null}
-            {promotionDeliberation && promotionDeliberation.deliberation_status !== 'VALIDATED' ? (
-              <p role="status">La délibération doit être validée avant tout passage.</p>
-            ) : null}
-            {promotionDeliberation && promotionDeliberation.decision !== 'ADMITTED' ? (
-              <p role="status">La décision {promotionDeliberation.decision} ne permet pas un passage automatique.</p>
-            ) : null}
-            <label>Année cible
-              <select required value={promotionTargetYearId} onChange={(event) => setPromotionYearId(event.target.value)}>
-                {promotionYears.map((year) => (
-                  <option key={year.id} value={year.id}>{year.label} ({year.status})</option>
-                ))}
-              </select>
-            </label>
-            <label>Classe cible
-              <select required value={promotionTargetClassId} onChange={(event) => setPromotionClassId(event.target.value)}>
-                {classes.map((academicClass) => (
-                  <option key={academicClass.id} value={academicClass.id}>{academicClass.name}</option>
-                ))}
-              </select>
-            </label>
-            {promotionDeliberation?.deliberation_status === 'VALIDATED'
-              && promotionDeliberation.decision === 'ADMITTED' ? (
-              <button
-                type="button"
-                disabled={promotionSubmitting || !promotionTargetYearId || !promotionTargetClassId}
-                onClick={() => {
-                  const source = visibleAssignments.find((assignment) => assignment.status === 'ACTIVE')
-                  if (source) void promote(source)
-                }}
-              >
-                {promotionSubmitting ? 'Passage en cours…' : 'Confirmer le passage'}
-              </button>
-            ) : null}
-          </section>
+          <AnnualPromotionPanel
+            studentId={studentId}
+            assignments={visibleAssignments}
+            years={years}
+            classes={classes}
+            onPromoted={async () => {
+              await loadAssignments(studentId)
+              setSuccess('Passage de classe enregistré. L’affectation précédente reste conservée dans l’historique.')
+              setError('')
+            }}
+          />
         ) : null}
       </section>
     </main>

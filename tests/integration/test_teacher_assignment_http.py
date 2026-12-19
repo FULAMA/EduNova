@@ -20,6 +20,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from src.academic.domain.entities.academic_class import AcademicClass
+from src.academic.domain.entities.academic_period import AcademicPeriod, AcademicPeriodStatus
 from src.academic.domain.entities.academic_year import AcademicYear, AcademicYearStatus
 from src.academic.domain.entities.subject import Subject
 from src.identity.domain.entities.user import User
@@ -27,7 +28,7 @@ from src.infrastructure.security.jwt_service import JwtService
 from src.presentation.api.app import create_app
 from src.presentation.api.container import ApplicationContainer
 from tests.support.security import TEST_JWT_SECRET
-from tests.support.tenant import TEST_TENANT_ID, seed_membership
+from tests.support.tenant import TEST_TENANT_ID, seed_membership, seed_tenant
 
 
 def _make_client(role: str = "ADMIN", tenant_id=TEST_TENANT_ID):
@@ -44,7 +45,13 @@ def _make_client(role: str = "ADMIN", tenant_id=TEST_TENANT_ID):
     return client, container, user
 
 
-def _seed_academic_fixtures(container, tenant_id=TEST_TENANT_ID, year_status=AcademicYearStatus.ACTIVE, label="2026-2027"):
+def _seed_academic_fixtures(
+    container,
+    tenant_id=TEST_TENANT_ID,
+    year_status=AcademicYearStatus.ACTIVE,
+    label="2026-2027",
+    class_name="6ème Math-Physique",
+):
     year_id = uuid4()
     class_id = uuid4()
     subject_id = uuid4()
@@ -62,7 +69,7 @@ def _seed_academic_fixtures(container, tenant_id=TEST_TENANT_ID, year_status=Aca
     academic_class = AcademicClass(
         id=class_id,
         tenant_id=tenant_id,
-        name="6ème Math-Physique",
+        name=class_name,
     )
     container._academic_class_repository().save(academic_class)
 
@@ -171,7 +178,10 @@ def test_assign_teacher_validation_errors():
     # Année scolaire clôturée
     teacher = _create_teacher_user(container)
     closed_year_id, _, _ = _seed_academic_fixtures(
-        container, year_status=AcademicYearStatus.CLOSED, label="2025-2026",
+        container,
+        year_status=AcademicYearStatus.CLOSED,
+        label="2025-2026",
+        class_name="5ème Math-Physique",
     )
 
     resp_closed = client_admin.post(
@@ -312,6 +322,55 @@ def test_assign_teacher_foreign_tenant_isolation():
     assert "enseignant actif" in resp.json()["detail"]
 
 
+def test_teacher_assignment_rejects_foreign_class_subject_and_year_without_writes():
+    client, container, _ = _make_client(role="ADMIN")
+    own_year, own_class, own_subject = _seed_academic_fixtures(container)
+    other_tenant_id = uuid4()
+    seed_tenant(container, other_tenant_id)
+    foreign_year, foreign_class, foreign_subject = _seed_academic_fixtures(
+        container, tenant_id=other_tenant_id, label="2027-2028",
+        class_name="Classe d'une autre école",
+    )
+    teacher = _create_teacher_user(container)
+
+    attempts = (
+        {
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(foreign_class),
+            "subject_id": str(own_subject),
+            "academic_year_id": str(own_year),
+        },
+        {
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(own_class),
+            "subject_id": str(foreign_subject),
+            "academic_year_id": str(own_year),
+        },
+        {
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(own_class),
+            "subject_id": str(own_subject),
+            "academic_year_id": str(foreign_year),
+        },
+    )
+
+    for payload in attempts:
+        response = client.post("/teacher-assignments", json=payload)
+        assert response.status_code == 400, response.text
+
+    with container._database.connect() as connection:
+        own_count = connection.execute(
+            "SELECT COUNT(*) FROM teacher_assignments WHERE tenant_id = ?",
+            (str(TEST_TENANT_ID),),
+        ).fetchone()[0]
+        event_count = connection.execute(
+            "SELECT COUNT(*) FROM teacher_assignment_events WHERE tenant_id = ?",
+            (str(TEST_TENANT_ID),),
+        ).fetchone()[0]
+    assert own_count == 0
+    assert event_count == 0
+
+
 
 def test_admin_can_revoke_teacher_assignment_and_reassign_with_immutable_history():
     client_admin, container, admin_user = _make_client(role="ADMIN")
@@ -425,3 +484,148 @@ def test_only_admin_and_direction_can_revoke_teacher_assignment():
             },
         )
         assert response.status_code == 403, f"{role}: {response.status_code}"
+
+
+def test_teacher_roster_is_limited_to_own_class_assignment():
+    admin, container, _ = _make_client(role="ADMIN")
+    year_id, class_id, subject_id = _seed_academic_fixtures(container)
+    teacher = _create_teacher_user(container)
+    assigned = admin.post(
+        "/teacher-assignments",
+        json={
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(class_id),
+            "subject_id": str(subject_id),
+            "academic_year_id": str(year_id),
+        },
+    )
+    assert assigned.status_code == 201, assigned.text
+
+    token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
+        user_id=teacher.id, role="TEACHER", tenant_id=TEST_TENANT_ID,
+    )
+    teacher_client = TestClient(create_app(container))
+    teacher_client.headers["Authorization"] = f"Bearer {token}"
+
+    own_roster = teacher_client.get(
+        f"/teacher/assignments/{class_id}/{year_id}/students"
+    )
+    assert own_roster.status_code == 200, own_roster.text
+    assert own_roster.json() == []
+
+    other_class_id = uuid4()
+    container._academic_class_repository().save(AcademicClass(
+        id=other_class_id,
+        tenant_id=TEST_TENANT_ID,
+        name="5ème Scientifique",
+    ))
+    forbidden_roster = teacher_client.get(
+        f"/teacher/assignments/{other_class_id}/{year_id}/students"
+    )
+    assert forbidden_roster.status_code == 403
+
+
+
+def test_teacher_gradebook_periods_and_scope_are_limited_to_exact_assignment():
+    admin, container, _ = _make_client(role="ADMIN")
+    year_id, class_id, subject_id = _seed_academic_fixtures(container)
+    teacher = _create_teacher_user(container)
+    period_id = uuid4()
+    container._academic_period_repository().save(AcademicPeriod(
+        id=period_id,
+        tenant_id=TEST_TENANT_ID,
+        name="Trimestre 1",
+        start_date=date(2026, 9, 1),
+        end_date=date(2026, 12, 20),
+        academic_year_id=year_id,
+        status=AcademicPeriodStatus.ACTIVE,
+    ))
+    assigned = admin.post(
+        "/teacher-assignments",
+        json={
+            "teacher_user_id": str(teacher.id),
+            "academic_class_id": str(class_id),
+            "subject_id": str(subject_id),
+            "academic_year_id": str(year_id),
+        },
+    )
+    assert assigned.status_code == 201, assigned.text
+
+    token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
+        user_id=teacher.id, role="TEACHER", tenant_id=TEST_TENANT_ID,
+    )
+    client = TestClient(create_app(container))
+    client.headers["Authorization"] = f"Bearer {token}"
+
+    periods_response = client.get(
+        f"/teacher/assignments/{class_id}/{year_id}/{subject_id}/periods"
+    )
+    assert periods_response.status_code == 200, periods_response.text
+    assert [item["id"] for item in periods_response.json()] == [str(period_id)]
+
+    gradebook_response = client.get(
+        f"/teacher/assignments/{class_id}/{year_id}/{subject_id}/gradebook/{period_id}"
+    )
+    assert gradebook_response.status_code == 200, gradebook_response.text
+    assert gradebook_response.json()["period_name"] == "Trimestre 1"
+    assert gradebook_response.json()["students"] == []
+
+    foreign_subject = uuid4()
+    forbidden = client.get(
+        f"/teacher/assignments/{class_id}/{year_id}/{foreign_subject}/periods"
+    )
+    assert forbidden.status_code == 403
+
+
+def test_teacher_assignment_rejects_inactive_class_and_subject_without_writes():
+    client, container, _ = _make_client(role="ADMIN")
+    year_id, _class_id, _subject_id = _seed_academic_fixtures(container)
+    teacher = _create_teacher_user(container)
+
+    inactive_class_id = uuid4()
+    container._academic_class_repository().save(
+        AcademicClass(
+            id=inactive_class_id,
+            tenant_id=TEST_TENANT_ID,
+            name="Classe inactive",
+            active=False,
+        )
+    )
+    inactive_subject_id = uuid4()
+    container._subject_repository().save(
+        Subject(
+            id=inactive_subject_id,
+            tenant_id=TEST_TENANT_ID,
+            name="Matière inactive",
+            code=f"INACTIVE-{uuid4().hex[:8]}",
+            coefficient=1.0,
+            active=False,
+        )
+    )
+
+    for class_id, subject_id in (
+        (inactive_class_id, _subject_id),
+        (_class_id, inactive_subject_id),
+    ):
+        response = client.post(
+            "/teacher-assignments",
+            json={
+                "teacher_user_id": str(teacher.id),
+                "academic_class_id": str(class_id),
+                "subject_id": str(subject_id),
+                "academic_year_id": str(year_id),
+            },
+        )
+        assert response.status_code == 400, response.text
+
+    with container._database.connect() as connection:
+        assignments = connection.execute(
+            "SELECT COUNT(*) FROM teacher_assignments WHERE tenant_id=?",
+            (str(TEST_TENANT_ID),),
+        ).fetchone()[0]
+        events = connection.execute(
+            "SELECT COUNT(*) FROM teacher_assignment_events WHERE tenant_id=?",
+            (str(TEST_TENANT_ID),),
+        ).fetchone()[0]
+    assert assignments == 0
+    assert events == 0

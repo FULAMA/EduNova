@@ -1,6 +1,8 @@
-from src.integrations.application.interfaces.notification_service import NotificationService
+import logging
+import re
 from uuid import uuid4
 
+from src.integrations.application.interfaces.notification_service import NotificationService
 from src.identity.application.dto.register_establishment_request import (
     RegisterEstablishmentRequest,
 )
@@ -63,13 +65,18 @@ class RegisterEstablishment:
         if not school_name:
             raise ValueError("Le nom de l etablissement ne peut pas etre vide.")
 
+        if not 2 <= len(school_name) <= 200:
+            raise ValueError("Le nom de l’établissement doit contenir entre 2 et 200 caractères.")
+
         if not admin_name:
             raise ValueError("Le nom complet du responsable ne peut pas etre vide.")
+        if not 2 <= len(admin_name) <= 150:
+            raise ValueError("Le nom du responsable doit contenir entre 2 et 150 caractères.")
 
         if not raw_email:
             raise ValueError("L email ne peut pas etre vide.")
 
-        if "@" not in raw_email or len(raw_email) < 5 or "." not in raw_email.split("@")[-1]:
+        if not 5 <= len(raw_email) <= 255 or re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", raw_email) is None:
             raise ValueError("Format d email invalide.")
 
         if not password:
@@ -134,7 +141,7 @@ class RegisterEstablishment:
                 raise ValueError("Cette adresse email est deja utilisee.") from None
             if exc.resource == "slug":
                 # Concurrent race condition on slug: retry with short random hex suffix
-                new_slug = f"{slug[:40]}-{uuid4().hex[:6]}"
+                new_slug = f"{slug[:40].rstrip('-')}-{uuid4().hex[:6]}"
                 retry_tenant = Tenant(
                     id=tenant_id,
                     name=school_name,
@@ -177,7 +184,9 @@ class RegisterEstablishment:
                     ),
                 )
             except Exception:
-                pass
+                logging.getLogger(__name__).exception(
+                    "Welcome notification failed after establishment provisioning."
+                )
 
         # 9. Return safe response without credentials or internal secrets
         return RegisterEstablishmentResponse(

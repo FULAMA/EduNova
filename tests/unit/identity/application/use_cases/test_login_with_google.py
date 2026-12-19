@@ -58,25 +58,29 @@ class FakeExternalIdentityRepository:
 
 class FakeMembershipRepository:
     def __init__(self, membership=None):
-        self.membership = membership
+        self.memberships = membership if isinstance(membership, list) else ([membership] if membership is not None else [])
+
+    def find_by_user(self, user_id):
+        return [item for item in self.memberships if item.user_id == user_id]
 
     def find_by_user_and_tenant(self, user_id, tenant_id):
-        if self.membership is not None and (
-            self.membership.user_id == user_id
-            and self.membership.tenant_id == tenant_id
-        ):
-            return self.membership
-        return None
+        return next(
+            (item for item in self.memberships if item.user_id == user_id and item.tenant_id == tenant_id),
+            None,
+        )
 
 
 class FakeTenantRepository:
+    def find_by_slug(self, slug):
+        if slug == "edunova-test":
+            return self.find_by_id(TEST_TENANT_ID)
+        return None
+
     def find_by_id(self, tenant_id):
         if tenant_id == TEST_TENANT_ID:
-            return Tenant(
-                id=TEST_TENANT_ID,
-                name="EduNova Test",
-                slug="edunova-test",
-            )
+            return Tenant(id=TEST_TENANT_ID, name="EduNova Test", slug="edunova-test")
+        if tenant_id == SECOND_TENANT_ID:
+            return Tenant(id=SECOND_TENANT_ID, name="Institut Boboto", slug="institut-boboto")
         return None
 
 
@@ -103,14 +107,20 @@ class FakeJwtService:
     def create_two_factor_token(self, user_id, tenant_id):
         return "two-factor-token"
 
+    def create_tenant_selection_token(self, user_id):
+        return "tenant-selection-token"
 
-def build_use_case(user, identity, linked_user=None, linked=True):
-    membership = Membership(
+
+SECOND_TENANT_ID = uuid4()
+
+
+def build_use_case(user, identity, linked_user=None, linked=True, memberships=None):
+    membership = memberships or [Membership(
         id=uuid4(),
         user_id=user.id,
         tenant_id=TEST_TENANT_ID,
         role=user.role,
-    )
+    )]
     return LoginWithGoogle(
         user_repository=FakeUserRepository(user),
         membership_repository=FakeMembershipRepository(membership),
@@ -161,6 +171,43 @@ def test_google_login_returns_tokens_for_existing_member():
     assert result.two_factor_required is False
     assert result.access_token == "access-token"
     assert result.refresh_token == "refresh-token"
+
+
+def test_google_login_resolves_the_only_active_establishment_without_a_slug():
+    user = make_user()
+    use_case = build_use_case(user, make_identity())
+
+    result = use_case.execute(
+        GoogleLoginRequest(id_token="google-id-token", nonce="nonce")
+    )
+
+    assert result.authenticated is True
+    assert result.tenant_id == TEST_TENANT_ID
+
+
+
+def test_google_login_with_multiple_active_establishments_requires_selection():
+    user = make_user()
+    memberships = [
+        Membership(uuid4(), user.id, TEST_TENANT_ID, "ADMIN"),
+        Membership(uuid4(), user.id, SECOND_TENANT_ID, "PARENT"),
+    ]
+    use_case = build_use_case(user, make_identity(), memberships=memberships)
+
+    result = use_case.execute(
+        GoogleLoginRequest(id_token="google-id-token", nonce="nonce")
+    )
+
+    assert result.authenticated is False
+    assert result.tenant_selection_required is True
+    assert result.tenant_selection_token == "tenant-selection-token"
+    assert result.access_token is None
+    assert result.refresh_token is None
+    assert {item.tenant_id for item in result.available_tenants} == {
+        TEST_TENANT_ID,
+        SECOND_TENANT_ID,
+    }
+    assert {item.role for item in result.available_tenants} == {"ADMIN", "PARENT"}
 
 
 def test_google_login_preserves_edunova_two_factor_flow():

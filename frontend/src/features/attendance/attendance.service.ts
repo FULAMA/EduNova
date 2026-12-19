@@ -33,6 +33,47 @@ export type AttendanceRecord = AttendanceInput & {
   recorded_by: string | null
 }
 
+export type AttendanceRosterEntry = {
+  student_id: string
+  first_name: string
+  last_name: string
+  status: AttendanceStatus | null
+  justified: boolean
+}
+
+export type BulkAttendanceInput = {
+  academic_class_id: string
+  academic_year_id: string
+  academic_period_id: string
+  attendance_date: string
+  entries: Array<{
+    student_id: string
+    status: AttendanceStatus
+    justified: boolean
+  }>
+}
+
+export function getAttendanceRoster(
+  classId: string,
+  periodId: string,
+  attendanceDate: string,
+): Promise<AttendanceRosterEntry[]> {
+  const params = new URLSearchParams({
+    academic_class_id: classId,
+    academic_period_id: periodId,
+    attendance_date: attendanceDate,
+  })
+  return apiRequest(`/attendance/roster?${params.toString()}`, { authenticated: true })
+}
+
+export function recordClassAttendance(payload: BulkAttendanceInput): Promise<AttendanceRecord[]> {
+  return apiRequest('/attendance/bulk', {
+    method: 'POST',
+    authenticated: true,
+    body: JSON.stringify(payload),
+  })
+}
+
 export function getAttendanceStatistics(
   studentId: string,
   academicPeriodId: string,

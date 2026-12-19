@@ -68,6 +68,12 @@ class PrepareReportCard:
             raise ValueError("La deliberation ne correspond pas au dossier.")
         if deliberation.record_version != record.version:
             raise ValueError("La deliberation ne correspond plus a la version du dossier.")
+        if (
+            deliberation.policy_profile_id != record.policy_profile_id
+            or deliberation.policy_version != record.policy_version
+            or deliberation.policy_snapshot_json != record.policy_snapshot_json
+        ):
+            raise ValueError("La politique de la délibération ne correspond plus au snapshot du dossier.")
 
     @staticmethod
     def _snapshot(record, deliberation: Deliberation) -> dict:
@@ -79,6 +85,10 @@ class PrepareReportCard:
             "failed_subjects": record.failed_subjects,
             "credits_obtained": record.credits_obtained,
             "total_credits": record.total_credits,
+            "grading_scale": record.grading_scale,
+            "policy_profile_id": str(record.policy_profile_id) if record.policy_profile_id else None,
+            "policy_version": record.policy_version,
+            "policy_snapshot": record.policy_snapshot_json,
             "subject_results": [
                 {
                     "subject_id": str(result.subject_id),
@@ -91,6 +101,7 @@ class PrepareReportCard:
                 "id": str(deliberation.id),
                 "version": deliberation.version,
                 "decision": deliberation.decision.value,
+                "scope": deliberation.scope.value,
                 "average": deliberation.average,
                 "failed_subjects": deliberation.failed_subjects,
             },

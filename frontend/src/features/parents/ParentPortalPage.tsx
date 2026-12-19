@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import { ApiError } from '../../shared/api/client'
+import { useSchoolBranding } from '../setup/school-branding'
 import { PageHeader } from '../../shared/components/PageHeader/PageHeader'
 import { ParentAISummaryCard } from '../ai/components/ParentAISummaryCard'
+import { PortalDocumentRequests } from '../students/components/PortalDocumentRequests'
 import {
   downloadChildReportCardPdf,
   getChildReportCards,
@@ -42,6 +44,7 @@ function savePdf(blob: Blob, reportCardId: string) {
 }
 
 export default function ParentPortalPage() {
+  const { branding } = useSchoolBranding()
   const [children, setChildren] = useState<ParentChild[]>([])
   const [selectedStudentId, setSelectedStudentId] = useState('')
   const [cards, setCards] = useState<ParentReportCard[]>([])
@@ -95,18 +98,18 @@ export default function ParentPortalPage() {
   }
 
   if (childrenStatus === 'loading') {
-    return <section aria-busy="true" className="portal-content"><PageHeader eyebrow="Famille - EduNova" title="Chargement de votre espace" description="Recuperation des bulletins associes a votre compte." /><p role="status">Chargement de votre espace famille...</p></section>
+    return <section aria-busy="true" className="portal-content"><PageHeader eyebrow={'Famille · ' + branding.platform_name} title="Chargement de votre espace" description="Recuperation des bulletins associes a votre compte." /><p role="status">Chargement de votre espace famille...</p></section>
   }
 
   if (childrenStatus === 'error') {
     return (
-      <section className="portal-content"><PageHeader eyebrow="Famille - EduNova" title="Portail famille indisponible" description="Votre espace n'a pas pu etre charge." /><div className="portal-content__state" role="alert"><p>{error}</p></div></section>
+      <section className="portal-content"><PageHeader eyebrow={'Famille · ' + branding.platform_name} title="Portail famille indisponible" description="Votre espace n'a pas pu etre charge." /><div className="portal-content__state" role="alert"><p>{error}</p></div></section>
     )
   }
 
   return (
     <section className="portal-content" aria-labelledby="parent-portal-title">
-      <PageHeader titleId="parent-portal-title" eyebrow="Famille - EduNova" title="Espace parent" description="Consultez les bulletins officiels des eleves associes a votre compte." />
+      <PageHeader titleId="parent-portal-title" eyebrow={'Famille · ' + branding.platform_name} title="Espace parent" description="Consultez les bulletins officiels des eleves associes a votre compte." />
 
       {children.length === 0 ? (
         <p role="status">Aucun élève n’est associé à votre compte. Contactez votre établissement.</p>
@@ -131,6 +134,8 @@ export default function ParentPortalPage() {
               ))}
             </select>
           </label>
+
+          <PortalDocumentRequests audience="parent" studentId={selectedStudentId} />
 
           <section className="portal-content__section" aria-labelledby="parent-report-cards-title">
             <h2 id="parent-report-cards-title">Bulletins officiels</h2>

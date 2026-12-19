@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../shared/api/client'
+import { useSchoolBranding } from '../setup/school-branding'
 import { useCurrentUser } from '../auth/components/useCurrentUser'
 import { listAcademicClasses, type AcademicClass } from '../classes/classes.service'
 import { listAcademicYears, type AcademicYear } from '../enrollments/enrollment.service'
@@ -31,6 +32,7 @@ function statusLabel(status: TimetableSession['status']): string {
 }
 
 export default function TimetablePage() {
+  const { branding } = useSchoolBranding()
   const user = useCurrentUser()
   const canManage = user.role === 'ADMIN' || user.role === 'DIRECTION'
   const [today] = useState(() => localDate(new Date()))
@@ -145,7 +147,7 @@ export default function TimetablePage() {
     <section className="timetable-page" aria-labelledby="timetable-title">
       <header className="timetable-page__header">
         <div>
-          <p className="timetable-page__eyebrow">EduNova · Organisation pédagogique</p>
+          <p className="timetable-page__eyebrow">{branding.platform_name} · Organisation pédagogique</p>
           <h1 id="timetable-title">Emploi du temps</h1>
           <p>Planifiez les séances, contrôlez les conflits et publiez le planning.</p>
         </div>

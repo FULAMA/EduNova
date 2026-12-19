@@ -1,40 +1,18 @@
 .stat-card {
-  position: relative;
   display: flex;
   min-width: 0;
-  min-height: 142px;
+  min-height: 148px;
   flex-direction: column;
-  gap: 11px;
-  padding: 20px;
-  overflow: hidden;
-  background: #FFFFFF;
+  gap: 10px;
+  padding: 18px 20px;
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 15px;
+  border-radius: 16px;
   box-shadow: var(--shadow-sm);
-  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
-.stat-card::before {
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: linear-gradient(180deg, #2B8994, #9DD7D9);
-  content: "";
-}
-.stat-card:hover {
-  transform: translateY(-2px);
-  border-color: #A8C9CD;
-  box-shadow: var(--shadow-md);
-}
-.stat-card__header { display: flex; align-items: center; gap: 8px; }
-.stat-card__label { margin: 0; color: var(--color-text-muted); font-size: 12px; font-weight: 700; }
-.stat-card__value {
-  color: var(--color-text);
-  font-size: clamp(26px, 2.2vw, 32px);
-  line-height: var(--line-height-tight);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.stat-card__description { margin: 0; color: var(--color-text-muted); font-size: 11px; line-height: 1.55; }
-@media (prefers-reduced-motion: reduce) { .stat-card:hover { transform: none; } }
+.stat-card__header { display: flex; align-items: center; gap: 10px; }
+.stat-card__icon { display: grid; flex: none; place-items: center; width: 33px; height: 33px; border-radius: 10px; color: var(--color-primary); background: var(--color-primary-soft); }
+.stat-card__icon svg { width: 18px; height: 18px; }
+.stat-card__label { color: var(--color-text-muted); font-size: 13px; font-weight: 700; }
+.stat-card__value { color: var(--color-text); font-size: clamp(27px, 2.5vw, 36px); line-height: 1.1; font-weight: 750; letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.stat-card__description { margin: 0; color: var(--color-text-muted); font-size: 12px; line-height: 1.5; }

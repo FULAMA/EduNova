@@ -1,11 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import json
-from pathlib import Path
 import os
+from pathlib import Path
 import sqlite3
+from threading import RLock
 
 from tools.edunova.execution.action import ExecutionAction
 from tools.edunova.execution.audit import ExecutionAuditRecord
@@ -15,6 +16,9 @@ from tools.edunova.execution.audit_sink import ExecutionAuditSink
 from tools.edunova.execution.risk import ExecutionRisk
 from tools.edunova.execution.scope import ExecutionScope
 from tools.edunova.security import redact_text
+
+
+_WRITE_LOCK = RLock()
 
 
 class AuditStorageError(RuntimeError):
@@ -58,22 +62,23 @@ class SqliteExecutionAuditSink(ExecutionAuditSink):
             separators=(",", ":"),
         )
         try:
-            with self._connection() as connection:
-                connection.execute(
-                    "INSERT INTO audit_events (created_at, payload) VALUES (?, ?)",
-                    (datetime.now(timezone.utc).isoformat(), payload),
-                )
-                if self._retention_limit is not None:
+            with _WRITE_LOCK:
+                with self._connection() as connection:
                     connection.execute(
-                        """
-                        DELETE FROM audit_events
-                        WHERE event_id NOT IN (
-                            SELECT event_id FROM audit_events
-                            ORDER BY event_id DESC LIMIT ?
-                        )
-                        """,
-                        (self._retention_limit,),
+                        "INSERT INTO audit_events (created_at, payload) VALUES (?, ?)",
+                        (datetime.now(timezone.utc).isoformat(), payload),
                     )
+                    if self._retention_limit is not None:
+                        connection.execute(
+                            """
+                            DELETE FROM audit_events
+                            WHERE event_id NOT IN (
+                                SELECT event_id FROM audit_events
+                                ORDER BY event_id DESC LIMIT ?
+                            )
+                            """,
+                            (self._retention_limit,),
+                        )
         except (OSError, sqlite3.Error):
             raise AuditStorageError("Audit storage is unavailable.") from None
 

@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 _EMAIL_PATTERN = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+_MAX_LOGO_LENGTH = 1_400_000
 
 
 class SchoolProfileInput(BaseModel):
@@ -14,7 +15,7 @@ class SchoolProfileInput(BaseModel):
     phone: str | None = Field(default=None, max_length=40)
     email: str | None = Field(default=None, max_length=254)
     website: str | None = Field(default=None, max_length=255)
-    logo_url: str | None = Field(default=None, max_length=500)
+    logo_url: str | None = Field(default=None, max_length=_MAX_LOGO_LENGTH)
 
     @field_validator("*", mode="before")
     @classmethod
@@ -40,3 +41,22 @@ class SchoolProfileResponse(BaseModel):
     email: str | None
     website: str | None
     logo_url: str | None
+
+
+class SchoolBrandingInput(BaseModel):
+    display_name: str = Field(min_length=1, max_length=160)
+    platform_name: str = Field(min_length=1, max_length=80)
+    logo_url: str | None = Field(default=None, max_length=_MAX_LOGO_LENGTH)
+    primary_color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+    accent_color: str = Field(pattern=r"^#[0-9a-fA-F]{6}$")
+
+
+class SchoolBrandingResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    tenant_id: UUID
+    display_name: str
+    platform_name: str
+    logo_url: str | None
+    primary_color: str
+    accent_color: str

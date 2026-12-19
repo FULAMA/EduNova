@@ -1,0 +1,36 @@
+.student-personal-fields {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+  min-width: 0;
+  margin: 4px 0;
+  padding: 16px;
+  border: 1px solid var(--color-border, #d6dce5);
+  border-radius: 12px;
+}
+.student-personal-fields legend, .student-personal-view h3 { font-weight: 700; }
+.student-personal-fields label { display: grid; gap: 6px; min-width: 0; }
+.student-personal-fields label small { font-weight: 400; opacity: .75; }
+.student-personal-fields input, .student-personal-fields textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--color-border, #d6dce5);
+  border-radius: 8px;
+  background: var(--color-surface, transparent);
+  color: inherit;
+  font: inherit;
+}
+.student-personal-fields__wide, .student-personal-fields > p { grid-column: 1 / -1; }
+.student-personal-fields > p { margin: 0; font-size: .9rem; }
+.student-personal-view { margin-top: 16px; }
+.student-personal-view dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 12px;
+  margin: 8px 0;
+}
+.student-personal-view dt { font-size: .85rem; opacity: .8; }
+.student-personal-view dd { margin: 3px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }

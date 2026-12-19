@@ -1,22 +1,21 @@
 import type { FormEvent } from 'react'
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
 import { ApiError } from '../../../shared/api/client'
-import { registerEstablishment } from '../services/auth.service'
+import { registerEstablishment, type RegisterEstablishmentResponse } from '../services/auth.service'
 import { PasswordVisibilityIcon } from '../../../shared/components/PasswordVisibilityIcon/PasswordVisibilityIcon'
 
 import './RegisterEstablishmentPage.css'
 
 function RegisterEstablishmentPage() {
-  const navigate = useNavigate()
   const [schoolName, setSchoolName] = useState('')
   const [adminName, setAdminName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const [success, setSuccess] = useState<RegisterEstablishmentResponse | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -123,10 +122,7 @@ function RegisterEstablishmentPage() {
         password: password,
       })
 
-      setSuccess(
-        `Inscription réussie ! Un établissement a été créé pour ${response.admin_name}. ` +
-        `Vous pouvez maintenant vous connecter avec ${response.email}.`
-      )
+      setSuccess(response)
 
       // Clear form on success
       setSchoolName('')
@@ -144,10 +140,7 @@ function RegisterEstablishmentPage() {
         confirmPassword: false,
       })
 
-      // Optionally redirect to login after a delay
-      setTimeout(() => {
-        navigate('/login')
-      }, 3000)
+      // Keep the success message visible so the establishment identifier can be saved.
 
     } catch (cause) {
       if (cause instanceof ApiError) {
@@ -197,11 +190,23 @@ function RegisterEstablishmentPage() {
           </p>
         </div>
 
-        {success ? (
-          <div className="register-form__success" role="alert">
-            {success}
+        {success && (
+          <div className="register-form__success" aria-labelledby="registration-success-title">
+            <h2 id="registration-success-title" role="status">Inscription réussie</h2>
+            <p>Votre espace pour <strong>{success.tenant_name}</strong> est créé.</p>
+            <dl>
+              <div><dt>Identifiant de l’établissement</dt><dd><code>{success.tenant_slug}</code></dd></div>
+              <div><dt>Adresse e-mail</dt><dd>{success.email}</dd></div>
+            </dl>
+            <p>Conservez cet identifiant pour retrouver votre établissement.</p>
+            <Link className="register-form__continue" to="/login" state={{ registeredEstablishment: {
+              email: success.email, tenantSlug: success.tenant_slug, tenantName: success.tenant_name,
+            } }}>Se connecter à mon établissement</Link>
+            <button className="register-form__another" type="button" onClick={() => setSuccess(null)}>
+              Créer un autre établissement
+            </button>
           </div>
-        ) : null}
+        )}
 
         {error ? (
           <p className="register-form__error" role="alert">
@@ -209,7 +214,7 @@ function RegisterEstablishmentPage() {
           </p>
         ) : null}
 
-        <form className="register-form" onSubmit={handleSubmit}>
+        {!success && <form className="register-form" onSubmit={handleSubmit}>
           <label className="register-form__label">
             Nom de l'établissement
             <input
@@ -361,7 +366,7 @@ function RegisterEstablishmentPage() {
               Se connecter
             </Link>
           </p>
-        </form>
+        </form>}
       </section>
     </main>
   )

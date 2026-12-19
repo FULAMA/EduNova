@@ -5,6 +5,11 @@ $ProjectRoot = $PSScriptRoot
 Set-Location -LiteralPath $ProjectRoot
 $BackendHost = if ($env:EDUNOVA_BIND_HOST) { $env:EDUNOVA_BIND_HOST.Trim() } else { "127.0.0.1" }
 $Port = if ($env:EDUNOVA_PORT) { [int]$env:EDUNOVA_PORT } else { 8017 }
+$PortOwners = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+if ($PortOwners.Count -gt 0) {
+    $OwnerList = $PortOwners -join ", "
+    throw "Le port $Port est deja utilise (PID: $OwnerList). Aucun processus n'a ete arrete. Choisissez un autre port via EDUNOVA_PORT."
+}
 $LoopbackHosts = @("127.0.0.1", "localhost", "::1")
 $IsLoopback = $LoopbackHosts -contains $BackendHost
 if (-not $IsLoopback -and $env:EDUNOVA_ALLOW_NETWORK_BINDING -ne "true") {

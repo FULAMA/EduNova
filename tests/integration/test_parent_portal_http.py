@@ -136,6 +136,59 @@ def test_school_cannot_link_an_account_without_parent_membership():
     assert response.status_code == 404
 
 
+def test_admin_reapproval_reactivates_revoked_direct_parent_link():
+    _, container, _ = _make_client(role="ADMIN")
+    parent = User(uuid4(), "reactivated-parent@test.cd", "hash", "PARENT")
+    container._user_repository().save(parent)
+    seed_membership(container, parent.id, role="PARENT")
+    admin = User(uuid4(), "reactivation-admin@test.cd", "hash", "ADMIN")
+    container._user_repository().save(admin)
+    seed_membership(container, admin.id, role="ADMIN")
+    student_id = _seed_student(container)
+
+    use_case = container.link_parent_student()
+    use_case.execute(TEST_TENANT_ID, parent.id, student_id, "MOTHER", admin.id)
+    with container._database.connect() as connection:
+        connection.execute(
+            """
+            UPDATE parent_student_links
+            SET status = 'REVOKED', guardian_relationship_id = ?
+            WHERE tenant_id = ? AND parent_user_id = ? AND student_id = ?
+            """,
+            (str(uuid4()), str(TEST_TENANT_ID), str(parent.id), str(student_id)),
+        )
+
+    # Une nouvelle validation explicite par l'école réactive le lien
+    # et le détache de toute ancienne relation de contact.
+    use_case.execute(TEST_TENANT_ID, parent.id, student_id, "LEGAL_GUARDIAN", admin.id)
+    with container._database.connect() as connection:
+        row = connection.execute(
+            """
+            SELECT status, guardian_relationship_id, relationship_type
+            FROM parent_student_links
+            WHERE tenant_id = ? AND parent_user_id = ? AND student_id = ?
+            """,
+            (str(TEST_TENANT_ID), str(parent.id), str(student_id)),
+        ).fetchone()
+    assert row["status"] == "ACTIVE"
+    assert row["guardian_relationship_id"] is None
+    assert row["relationship_type"] == "LEGAL_GUARDIAN"
+
+    with container._database.connect() as connection:
+        audit = connection.execute(
+            """
+            SELECT action, before_state, after_state
+            FROM parent_student_link_audit
+            WHERE tenant_id = ? AND parent_user_id = ? AND student_id = ?
+            ORDER BY occurred_at
+            """,
+            (str(TEST_TENANT_ID), str(parent.id), str(student_id)),
+        ).fetchall()
+    assert [item["action"] for item in audit] == ["CREATED", "ADMIN_REAPPROVED"]
+    assert '"status": "REVOKED"' in audit[-1]["before_state"]
+    assert '"status": "ACTIVE"' in audit[-1]["after_state"]
+
+
 def test_parent_portal_list_children():
     client_parent, container, parent_user = _make_client(role="PARENT")
 

@@ -17,7 +17,7 @@ export function PreviewTopbar() {
         </button>
 
         <p className="preview-topbar__context">
-          Espace de gestion
+          Aperçu des portails
         </p>
       </div>
 
@@ -28,11 +28,11 @@ export function PreviewTopbar() {
 
         <Link to="/login" className="preview-topbar__login-link">
           <span className="preview-topbar__avatar" aria-hidden="true">
-            A
+            E
           </span>
           <span className="preview-topbar__user-info">
-            <strong>admin@edunova-demo.local</strong>
-            <small>ADMIN</small>
+            <strong>Prévisualisation EduNova</strong>
+            <small>MODE DÉMO</small>
           </span>
         </Link>
       </div>

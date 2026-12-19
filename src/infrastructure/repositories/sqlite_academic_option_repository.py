@@ -17,11 +17,7 @@ class SQLiteAcademicOptionRepository(AcademicOptionRepository):
             connection.execute(
                 """
                 INSERT INTO academic_options (
-                    id,
-                    tenant_id,
-                    name,
-                    code,
-                    active
+                    id, tenant_id, name, code, active
                 )
                 VALUES (?, ?, ?, ?, ?)
                 """,
@@ -34,38 +30,51 @@ class SQLiteAcademicOptionRepository(AcademicOptionRepository):
                 ),
             )
 
-    def find_by_id(
-        self,
-        academic_option_id: UUID,
-        tenant_id: UUID,
-    ) -> AcademicOption | None:
-
+    def list_by_tenant(self, tenant_id: UUID) -> tuple[AcademicOption, ...]:
         with self._database.connect() as connection:
-            row = connection.execute(
+            rows = connection.execute(
                 """
-                SELECT
-                    id,
-                    tenant_id,
-                    name,
-                    code,
-                    active
+                SELECT id, tenant_id, name, code, active
                 FROM academic_options
-                WHERE id = ?
-                  AND tenant_id = ?
+                WHERE tenant_id = ?
+                ORDER BY name COLLATE NOCASE, code
                 """,
-                (
-                    str(academic_option_id),
-                    str(tenant_id),
-                ),
-            ).fetchone()
+                (str(tenant_id),),
+            ).fetchall()
 
-            if row is None:
-                return None
-
-            return AcademicOption(
+        return tuple(
+            AcademicOption(
                 id=UUID(row["id"]),
                 tenant_id=UUID(row["tenant_id"]),
                 name=row["name"],
                 code=row["code"],
                 active=bool(row["active"]),
             )
+            for row in rows
+        )
+
+    def find_by_id(
+        self,
+        academic_option_id: UUID,
+        tenant_id: UUID,
+    ) -> AcademicOption | None:
+        with self._database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT id, tenant_id, name, code, active
+                FROM academic_options
+                WHERE id = ? AND tenant_id = ?
+                """,
+                (str(academic_option_id), str(tenant_id)),
+            ).fetchone()
+
+        if row is None:
+            return None
+
+        return AcademicOption(
+            id=UUID(row["id"]),
+            tenant_id=UUID(row["tenant_id"]),
+            name=row["name"],
+            code=row["code"],
+            active=bool(row["active"]),
+        )

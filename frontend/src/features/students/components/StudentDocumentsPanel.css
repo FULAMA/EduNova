@@ -1,0 +1,33 @@
+.student-documents {
+  display: grid; gap: 1rem; padding: 1.25rem;
+  border: 1px solid var(--border-subtle, #d9e0e5); border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.student-documents__header, .student-documents__item {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem;
+}
+.student-documents__header h2, .student-documents__form h3 { margin: 0; }
+.student-documents__header p, .student-documents__empty, .student-documents__hint { margin: .25rem 0 0; color: var(--text-muted, #5c6870); }
+.student-documents__header > span { font-size: .8rem; padding: .2rem .45rem; border-radius: 5px; background: var(--surface-muted, #eef2f4); }
+.student-documents__list { display: grid; gap: .65rem; }
+.student-documents__item { align-items: center; padding: .85rem; border: 1px solid var(--border-subtle, #e0e5e8); border-radius: 8px; }
+.student-documents__identity { display: grid; gap: .2rem; min-width: 12rem; }
+.student-documents__identity small { color: var(--text-muted, #5c6870); overflow-wrap: anywhere; }
+.student-documents__actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.student-documents__actions button, .student-documents__form button { border: 1px solid var(--border-strong, #aab5bc); border-radius: 7px; padding: .5rem .75rem; background: var(--surface, #fff); cursor: pointer; }
+.student-documents__form { display: grid; gap: .85rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle, #e0e5e8); }
+.student-documents__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.student-documents__fields label { display: grid; gap: .35rem; font-size: .9rem; }
+.student-documents__fields input, .student-documents__fields select, .student-documents__fields textarea { width: 100%; min-height: 2.5rem; padding: .45rem .6rem; border: 1px solid var(--border-strong, #aab5bc); border-radius: 6px; background: var(--surface, #fff); color: inherit; }
+.student-documents__file { grid-column: 1 / -1; }
+.student-documents__hint { font-size: .85rem; }
+.student-documents__timeline { border-top: 1px solid var(--border-subtle, #e0e5e8); padding-top: .8rem; }
+.student-documents__timeline ol { display: grid; gap: .5rem; padding-left: 1.3rem; }
+.student-documents__timeline li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; }
+.student-documents__timeline time { color: var(--text-muted, #5c6870); font-size: .85rem; }
+.student-documents__message { color: #a12622; }
+.student-documents__notice { color: #17613b; }
+@media (max-width: 700px) {
+  .student-documents__fields { grid-template-columns: 1fr; }
+  .student-documents__item { align-items: stretch; flex-direction: column; }
+}

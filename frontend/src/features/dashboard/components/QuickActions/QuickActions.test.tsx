@@ -22,17 +22,17 @@ describe('QuickActions', () => {
   it('shows daily modules an admin can access', () => {
     renderQuickActions('ADMIN')
     const labels = [...host.querySelectorAll('.quick-actions__label')].map((el) => el.textContent)
-    expect(labels).toContain('Élèves')
-    expect(labels).toContain('Inscriptions')
-    expect(labels).toContain('Finances')
+    expect(labels).toContain('Gérer les élèves')
+    expect(labels).toContain('Traiter les inscriptions')
+    expect(labels).toContain('Gérer les finances')
   })
 
   it('hides modules the role cannot access to avoid 403 dead ends', () => {
     renderQuickActions('ACCOUNTANT')
     const labels = [...host.querySelectorAll('.quick-actions__label')].map((el) => el.textContent)
-    expect(labels).toContain('Finances')
-    expect(labels).not.toContain('Élèves')
-    expect(labels).not.toContain('Inscriptions')
+    expect(labels).toContain('Gérer les finances')
+    expect(labels).not.toContain('Gérer les élèves')
+    expect(labels).not.toContain('Traiter les inscriptions')
   })
 
   it('renders nothing when no module is accessible', () => {

@@ -68,6 +68,7 @@ from src.presentation.api.dependencies import (
     get_list_eligible_student_periods_use_case,
     get_list_eligible_student_subjects_use_case,
     get_prepare_deliberation_use_case,
+    get_student_deliberation_use_case,
     get_validate_deliberation_use_case,
     get_reject_deliberation_use_case,
     get_student_academic_record_repository,
@@ -81,6 +82,7 @@ from src.presentation.api.schemas.create_academic_record import (
 from src.academic.application.use_cases.list_eligible_student_periods import ListEligibleStudentPeriods
 from src.academic.application.use_cases.list_eligible_student_subjects import ListEligibleStudentSubjects
 from src.academic.application.use_cases.prepare_deliberation import PrepareDeliberation
+from src.academic.application.use_cases.get_student_deliberation import GetStudentDeliberation
 from src.academic.application.use_cases.validate_deliberation import ValidateDeliberation
 from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
 from src.academic.application.exceptions import DeliberationConcurrencyError
@@ -186,7 +188,37 @@ def get_academic_record(
 @router.get(
     "/{student_id}/{academic_period_id}/deliberation",
     response_model=DeliberationResponse,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def get_student_deliberation(
+    student_id: UUID,
+    academic_period_id: UUID,
+    use_case: GetStudentDeliberation = Depends(get_student_deliberation_use_case),
+    tenant_context: TenantContext = Depends(get_tenant_context),
+) -> DeliberationResponse:
+    try:
+        result = use_case.execute(tenant_context.tenant_id, student_id, academic_period_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return DeliberationResponse(
+        student_id=result.student_id,
+        academic_period_id=academic_period_id,
+        record_version=result.record_version or 0,
+        average=result.average,
+        failed_subjects=result.failed_subjects,
+        decision=result.decision.value,
+        scope=result.scope.value,
+        deliberation_id=result.id,
+        deliberation_status=result.status,
+        deliberation_version=result.version,
+    )
+
+
+@router.post(
+    "/{student_id}/{academic_period_id}/deliberation",
+    response_model=DeliberationResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def prepare_deliberation(
     student_id: UUID,
@@ -213,6 +245,7 @@ def prepare_deliberation(
         average=result.average,
         failed_subjects=result.failed_subjects,
         decision=result.decision.value,
+        scope=result.scope.value,
         deliberation_id=result.id,
         deliberation_status=result.status,
         deliberation_version=result.version,
@@ -263,6 +296,7 @@ def validate_deliberation(
         average=result.average,
         failed_subjects=result.failed_subjects,
         decision=result.decision.value,
+        scope=result.scope.value,
         deliberation_id=result.id,
         deliberation_status=result.status,
         deliberation_version=result.version,
@@ -317,6 +351,7 @@ def reject_deliberation(
         average=result.average,
         failed_subjects=result.failed_subjects,
         decision=result.decision.value,
+        scope=result.scope.value,
         deliberation_id=result.id,
         deliberation_status=result.status,
         deliberation_version=result.version,
@@ -435,7 +470,7 @@ def list_academic_record_history(
     "/{student_id}/{academic_period_id}/subjects",
     response_model=AddSubjectResultResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "PROF", "TEACHER"))],
 )
 def add_subject_result(
     student_id: UUID,
@@ -445,28 +480,35 @@ def add_subject_result(
         get_add_subject_result_use_case
     ),
     tenant_context: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
 ) -> AddSubjectResultResponse:
 
+    normalized_role = actor_role.strip().upper()
+    teacher_user_id = current_user.id if normalized_role in {"PROF", "TEACHER"} else None
     request = AddSubjectResultRequest(
         tenant_id=tenant_context.tenant_id,
         student_id=student_id,
         academic_period_id=academic_period_id,
         subject_id=data.subject_id,
         average=data.average,
+        actor_id=current_user.id,
+        teacher_user_id=teacher_user_id,
     )
 
     try:
         result = use_case.execute(request)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     except AcademicRecordConcurrencyError as exc:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Le dossier a changé. Rechargez la page.",
         ) from exc
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(
-            status_code=404,
-            detail=str(exc),
-        ) from exc
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     return AddSubjectResultResponse(
         subject_id=result.subject_id,

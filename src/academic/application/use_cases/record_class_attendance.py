@@ -9,6 +9,9 @@ from src.academic.domain.entities.academic_year import AcademicYearStatus
 from src.academic.domain.entities.attendance import Attendance, AttendanceStatus
 
 
+TEACHER_ROLES = frozenset({"TEACHER", "PROF"})
+
+
 class TeacherNotAssignedError(PermissionError):
     """L'enseignant n'a pas d'affectation active sur cette classe (DM-043)."""
 
@@ -52,7 +55,7 @@ class GetAttendanceRoster:
             raise ValueError("La date doit appartenir à la période sélectionnée.")
 
         if actor_role not in self.ADMIN_ROLES:
-            if actor_role != "TEACHER" or actor_id is None:
+            if actor_role not in TEACHER_ROLES or actor_id is None:
                 raise PermissionError("Accès refusé au relevé de présence.")
             _assert_teacher_assigned(
                 self._teacher_assignments, tenant_id, actor_id,
@@ -98,7 +101,7 @@ class RecordClassAttendance:
         if not entries:
             raise ValueError("Le pointage collectif exige au moins un élève.")
         if actor_role not in self.ADMIN_ROLES:
-            if actor_role != "TEACHER":
+            if actor_role not in TEACHER_ROLES:
                 raise PermissionError("Accès refusé au pointage de présence.")
             _assert_teacher_assigned(
                 self._teacher_assignments, tenant_id, actor_id,

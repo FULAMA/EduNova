@@ -47,7 +47,14 @@ from src.academic.application.use_cases.create_academic_period import CreateAcad
 from src.academic.application.use_cases.change_academic_period_status import ChangeAcademicPeriodStatus
 from src.academic.application.use_cases.list_eligible_student_periods import ListEligibleStudentPeriods
 from src.academic.application.use_cases.list_eligible_student_subjects import ListEligibleStudentSubjects
+from src.academic.application.use_cases.manage_academic_structure import ManageAcademicStructure
+from src.academic.application.use_cases.manage_academic_policies import ManageAcademicPolicies
 from src.academic.application.use_cases.list_academic_classes import ListAcademicClasses
+from src.academic.application.use_cases.create_academic_class import CreateAcademicClass
+from src.academic.application.use_cases.create_academic_option import CreateAcademicOption
+from src.academic.application.use_cases.list_academic_options import ListAcademicOptions
+from src.academic.application.use_cases.assign_option_to_class import AssignOptionToClass
+from src.academic.application.use_cases.list_class_options import ListClassOptions
 from src.academic.application.use_cases.create_academic_year import CreateAcademicYear
 from src.academic.application.use_cases.list_academic_years import ListAcademicYears
 from src.academic.application.use_cases.change_academic_year_status import ChangeAcademicYearStatus
@@ -64,6 +71,7 @@ from src.academic.application.use_cases.correct_attendance import CorrectAttenda
 from src.academic.application.use_cases.analyze_student_academic_risk import AnalyzeStudentAcademicRisk
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
 from src.academic.application.use_cases.prepare_deliberation import PrepareDeliberation
+from src.academic.application.use_cases.get_student_deliberation import GetStudentDeliberation
 from src.academic.application.use_cases.apply_student_promotion import ApplyStudentPromotion
 from src.academic.application.use_cases.validate_deliberation import ValidateDeliberation
 from src.academic.application.use_cases.prepare_report_card import PrepareReportCard
@@ -128,6 +136,7 @@ from src.identity.application.use_cases.verify_two_factor import (
 )
 from src.identity.application.use_cases.link_student_account import LinkStudentAccount
 from src.identity.application.use_cases.get_student_portal_profile import GetStudentPortalProfile
+from src.identity.application.use_cases.manage_student_account_invitation import ManageStudentAccountInvitation
 from src.identity.application.interfaces.user_repository import UserRepository
 from src.tenancy.application.interfaces.tenant_repository import TenantRepository
 from src.tenancy.application.interfaces.membership_repository import MembershipRepository
@@ -186,6 +195,10 @@ def get_link_student_account_use_case() -> LinkStudentAccount:
     return get_container().link_student_account()
 
 
+def get_manage_student_account_invitation_use_case() -> ManageStudentAccountInvitation:
+    return get_container().manage_student_account_invitation()
+
+
 def get_student_portal_profile_use_case() -> GetStudentPortalProfile:
     return get_container().get_student_portal_profile()
 
@@ -209,6 +222,10 @@ def get_validate_academic_record_use_case() -> ValidateAcademicRecord:
 
 def get_correct_academic_record_use_case() -> CorrectAcademicRecord:
     return get_container().correct_academic_record()
+
+
+def get_student_repository():
+    return get_container()._student_repository()
 
 
 def get_student_academic_record_repository():
@@ -286,9 +303,35 @@ def get_list_eligible_student_subjects_use_case() -> ListEligibleStudentSubjects
     return get_container().list_eligible_student_subjects()
 
 
+def get_manage_academic_structure_use_case() -> ManageAcademicStructure:
+    return get_container().manage_academic_structure()
+
+
+def get_manage_academic_policies_use_case() -> ManageAcademicPolicies:
+    return get_container().manage_academic_policies()
+
+
 def get_list_academic_classes_use_case() -> ListAcademicClasses:
     return get_container().list_academic_classes()
 
+def get_create_academic_class_use_case() -> CreateAcademicClass:
+    return get_container().create_academic_class()
+
+
+def get_create_academic_option_use_case() -> CreateAcademicOption:
+    return get_container().create_academic_option()
+
+
+def get_list_academic_options_use_case() -> ListAcademicOptions:
+    return get_container().list_academic_options()
+
+
+def get_assign_option_to_class_use_case() -> AssignOptionToClass:
+    return get_container().assign_option_to_class()
+
+
+def get_list_class_options_use_case() -> ListClassOptions:
+    return get_container().list_class_options()
 
 def get_create_academic_year_use_case() -> CreateAcademicYear:
     return get_container().create_academic_year()
@@ -338,8 +381,16 @@ def get_list_student_attendance_use_case() -> ListStudentAttendance:
     return get_container().list_student_attendance()
 
 
+def get_annual_review_service():
+    return get_container().annual_review_service()
+
+
 def get_prepare_deliberation_use_case() -> PrepareDeliberation:
     return get_container().prepare_deliberation()
+
+
+def get_student_deliberation_use_case() -> GetStudentDeliberation:
+    return get_container().get_student_deliberation()
 
 
 def get_apply_student_promotion_use_case() -> ApplyStudentPromotion:
@@ -468,6 +519,10 @@ def get_list_parent_children_use_case() -> ListParentChildren:
 
 def get_teacher_assignment_repository() -> TeacherAssignmentRepository:
     return get_container()._teacher_assignment_repository()
+
+
+def get_assessment_repository():
+    return get_container()._assessment_repository()
 
 
 def get_assign_teacher_use_case() -> AssignTeacher:

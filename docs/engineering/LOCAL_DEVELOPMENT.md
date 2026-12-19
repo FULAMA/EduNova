@@ -28,7 +28,7 @@ Ne jamais réutiliser ces identifiants en staging ou production. Le script refus
 - EDUNOVA_BIND_HOST : 127.0.0.1 par défaut.
 - EDUNOVA_PORT : 8017 par défaut.
 - EDUNOVA_FRONTEND_PORT : 5173 par défaut.
-- EDUNOVA_DATABASE_PATH : chemin de la base de développement ; par défaut, edunova_dev.db dans le worktree.
+- EDUNOVA_DATABASE_PATH : chemin de la base de développement ; par défaut, `.local-data/edunova-dev.sqlite3` dans le worktree.
 - EDUNOVA_JWT_SECRET : secret de 32 caractères minimum ; sinon un secret éphémère est généré.
 - EDUNOVA_ALLOW_NETWORK_BINDING=true : opt-in explicite pour écouter sur une interface réseau. À utiliser seulement après configuration du pare-feu, du CORS, des secrets, de l'authentification et du TLS.
 
@@ -37,3 +37,15 @@ Ne jamais réutiliser ces identifiants en staging ou production. Le script refus
 Exécuter verify_edunova.ps1 depuis n'importe quel répertoire. Ce script vérifie uniquement la présence des composants et les endpoints HTTP/CORS. Il ne crée pas de compte, n'envoie pas de message et ne modifie pas de données métier.
 
 Pour les tests, utiliser une base en mémoire ou un répertoire temporaire. Ne jamais utiliser edunova.db ou edunova_dev.db persistantes du poste comme base de test automatisée.
+
+## Conflit de port
+
+Les scripts vérifient maintenant les ports API et Vite avant de lancer les services. Si un port est déjà occupé, ils affichent les PID détectés et s'arrêtent sans interrompre de processus. Pour utiliser d'autres ports :
+
+```powershell
+$env:EDUNOVA_PORT = "8027"
+$env:EDUNOVA_FRONTEND_PORT = "5174"
+.\start.ps1
+```
+
+Le script frontend transmet automatiquement `VITE_API_URL` vers le port API choisi. Ne terminez jamais un PID inconnu pour libérer un port ; identifiez d'abord son processus et son rôle.

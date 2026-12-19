@@ -55,6 +55,9 @@ refactor.py
 .temp_router_imports.txt
 *.db-journal
 
+# Local runtime output, screenshots and databases from the developer workspace
+/.local-data/
+
 
 .pytest*/
 .pytest_cache/

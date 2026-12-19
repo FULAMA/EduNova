@@ -1,137 +1,31 @@
-.student-table {
-  min-width: 0;
-
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-md);
+.student-table { container-type: inline-size; min-width: 0; }
+.student-table__scroll { width: 100%; overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; box-shadow: var(--shadow-sm); }
+.student-table table { width: 100%; border-collapse: collapse; color: var(--color-text); font-size: 13px; text-align: left; }
+.student-table th, .student-table td { padding: 14px 16px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
+.student-table th { background: var(--color-surface-subtle); color: var(--color-text-muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.student-table tbody tr:last-child td { border-bottom: 0; }
+.student-table tbody tr:hover { background: var(--color-primary-soft); }
+.student-table__student-link { display: inline-flex; align-items: center; gap: 10px; color: var(--color-text); text-decoration: none; }
+.student-table__student-link:hover strong { color: var(--color-primary); text-decoration: underline; }
+.student-table__student-link strong, .student-table__student-link small { display: block; }
+.student-table__student-link strong { font-size: 14px; font-weight: 700; }
+.student-table__student-link small { margin-top: 2px; color: var(--color-text-muted); font-size: 11px; }
+.student-table__avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: var(--color-primary); background: var(--color-primary-soft); font-size: 12px; font-weight: 750; }
+.student-table__muted { color: var(--color-text-muted); }
+.student-table td code { color: var(--color-text-muted); font-family: var(--font-mono); font-size: 11px; overflow-wrap: anywhere; }
+.student-table__status { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 9px; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-muted); background: var(--color-surface-subtle); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.student-table__status--active { color: var(--color-success); background: rgba(36,122,82,.08); border-color: rgba(36,122,82,.2); }
+.student-table__status--suspended { color: #825209; background: #fff2d3; border-color: #ead3a0; }
+.student-table__status--graduated { color: var(--color-primary); background: var(--color-primary-soft); }
+@container (max-width: 720px) {
+  .student-table__scroll { border: 0; background: transparent; box-shadow: none; overflow: visible; }
+  .student-table table, .student-table tbody, .student-table tr, .student-table td { display: block; width: 100%; }
+  .student-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .student-table tbody { display: grid; gap: 12px; }
+  .student-table tbody tr { padding: 12px 15px; border: 1px solid var(--color-border); border-radius: 15px; background: var(--color-surface); box-shadow: var(--shadow-sm); }
+  .student-table td, .student-table tbody tr:last-child td { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 0; }
+  .student-table td:not(:first-child)::before { content: attr(data-label); flex: 0 0 95px; color: var(--color-text-muted); font-size: 11px; font-weight: 700; }
+  .student-table td:first-child { padding-bottom: 11px; margin-bottom: 3px; border-bottom: 1px solid var(--color-border); }
+  .student-table td:last-child { align-items: flex-start; }
+  .student-table td code { min-width: 0; text-align: right; }
 }
-
-.student-table__scroll {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.student-table table {
-  width: 100%;
-  min-width: 640px;
-
-  border-collapse: collapse;
-
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-}
-
-.student-table th,
-.student-table td {
-  padding: var(--space-4) var(--space-5);
-
-  border-bottom: var(--border-width) solid var(--color-border);
-
-  text-align: left;
-  vertical-align: middle;
-}
-
-.student-table th {
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
-
-  font-size: var(--font-size-xs);
-  font-weight: 700;
-
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.student-table tbody tr {
-  transition: background-color 120ms ease;
-}
-
-.student-table tbody tr:hover {
-  background: var(--color-surface-subtle);
-}
-
-.student-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.student-table__student-link {
-  color: inherit;
-  text-decoration: none;
-}
-
-.student-table__student-link:hover {
-  color: var(--color-primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.student-table__student-link:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-.student-table td strong {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.student-table td:nth-child(2) {
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-xs);
-}
-
-.student-table__status {
-  display: inline-flex;
-  align-items: center;
-
-  min-height: 24px;
-  padding: 0 var(--space-2);
-
-  border: var(--border-width) solid transparent;
-  border-radius: var(--radius-sm);
-
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-}
-
-.student-table__status--active {
-  color: var(--color-success);
-  background: rgba(36, 122, 82, 0.08);
-  border-color: rgba(36, 122, 82, 0.18);
-}
-
-.student-table__status--inactive {
-  color: var(--color-text-muted);
-  background: var(--color-surface-subtle);
-  border-color: var(--color-border);
-}
-
-@media (max-width: 640px) {
-  .student-table {
-    border-radius: var(--radius-sm);
-  }
-
-  .student-table th,
-  .student-table td {
-    padding: var(--space-3) var(--space-4);
-  }
-
-  .student-table table {
-    min-width: 600px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .student-table tbody tr {
-    transition: none;
-  }
-}
-
-/* EduNova UI refresh */
-.student-table { overflow: hidden; border-radius: 15px; box-shadow: var(--shadow-sm); }
-.student-table table { font-size: 13px; }
-.student-table th, .student-table td { padding: 14px 16px; }
-.student-table th { background: #F3F7F8; color: #5E7179; font-size: 10px; letter-spacing: .07em; }
-.student-table tbody tr:hover { background: #F7FAFB; }
-.student-table__status { min-height: 26px; padding-inline: 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }

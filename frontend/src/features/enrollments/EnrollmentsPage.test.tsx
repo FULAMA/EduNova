@@ -4,13 +4,17 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../shared/api/client'
-import { listAcademicClasses } from '../classes/classes.service'
-import { getStudentDeliberation, listEligibleStudentPeriods, listStudents } from '../students/services/student.service'
+import { listAcademicClasses, listAcademicOptions, listClassOptions } from '../classes/classes.service'
+import { listStudents } from '../students/services/student.service'
+import { getAnnualReview, type AnnualReviewOptions } from './annualReview.service'
 import {
   activateAcademicYear,
   changeStudentAssignmentStatus,
+  createEnrollment,
   listAcademicYears,
   listStudentAssignments,
+  listStudentEnrollments,
+  transferEnrollment,
   promoteStudent,
   type AcademicYear,
   type StudentAssignment,
@@ -20,34 +24,48 @@ import EnrollmentsPage from './EnrollmentsPage'
 
 vi.mock('../classes/classes.service', () => ({
   listAcademicClasses: vi.fn(),
+  listAcademicOptions: vi.fn(),
+  listClassOptions: vi.fn(),
 }))
 
 vi.mock('../students/services/student.service', () => ({
-  getStudentDeliberation: vi.fn(),
-  listEligibleStudentPeriods: vi.fn(),
+
   listStudents: vi.fn(),
+}))
+
+vi.mock('./annualReview.service', () => ({
+  getAnnualReview: vi.fn(),
+  prepareAnnualReview: vi.fn(),
+  validateAnnualReview: vi.fn(),
 }))
 
 vi.mock('./enrollment.service', () => ({
   activateAcademicYear: vi.fn(),
   changeStudentAssignmentStatus: vi.fn(),
   createAcademicYear: vi.fn(),
+  createEnrollment: vi.fn(),
   createStudentAssignment: vi.fn(),
   listAcademicYears: vi.fn(),
   listStudentAssignments: vi.fn(),
+  listStudentEnrollments: vi.fn(),
+  transferEnrollment: vi.fn(),
   promoteStudent: vi.fn(),
 }))
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const mockListClasses = vi.mocked(listAcademicClasses)
+const mockListOptions = vi.mocked(listAcademicOptions)
+const mockListClassOptions = vi.mocked(listClassOptions)
 const mockListStudents = vi.mocked(listStudents)
-const mockListPeriods = vi.mocked(listEligibleStudentPeriods)
-const mockGetDeliberation = vi.mocked(getStudentDeliberation)
+const mockGetAnnualReview = vi.mocked(getAnnualReview)
 const mockListYears = vi.mocked(listAcademicYears)
 const mockListAssignments = vi.mocked(listStudentAssignments)
+const mockListEnrollments = vi.mocked(listStudentEnrollments)
+const mockTransferEnrollment = vi.mocked(transferEnrollment)
 const mockChangeStatus = vi.mocked(changeStudentAssignmentStatus)
 const mockActivateYear = vi.mocked(activateAcademicYear)
+const mockCreateEnrollment = vi.mocked(createEnrollment)
 const mockPromoteStudent = vi.mocked(promoteStudent)
 
 let root: Root
@@ -77,10 +95,14 @@ describe('EnrollmentsPage', () => {
   beforeEach(() => {
     mockListYears.mockResolvedValue(defaultYears)
     mockListStudents.mockResolvedValue(defaultStudents)
-    mockListPeriods.mockResolvedValue([])
-    mockGetDeliberation.mockRejectedValue(new ApiError(404, 'missing'))
+    mockGetAnnualReview.mockResolvedValue({ year_closed: false, calendars: [], review: null })
     mockListClasses.mockResolvedValue(defaultClasses)
+    mockListOptions.mockResolvedValue([])
+    mockListClassOptions.mockResolvedValue([])
     mockListAssignments.mockResolvedValue([])
+    mockListEnrollments.mockResolvedValue([])
+    mockCreateEnrollment.mockResolvedValue({ id: 'e-new', student_id: 's1', academic_year_id: 'y1', academic_class_id: 'c1', enrollment_date: '2026-09-01', end_date: null, status: 'ACTIVE', previous_establishment: null, previous_class: null, transfer_reason: null })
+    mockTransferEnrollment.mockResolvedValue({ id: 'e2', student_id: 's1', academic_year_id: 'y1', academic_class_id: 'c1', enrollment_date: '2026-09-01', end_date: null, status: 'ACTIVE', previous_establishment: null, previous_class: null, transfer_reason: null })
 
     host = document.createElement('div')
     document.body.append(host)
@@ -93,6 +115,39 @@ describe('EnrollmentsPage', () => {
     vi.resetAllMocks()
   })
 
+
+  it('ignores annual review responses for the previously selected student', async () => {
+    mockListYears.mockResolvedValue([
+      { id: 'y0', label: '2025-2026', start_date: '2025-09-01', end_date: '2026-07-31', status: 'CLOSED' },
+      ...defaultYears,
+    ])
+    mockListStudents.mockResolvedValue([...defaultStudents, { id: 's2', firstName: 'Ada', lastName: 'Diallo', status: 'active' }])
+    mockListAssignments.mockImplementation(async (id) => [{
+      id: 'a-' + id, student_id: id, academic_year_id: 'y0', academic_class_id: 'c1',
+      academic_option_id: null, status: 'ACTIVE',
+    }])
+    let finishFirst!: (options: AnnualReviewOptions) => void
+    mockGetAnnualReview.mockImplementation((id) => id === 's1'
+      ? new Promise((resolve) => { finishFirst = resolve })
+      : Promise.resolve({ year_closed: true, calendars: [{ id: 'cal-s2', name: 'Calendrier S2' }], review: null }))
+    act(() => root.render(createElement(EnrollmentsPage)))
+    await settle()
+    const student = host.querySelector('section[aria-labelledby="admission-title"] select') as HTMLSelectElement
+    await act(async () => {
+      student.value = 's2'
+      student.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await settle()
+    await act(async () => {
+      finishFirst({ year_closed: true, calendars: [{ id: 'cal-s1', name: 'Calendrier S1' }], review: null })
+    })
+    await settle()
+    const annualForm = host.querySelector('section[aria-labelledby="promotion-title"] form') as HTMLFormElement
+    expect(annualForm.querySelector('select')?.value).toBe('cal-s2')
+    expect(annualForm.textContent).toContain('Calendrier S2')
+    expect(annualForm.textContent).not.toContain('Calendrier S1')
+  })
+
   it('shows contextual empty states after successful empty year and assignment responses', async () => {
     mockListYears.mockResolvedValue([])
     mockListAssignments.mockResolvedValue([])
@@ -101,11 +156,101 @@ describe('EnrollmentsPage', () => {
     await settle()
 
     expect(host.querySelector('main.enrollments-page')).not.toBeNull()
-    expect(host.querySelectorAll('.enrollments-page__section')).toHaveLength(2)
-    expect(host.querySelectorAll('.enrollments-page__form')).toHaveLength(2)
+    expect(host.querySelectorAll('.enrollments-page__section')).toHaveLength(4)
+    expect(host.querySelectorAll('.enrollments-page__form')).toHaveLength(3)
     expect(host.textContent).toContain('Aucune année scolaire n’est configurée.')
     expect(host.textContent).toContain('Aucune affectation n’est enregistrée pour cet élève.')
     expect(host.querySelector('[role="alert"]')).toBeNull()
+  })
+
+  it('submits an atomic admission with the selected academic year and class', async () => {
+    act(() => root.render(createElement(EnrollmentsPage)))
+    await settle()
+
+    const section = host.querySelector('section[aria-labelledby="admission-title"]')!
+    const form = section.querySelector('form')!
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(mockCreateEnrollment).toHaveBeenCalledWith(expect.objectContaining({
+      student_id: 's1',
+      academic_year_id: 'y1',
+      academic_class_id: 'c1',
+    }))
+    expect(host.textContent).toContain('Admission enregistrée.')
+  })
+
+  it('submits an internal transfer and refreshes enrollment history and assignments', async () => {
+    mockListClasses.mockResolvedValue([
+      { id: 'c1', name: 'Terminale S', active: true },
+      { id: 'c2', name: 'Terminale Math-Physique', active: true },
+    ])
+    mockListEnrollments.mockResolvedValue([{
+      id: 'e1', student_id: 's1', academic_year_id: 'y1', academic_class_id: 'c1',
+      enrollment_date: '2026-09-01', end_date: null, status: 'ACTIVE',
+      previous_establishment: null, previous_class: null, transfer_reason: null,
+    }])
+
+    act(() => root.render(createElement(EnrollmentsPage)))
+    await settle()
+
+    const section = host.querySelector('section[aria-labelledby="enrollment-history-title"]')!
+    const target = section.querySelectorAll('select')[1] as HTMLSelectElement
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+      setter?.call(target, 'c2')
+      target.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const form = section.querySelector('form')!
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(mockTransferEnrollment).toHaveBeenCalledWith('e1', expect.objectContaining({
+      new_class_id: 'c2',
+    }))
+    expect(host.textContent).toContain('Transfert interne enregistré.')
+  })
+
+  it('submits an external transfer with destination provenance', async () => {
+    mockListEnrollments.mockResolvedValue([{
+      id: 'e1', student_id: 's1', academic_year_id: 'y1', academic_class_id: 'c1',
+      enrollment_date: '2026-09-01', end_date: null, status: 'ACTIVE',
+      previous_establishment: null, previous_class: null, transfer_reason: null,
+    }])
+
+    act(() => root.render(createElement(EnrollmentsPage)))
+    await settle()
+
+    const section = host.querySelector('section[aria-labelledby="enrollment-history-title"]')!
+    const selects = section.querySelectorAll('select')
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+      setter?.call(selects[0], 'external')
+      selects[0].dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const destination = section.querySelector('input[maxlength="200"]') as HTMLInputElement
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(destination, 'Lycée Technique de Kinshasa')
+      destination.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const form = section.querySelector('form')!
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(mockTransferEnrollment).toHaveBeenCalledWith('e1', expect.objectContaining({
+      external_destination: 'Lycée Technique de Kinshasa',
+    }))
+    expect(host.textContent).toContain('Sortie vers un autre établissement enregistrée.')
   })
 
   it('shows a loading status before showing an empty assignment result', async () => {
@@ -512,52 +657,90 @@ describe('EnrollmentsPage', () => {
     })
   })
 
-  it('promotes only an admitted validated deliberation with API identifiers', async () => {
-    const activeAssignment: StudentAssignment = {
-      id: 'source-1',
-      student_id: 's1',
-      academic_year_id: 'y0',
-      academic_class_id: 'c1',
-      academic_option_id: null,
-      status: 'ACTIVE',
+  it('promotes only with a recorded and validated annual decision', async () => {
+    const sourceYear: AcademicYear = {
+      id: 'y0', label: '2025-2026', start_date: '2025-09-01', end_date: '2026-07-31', status: 'CLOSED',
     }
+    const activeAssignment: StudentAssignment = {
+      id: 'source-1', student_id: 's1', academic_year_id: 'y0', academic_class_id: 'c1',
+      academic_option_id: null, status: 'ACTIVE',
+    }
+    mockListYears.mockResolvedValue([sourceYear, ...defaultYears])
     mockListAssignments.mockResolvedValue([activeAssignment])
-    mockListPeriods.mockResolvedValue([{
-      id: 'period-1',
-      name: 'Trimestre 1',
-      academic_year_id: 'y1',
-      academic_year_label: '2026-2027',
-    }])
-    mockGetDeliberation.mockResolvedValue({
-      student_id: 's1',
-      academic_period_id: 'period-1',
-      record_version: 2,
-      average: 14,
-      failed_subjects: 0,
-      decision: 'ADMITTED',
-      deliberation_id: 'deliberation-1',
-      deliberation_status: 'VALIDATED',
-      deliberation_version: 2,
+    mockGetAnnualReview.mockResolvedValue({
+      year_closed: true, calendars: [{ id: 'calendar-1', name: 'Année scolaire' }],
+      review: {
+        id: 'review-1', student_id: 's1', academic_year_id: 'y0',
+        academic_calendar_id: 'calendar-1', revision: 2, decision: 'ADMITTED',
+        reason: 'Décision du conseil de classe', source_records: [['period-1', 2]], status: 'VALIDATED',
+      },
     })
-    mockPromoteStudent.mockResolvedValue({ ...activeAssignment, id: 'target-1', academic_year_id: 'y2', academic_class_id: 'c1' })
-
+    mockPromoteStudent.mockResolvedValue({ ...activeAssignment, id: 'target-1', academic_year_id: 'y1' })
     act(() => root.render(createElement(EnrollmentsPage)))
     await settle()
-
-    const promotionButton = Array.from(host.querySelectorAll('button')).find((button) => button.textContent?.includes('Confirmer le passage')) as HTMLButtonElement
-    expect(promotionButton).not.toBeNull()
+    const button = Array.from(host.querySelectorAll('button'))
+      .find((item) => item.textContent?.includes('Confirmer le passage')) as HTMLButtonElement
+    expect(button).not.toBeNull()
     await act(async () => {
-      promotionButton.click()
+      button.click()
       await Promise.resolve()
       await Promise.resolve()
     })
-
     expect(mockPromoteStudent).toHaveBeenCalledWith({
-      source_assignment_id: 'source-1',
-      deliberation_id: 'deliberation-1',
-      target_year_id: 'y1',
-      target_class_id: 'c1',
+      source_assignment_id: 'source-1', annual_review_id: 'review-1',
+      target_year_id: 'y1', target_class_id: 'c1',
     })
     expect(host.textContent).toContain('Passage de classe enregistré')
+  })
+})
+
+describe('Annual promotion guard', () => {
+  beforeEach(() => {
+    mockListYears.mockResolvedValue(defaultYears)
+    mockListStudents.mockResolvedValue(defaultStudents)
+    mockGetAnnualReview.mockResolvedValue({ year_closed: false, calendars: [], review: null })
+    mockListClasses.mockResolvedValue(defaultClasses)
+    mockListOptions.mockResolvedValue([])
+    mockListClassOptions.mockResolvedValue([])
+    mockListAssignments.mockResolvedValue([])
+    mockListEnrollments.mockResolvedValue([])
+    mockCreateEnrollment.mockResolvedValue({ id: 'e-new', student_id: 's1', academic_year_id: 'y1', academic_class_id: 'c1', enrollment_date: '2026-09-01', end_date: null, status: 'ACTIVE', previous_establishment: null, previous_class: null, transfer_reason: null })
+    mockTransferEnrollment.mockResolvedValue({ id: 'e2', student_id: 's1', academic_year_id: 'y1', academic_class_id: 'c1', enrollment_date: '2026-09-01', end_date: null, status: 'ACTIVE', previous_establishment: null, previous_class: null, transfer_reason: null })
+    host = document.createElement('div')
+    document.body.append(host)
+    root = createRoot(host)
+  })
+
+  afterEach(() => {
+    act(() => root.unmount())
+    host.remove()
+    vi.resetAllMocks()
+  })
+
+  it('requires an explicit validated council decision before promotion', async () => {
+    const sourceAssignment: StudentAssignment = {
+      id: 'source-1', student_id: 's1', academic_year_id: 'y0',
+      academic_class_id: 'c1', academic_option_id: null, status: 'ACTIVE',
+    }
+    mockListYears.mockResolvedValue([
+      { id: 'y0', label: '2025-2026', start_date: '2025-09-01', end_date: '2026-07-31', status: 'CLOSED' },
+      ...defaultYears,
+    ])
+    mockListAssignments.mockResolvedValue([sourceAssignment])
+    mockGetAnnualReview.mockResolvedValue({
+      year_closed: true, calendars: [{ id: 'calendar-1', name: 'Année scolaire' }],
+      review: {
+        id: 'review-1', student_id: 's1', academic_year_id: 'y0',
+        academic_calendar_id: 'calendar-1', revision: 1, decision: 'ADMITTED',
+        reason: 'Décision en attente', source_records: [['period-1', 1]], status: 'PREPARED',
+      },
+    })
+    act(() => root.render(createElement(EnrollmentsPage)))
+    await settle()
+    expect(host.textContent).toContain('Valider la décision annuelle')
+    expect(Array.from(host.querySelectorAll('button')).some(
+      (button) => button.textContent?.includes('Confirmer le passage'),
+    )).toBe(false)
+    expect(mockPromoteStudent).not.toHaveBeenCalled()
   })
 })

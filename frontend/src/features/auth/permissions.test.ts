@@ -26,9 +26,9 @@ describe('canAccess', () => {
     expect(canAccess('DIRECTION', 'students')).toBe(true)
     expect(canAccess('DIRECTION', 'finance')).toBe(true)
     expect(canAccess('DIRECTION', 'classes')).toBe(true)
-    // Refuses ADMIN exclusive modules for DIRECTION
-    expect(canAccess('DIRECTION', 'enrollments')).toBe(false)
-    expect(canAccess('DIRECTION', 'attendance')).toBe(false)
+    // Direction manages school-year enrollment operations but not academic setup.
+    expect(canAccess('DIRECTION', 'enrollments')).toBe(true)
+    expect(canAccess('DIRECTION', 'attendance')).toBe(true)
     expect(canAccess('DIRECTION', 'academic-catalogues')).toBe(false)
   })
 
@@ -43,6 +43,13 @@ describe('canAccess', () => {
   it('denies unknown or missing roles', () => {
     expect(canAccess(undefined, 'dashboard')).toBe(false)
     expect(canAccess('PARENT', 'dashboard')).toBe(false)
+  })
+
+  it('exposes the authenticated Intelligence workspace to all tenant portal roles', () => {
+    for (const role of ['ADMIN', 'DIRECTION', 'PROF', 'TEACHER', 'ACCOUNTANT', 'CASHIER', 'PARENT', 'STUDENT']) {
+      expect(canAccess(role, 'intelligence-chat')).toBe(true)
+    }
+    expect(canAccess(undefined, 'intelligence-chat')).toBe(false)
   })
 
   it('keeps parent, student and teacher PWA spaces role-scoped', () => {

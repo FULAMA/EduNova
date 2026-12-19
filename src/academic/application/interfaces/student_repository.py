@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import date
 from uuid import UUID
 
 from src.academic.application.dto.student_summary import StudentSummary
@@ -8,6 +9,12 @@ from src.academic.domain.entities.student import Student
 class StudentRepository(ABC):
     @abstractmethod
     def list_by_tenant(self, tenant_id: UUID) -> tuple[StudentSummary, ...]:
+        raise NotImplementedError
+
+    def list_active_by_class_and_year(
+        self, tenant_id: UUID, academic_class_id: UUID, academic_year_id: UUID,
+    ) -> tuple[StudentSummary, ...]:
+        """List active students assigned to a class in one academic year."""
         raise NotImplementedError
 
     @abstractmethod
@@ -52,4 +59,12 @@ class StudentRepository(ABC):
         raise NotImplementedError
 
     def update_status(self, student: Student) -> Student:
+        raise NotImplementedError
+
+    def update_status_and_close_enrollments(
+        self,
+        student: Student,
+        end_date: date,
+    ) -> Student:
+        """Atomically persist terminal student status and close active enrollments."""
         raise NotImplementedError

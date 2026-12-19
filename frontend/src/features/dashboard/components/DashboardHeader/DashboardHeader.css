@@ -1,39 +1,104 @@
 .dashboard-header {
+  position: relative;
+  isolation: isolate;
   display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 4px 0 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 190px;
+  padding: clamp(22px, 3.2vw, 38px);
+  overflow: hidden;
+  color: #fff;
+  background: var(--school-sidebar-bg, #203b34);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 22px;
+  box-shadow: var(--shadow-md);
 }
+.dashboard-header::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(255,255,255,.14) 1px, transparent 1.5px);
+  background-size: 20px 20px;
+  mask-image: linear-gradient(90deg, transparent 15%, #000 100%);
+  content: "";
+  pointer-events: none;
+}
+.dashboard-header::after {
+  position: absolute;
+  z-index: -1;
+  right: -100px;
+  top: -230px;
+  width: 470px;
+  height: 470px;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 50%;
+  box-shadow: 0 0 0 32px rgba(255,255,255,.035), 0 0 0 64px rgba(255,255,255,.035), 0 0 0 96px rgba(255,255,255,.025);
+  content: "";
+  pointer-events: none;
+}
+.dashboard-header__copy { display: grid; gap: 9px; min-width: 0; }
 .dashboard-header__eyebrow {
-  width: fit-content;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   margin: 0;
-  padding: 6px 10px;
-  color: #17606C;
-  background: #E4F2F3;
-  border: 1px solid #D0E8E9;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
+  color: #d5e9df;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .09em;
   text-transform: uppercase;
+}
+.dashboard-header__school-mark { display: grid; flex: none; place-items: center; width: 32px; height: 32px; overflow: hidden; border: 1px solid rgba(255,255,255,.3); border-radius: 9px; background: white; color: var(--color-primary); font-size: 12px; }
+.dashboard-header__school-mark img { width: 100%; height: 100%; object-fit: contain; }
+.dashboard-header__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--school-sidebar-highlight, #a8d4b7);
+  box-shadow: 0 0 0 4px rgba(255,255,255,.12);
 }
 .dashboard-header__title {
   margin: 0;
-  color: var(--color-text);
-  font-size: clamp(26px, 3vw, 34px);
-  font-weight: 780;
-  line-height: 1.15;
-  letter-spacing: -0.045em;
+  color: #fff;
+  font-size: clamp(27px, 3.1vw, 42px);
+  font-weight: 760;
+  line-height: 1.12;
+  letter-spacing: -.045em;
 }
-.dashboard-header__description {
-  max-width: 68ch;
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 14px;
-  line-height: 1.65;
+.dashboard-header__description { max-width: 65ch; margin: 0; color: #e1eae6; font-size: 15px; line-height: 1.55; }
+.dashboard-header__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 7px; }
+.dashboard-header__meta > span {
+  padding: 5px 10px;
+  color: #edf4f0;
+  border: 1px solid rgba(255,255,255,.23);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.35;
 }
+.dashboard-header__meta .dashboard-header__status--partial,
+.dashboard-header__meta .dashboard-header__status--error { color: #fff0c9; border-color: #d8b571; }
+.dashboard-header__coverage {
+  display: grid;
+  flex: 0 0 146px;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dashboard-header__coverage small { color: #d5e6dc; font-size: 11px; font-weight: 500; }
+.dashboard-header__ring { position: relative; width: 100px; height: 100px; }
+.dashboard-header__ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+.dashboard-header__ring circle { fill: none; stroke-width: 7; }
+.dashboard-header__ring-track { stroke: rgba(255,255,255,.19); }
+.dashboard-header__ring-value { stroke: var(--school-sidebar-highlight, #a8d4b7); stroke-linecap: round; }
+.dashboard-header__ring strong { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 23px; line-height: 1; }
+.dashboard-header__ring strong small { display: inline; font-size: 12px; color: #fff; }
 @media (max-width: 640px) {
-  .dashboard-header { gap: 8px; }
-  .dashboard-header__title { font-size: 25px; }
-  .dashboard-header__description { font-size: 13px; }
+  .dashboard-header { align-items: flex-start; flex-direction: column; gap: 16px; min-height: 0; border-radius: 16px; }
+  .dashboard-header__coverage { display: flex; flex: auto; align-items: center; flex-wrap: wrap; gap: 8px; text-align: left; }
+  .dashboard-header__ring { width: 56px; height: 56px; }
+  .dashboard-header__ring strong { font-size: 13px; }
+  .dashboard-header__ring strong small { font-size: 9px; }
 }

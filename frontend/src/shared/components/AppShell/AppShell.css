@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   background:
-    radial-gradient(ellipse at 82% 0%, rgba(28, 130, 144, 0.055), transparent 34rem),
+    radial-gradient(ellipse at 82% 0%, color-mix(in srgb, var(--color-accent) 9%, transparent), transparent 34rem),
     var(--color-background);
 }
 
@@ -73,3 +73,19 @@
 @media (prefers-reduced-motion: reduce) {
   .app-shell__main { animation: none; }
 }
+
+.app-shell .sidebar {
+  background: var(--school-sidebar-bg, #263b34);
+  border-right-color: rgba(255, 255, 255, 0.09);
+}
+.app-shell .sidebar__item--active {
+  background: color-mix(in srgb, var(--school-sidebar-highlight) 19%, var(--school-sidebar-bg));
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 var(--school-sidebar-highlight);
+}
+.app-shell .sidebar__item--active .sidebar__icon,
+.app-shell .sidebar__item--active .sidebar__indicator {
+  color: var(--school-sidebar-highlight);
+}
+.app-shell .sidebar__item--active .sidebar__indicator { background: var(--school-sidebar-highlight); }
+.app-shell .sidebar__search-field { background: rgba(255, 255, 255, 0.07); }

@@ -13,7 +13,7 @@ let host: HTMLDivElement
 
 function renderSidebar(
   initialEntries = ['/app'],
-  props: { isMobileOpen?: boolean; onClose?: () => void } = {},
+  props: { isMobileOpen?: boolean; onClose?: () => void; role?: string } = {},
 ) {
   host = document.createElement('div')
   document.body.append(host)
@@ -37,18 +37,31 @@ describe('Sidebar', () => {
     const page = renderSidebar()
     const links = Array.from(page.querySelectorAll('nav a'))
 
-    expect(links).toHaveLength(10)
+    expect(links).toHaveLength(23)
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
       'Tableau de bord',
       'Élèves',
       'Classes',
       'Inscriptions',
+      'Emploi du temps',
       'Présences',
+      'Suivi pédagogique',
       'Finances',
+      'Intelligence financière',
+      'Secrétariat',
+      'Suivi secrétariat',
+      'Mes tâches',
+      'Personnel',
+      'Gestion RH',
+      'Mes congés',
+      'Habilitations',
+      'Copilote IA',
+      'Assistant EduNova',
+      'Mise en service',
       'Configuration scolaire',
+      'Modules personnalisés',
       'Espace parent',
       'Espace enseignant',
-      'Emploi du temps',
     ])
     expect(links.every((link) => link.textContent?.includes(link.getAttribute('aria-label') ?? ''))).toBe(true)
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
@@ -56,13 +69,59 @@ describe('Sidebar', () => {
       '/app/students',
       '/app/classes',
       '/app/enrollments',
+      '/app/timetable',
       '/app/attendance',
+      '/app/pedagogy-support',
       '/app/finance',
+      '/app/finance-intelligence',
+      '/app/document-requests',
+      '/app/secretariat',
+      '/app/my-work',
+      '/app/staff',
+      '/app/hr',
+      '/app/my-hr',
+      '/app/permissions',
+      '/app/copilot',
+      '/app/intelligence',
+      '/app/setup',
       '/app/academic-catalogues',
+      '/app/custom-modules',
       '/app/parent-portal',
       '/app/teacher-portal',
-      '/app/timetable',
     ])
+  })
+
+  it('filters navigation without accents and restores it when cleared', () => {
+    const page = renderSidebar()
+    const input = page.querySelector<HTMLInputElement>('#sidebar-search')!
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setValue.call(input, 'eleves')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(Array.from(page.querySelectorAll('nav a')).map((link) => link.textContent)).toEqual(['Élèves'])
+    expect(page.querySelector('nav details')?.hasAttribute('open')).toBe(true)
+    act(() => page.querySelector<HTMLButtonElement>('[aria-label="Effacer la recherche"]')?.click())
+    expect(page.querySelectorAll('nav a')).toHaveLength(23)
+  })
+  it('groups navigation and opens the current section automatically', () => {
+    const page = renderSidebar(['/app/hr'], { role: 'ADMIN' })
+    const currentGroup = Array.from(page.querySelectorAll('nav details')).find((group) =>
+      group.querySelector('a[aria-current="page"]'),
+    )
+
+    expect(currentGroup?.querySelector('summary')?.textContent).toContain('Administration')
+    expect(currentGroup?.hasAttribute('open')).toBe(true)
+    expect(page.querySelectorAll('nav details')).toHaveLength(7)
+  })
+
+  it('shows only the work areas available to the signed-in role', () => {
+    const page = renderSidebar(['/app/teacher-portal'], { role: 'PROF' })
+    const labels = Array.from(page.querySelectorAll('nav a')).map((link) => link.textContent?.trim())
+
+    expect(labels).toEqual(['Suivi pédagogique', 'Mes tâches', 'Mes congés', 'Assistant EduNova', 'Espace enseignant', 'Emploi du temps'])
+    expect(page.querySelector('a[href="/app/hr"]')).toBeNull()
+    expect(page.querySelector('a[href="/app/finance"]')).toBeNull()
   })
 
   it('exposes the active navigation page to assistive technology', () => {
@@ -97,18 +156,17 @@ describe('Sidebar', () => {
 
     const page = renderSidebar(['/app'], { isMobileOpen: true, onClose: vi.fn() })
     const closeButton = page.querySelector<HTMLButtonElement>('.sidebar__close')
-    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav a'))
-    const lastLink = links[links.length - 1]
+    const lastGroupSummary = Array.from(page.querySelectorAll<HTMLElement>('nav summary')).at(-1)
 
     expect(document.activeElement).toBe(closeButton)
 
     act(() => {
       closeButton?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true }))
     })
-    expect(document.activeElement).toBe(lastLink)
+    expect(document.activeElement).toBe(lastGroupSummary)
 
     act(() => {
-      lastLink?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
+      lastGroupSummary?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }))
     })
     expect(document.activeElement).toBe(closeButton)
   })

@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from src.academic.application.interfaces.student_repository import StudentRepository
@@ -42,7 +43,9 @@ class ChangeStudentStatus:
     ) -> Student:
         student = self._get(tenant_id, student_id)
         transitioned = student.graduate(actor_id, actor_role)
-        return self._repository.update_status(transitioned)
+        return self._repository.update_status_and_close_enrollments(
+            transitioned, date.today()
+        )
 
     def withdraw(
         self,
@@ -53,7 +56,9 @@ class ChangeStudentStatus:
     ) -> Student:
         student = self._get(tenant_id, student_id)
         transitioned = student.withdraw(actor_id, actor_role)
-        return self._repository.update_status(transitioned)
+        return self._repository.update_status_and_close_enrollments(
+            transitioned, date.today()
+        )
 
     def _get(self, tenant_id: UUID, student_id: UUID) -> Student:
         student = self._repository.get_entity_by_id_and_tenant(student_id, tenant_id)

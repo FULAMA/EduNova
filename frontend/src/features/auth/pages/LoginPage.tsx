@@ -17,14 +17,16 @@ import './LoginPage.css'
 
 type LoginLocationState = {
   from?: { pathname?: string }
+  registeredEstablishment?: { email: string; tenantSlug: string; tenantName: string }
 }
 
 function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const [email, setEmail] = useState('')
+  const registered = (location.state as LoginLocationState | null)?.registeredEstablishment
+  const [email, setEmail] = useState(registered?.email ?? '')
   const [password, setPassword] = useState('')
-  const [tenantId, setTenantId] = useState('')
+  const [tenantId, setTenantId] = useState(registered?.tenantSlug ?? '')
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -50,9 +52,11 @@ function LoginPage() {
   }
 
   function validateTenantId(value: string): string | null {
-    if (value.trim() && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim())) {
-      return 'L\'identifiant du tenant doit être un UUID valide'
+    if (value.trim() && value.trim().length < 2) return 'L’identifiant doit contenir au moins 2 caractères.'
+    if (value.trim() && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(value.trim())) {
+      return 'Utilisez l’identifiant communiqué par votre établissement (lettres, chiffres et tirets).'
     }
+    if (value.trim().length > 80) return 'L’identifiant ne peut pas dépasser 80 caractères.'
     return null
   }
 
@@ -78,7 +82,7 @@ function LoginPage() {
         accessToken: response.access_token,
         refreshToken: response.refresh_token,
         email: response.email || email.trim(),
-        tenantId: tenantId.trim() || '',
+        tenantId: response.tenant_id || ''
       })
       navigate(from ?? '/app', { replace: true })
       return
@@ -134,7 +138,7 @@ function LoginPage() {
       const response: LoginResponse = await login({
         email: email.trim(),
         password,
-        tenant_id: tenantId.trim() || undefined,
+        tenant_identifier: tenantId.trim() || undefined,
       })
 
       handleLoginResponse(response)
@@ -145,7 +149,7 @@ function LoginPage() {
       } else if (cause instanceof ApiError && cause.status === 403) {
         setError('Votre compte n\'a pas accès à cet établissement.')
       } else if (cause instanceof ApiError && cause.status === 422) {
-        setError('L\'identifiant de l\'établissement doit être un UUID valide.')
+        setError('Identifiant d’établissement invalide. Vérifiez le code fourni par votre école.')
       } else if (cause instanceof ApiError && cause.status === 0) {
         setError('Backend inaccessible. Démarrez l\'API puis réessayez.')
       } else if (cause instanceof ApiError && cause.status >= 500) {
@@ -174,6 +178,8 @@ function LoginPage() {
         setError('Authentification Google refusée.')
       } else if (cause instanceof ApiError && cause.status === 403) {
         setError('Votre compte n\'a pas accès à cet établissement.')
+      } else if (cause instanceof ApiError && cause.status === 400) {
+        setError('Ce compte appartient à plusieurs établissements. Saisissez son identifiant avant de continuer avec Google.')
       } else if (cause instanceof ApiError && cause.status === 503) {
         setError('La connexion Google n\'est pas configurée.')
       } else {
@@ -203,10 +209,17 @@ function LoginPage() {
           </p>
         </div>
 
+        {registered && (
+          <p className="login-card__welcome" role="status">
+            Espace <strong>{registered.tenantName}</strong> créé. Saisissez votre mot de passe pour vous connecter.
+          </p>
+        )}
+
         <form className="login-form" onSubmit={handleLoginSubmit}>
           <label className="login-form__label">
             Adresse e-mail
             <input
+              name="email"
               type="email"
               value={email}
               onChange={(e) => { setEmail(e.target.value); setTouched({...touched, email: false}); }}
@@ -228,6 +241,7 @@ function LoginPage() {
             Mot de passe
             <div className="login-form__password-wrapper">
               <input
+                name="password"
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); setTouched({...touched, password: false}); }}
@@ -255,13 +269,14 @@ function LoginPage() {
           </label>
 
           <label className="login-form__label">
-            Identifiant de l\'établissement (optionnel)
+            Identifiant de l'établissement (facultatif)
             <input
+              name="tenant_identifier"
               type="text"
               value={tenantId}
               onChange={(e) => { setTenantId(e.target.value); setTouched({...touched, tenantId: false}); }}
               onBlur={() => { setTouched({...touched, tenantId: true}); setTenantIdError(validateTenantId(tenantId)); }}
-              placeholder="UUID de l'édablissement (ex: 00000000-0000-0000-0000-000000000001)"
+              placeholder="Ex. ecole-saint-martin"
               autoComplete="off"
               className={getInputClassName(touched.tenantId ? tenantIdError : null)}
               aria-invalid={touched.tenantId && !!tenantIdError}

@@ -16,8 +16,9 @@ class FakeAcademicRecordRepository:
     def __init__(self):
         self.records = {}
 
-    def save(self, record, *, expected_version=None, operation="SAVE"):
-        del expected_version, operation
+    def save(self, record, *, expected_version=None, operation="SAVE", actor_id=None, reason=None, events=()):
+        del expected_version, operation, actor_id, reason
+        self.events = getattr(self, "events", []) + list(events)
         key = (
             record.tenant_id,
             record.student_id,
@@ -117,7 +118,7 @@ def test_add_subject_result_requires_existing_record():
     subject_id = uuid4()
     use_case = AddSubjectResult(repository, **eligible_result_repositories([subject_id]))
 
-    with pytest.raises(ValueError, match=r"Aucun dossier acad.*mique"):
+    with pytest.raises(LookupError, match=r"Aucun dossier acad.*mique"):
         use_case.execute(
             AddSubjectResultRequest(
                 tenant_id=uuid4(),

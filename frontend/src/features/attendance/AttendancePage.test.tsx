@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../shared/api/client'
 import AttendancePage from './AttendancePage'
-import { correctAttendance, getAttendanceStatistics, getStudentAcademicRisk, listStudentAttendance } from './attendance.service'
+import { correctAttendance, getAttendanceStatistics, getStudentAcademicRisk, listStudentAttendance, getAttendanceRoster, recordClassAttendance, recordAttendance } from './attendance.service'
 import { listAcademicClasses } from '../classes/classes.service'
 import { listAcademicPeriods } from '../academic-catalogues/academic-catalogue.service'
 import { listAcademicYears } from '../enrollments/enrollment.service'
@@ -23,6 +23,8 @@ vi.mock('./attendance.service', () => ({
   getStudentAcademicRisk: vi.fn(),
   listStudentAttendance: vi.fn(),
   recordAttendance: vi.fn(),
+  getAttendanceRoster: vi.fn(),
+  recordClassAttendance: vi.fn(),
 }))
 
 const mockedListClasses = vi.mocked(listAcademicClasses)
@@ -33,6 +35,8 @@ const mockedStats = vi.mocked(getAttendanceStatistics)
 const mockedRisk = vi.mocked(getStudentAcademicRisk)
 const mockedRecords = vi.mocked(listStudentAttendance)
 const mockedCorrect = vi.mocked(correctAttendance)
+const mockedRoster = vi.mocked(getAttendanceRoster)
+const mockedBulk = vi.mocked(recordClassAttendance)
 
 let root: Root | undefined
 let host: HTMLDivElement | undefined
@@ -61,6 +65,8 @@ function configureSuccess() {
   mockedStats.mockResolvedValue({ total_sessions: 4, absences: 1, justified_absences: 0, unjustified_absences: 1, lates: 0, attendance_rate: 75 })
   mockedRisk.mockResolvedValue({ level: 'LOW', score: 10, reasons: [] })
   mockedRecords.mockResolvedValue([])
+  mockedRoster.mockResolvedValue([])
+  mockedBulk.mockResolvedValue([])
 }
 
 describe('AttendancePage', () => {
@@ -68,6 +74,23 @@ describe('AttendancePage', () => {
     act(() => root?.unmount())
     host?.remove()
     vi.resetAllMocks()
+  })
+
+
+  it('does not queue a saved attendance when refreshing statistics fails', async () => {
+    configureSuccess()
+    const page = renderPage()
+    await settle()
+    mockedStats.mockRejectedValue(new TypeError('refresh unavailable'))
+    vi.mocked(recordAttendance).mockResolvedValue({} as Awaited<ReturnType<typeof recordAttendance>>)
+    const form = page.querySelector('section[aria-labelledby="attendance-form-title"] form')!
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await settle()
+    expect(recordAttendance).toHaveBeenCalledTimes(1)
+    expect(page.textContent).not.toContain('Reconnectez-vous pour identifier votre compte')
+    expect(page.textContent).not.toContain('mis en attente de synchronisation')
   })
 
   it('affiche les statistiques provenant des services authentifies', async () => {
@@ -79,6 +102,41 @@ describe('AttendancePage', () => {
     expect(page.textContent).toContain('75%')
     expect(page.textContent).toContain('LOW')
     expect(page.textContent).toContain('Aucun releve pour cette periode.')
+  })
+
+  it('permet de charger le roster et de pointer la classe en une seule requête', async () => {
+    configureSuccess()
+    mockedRoster.mockResolvedValue([
+      { student_id: 'student-1', first_name: 'Ada', last_name: 'Lovelace', status: null, justified: false },
+    ])
+    mockedBulk.mockResolvedValue([{ id: 'attendance-1' }] as Awaited<ReturnType<typeof recordClassAttendance>>)
+    const page = renderPage()
+    await settle()
+
+    const dateInput = page.querySelector('input[type="date"]') as HTMLInputElement
+    await act(async () => {
+      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      valueSetter?.call(dateInput, '2026-10-15')
+      dateInput.dispatchEvent(new Event('input', { bubbles: true }))
+      dateInput.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const loadButton = Array.from(page.querySelectorAll('button')).find((button) => button.textContent === 'Charger la liste')
+    await act(async () => { loadButton?.click(); await Promise.resolve() })
+    expect(mockedRoster).toHaveBeenCalledWith('class-1', 'period-1', '2026-10-15')
+    expect(page.textContent).toContain('Ada Lovelace')
+
+    const markPresent = Array.from(page.querySelectorAll('button')).find((button) => button.textContent === 'Marquer les non-pointés présents')
+    await act(async () => { markPresent?.click() })
+    const submitButton = Array.from(page.querySelectorAll('button')).find((button) => button.textContent?.includes('Enregistrer 1 nouveau'))
+    await act(async () => { submitButton?.click(); await Promise.resolve(); await Promise.resolve() })
+
+    expect(mockedBulk).toHaveBeenCalledWith({
+      academic_class_id: 'class-1',
+      academic_year_id: 'year-1',
+      academic_period_id: 'period-1',
+      attendance_date: '2026-10-15',
+      entries: [{ student_id: 'student-1', status: 'PRESENT', justified: false }],
+    })
   })
 
   it('affiche une erreur d autorisation sans exposer le message serveur', async () => {
@@ -107,7 +165,7 @@ describe('AttendancePage', () => {
     const page = renderPage()
     await settle()
 
-    const periodSelect = page.querySelectorAll('select')[3] as HTMLSelectElement
+    const periodSelect = Array.from(page.querySelectorAll('select')).find((select) => select.parentElement?.textContent?.includes('Période')) as HTMLSelectElement
     expect(periodSelect.value).toBe('period-1')
   })
 

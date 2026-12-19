@@ -17,6 +17,38 @@ export type StudentAssignment = {
   status: 'DRAFT' | 'ACTIVE' | 'CLOSED' | 'CANCELLED'
 }
 
+export type Enrollment = {
+  id: string
+  student_id: string
+  academic_year_id: string
+  academic_class_id: string
+  enrollment_date: string
+  end_date: string | null
+  status: 'ACTIVE' | 'INTERNAL_TRANSFER' | 'TRANSFERRED' | 'WITHDRAWN' | 'GRADUATED'
+  previous_establishment: string | null
+  previous_class: string | null
+  transfer_reason: string | null
+}
+
+export type EnrollmentCreateInput = {
+  student_id: string
+  academic_year_id: string
+  academic_class_id: string
+  academic_option_id?: string
+  enrollment_date?: string
+  previous_establishment?: string
+  previous_class?: string
+  transfer_reason?: string
+}
+
+export type EnrollmentTransferInput = {
+  new_class_id?: string
+  new_option_id?: string
+  external_destination?: string
+  transfer_date?: string
+  reason?: string
+}
+
 export function listAcademicYears(): Promise<AcademicYear[]> {
   return apiRequest('/academic-years', { authenticated: true })
 }
@@ -33,6 +65,28 @@ export function activateAcademicYear(yearId: string) {
   return apiRequest<AcademicYear>(`/academic-years/${encodeURIComponent(yearId)}/activate`, {
     method: 'POST',
     authenticated: true,
+  })
+}
+
+export function createEnrollment(payload: EnrollmentCreateInput): Promise<Enrollment> {
+  return apiRequest('/enrollments', {
+    method: 'POST',
+    authenticated: true,
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listStudentEnrollments(studentId: string): Promise<Enrollment[]> {
+  return apiRequest(`/enrollments/students/${encodeURIComponent(studentId)}`, {
+    authenticated: true,
+  })
+}
+
+export function transferEnrollment(enrollmentId: string, payload: EnrollmentTransferInput): Promise<Enrollment> {
+  return apiRequest(`/enrollments/${encodeURIComponent(enrollmentId)}/transfer`, {
+    method: 'POST',
+    authenticated: true,
+    body: JSON.stringify(payload),
   })
 }
 
@@ -59,7 +113,7 @@ export function changeStudentAssignmentStatus(assignmentId: string, action: 'act
 
 export function promoteStudent(payload: {
   source_assignment_id: string
-  deliberation_id: string
+  annual_review_id: string
   target_year_id: string
   target_class_id: string
 }): Promise<StudentAssignment> {

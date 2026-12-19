@@ -6,6 +6,7 @@ from typing import Any
 from urllib.parse import quote
 
 from src.academic.application.interfaces.ai_pedagogical_service import AIPedagogicalService
+from src.infrastructure.ai.openai_compatible_client import OpenAICompatibleChatClient
 
 logger = logging.getLogger(__name__)
 
@@ -13,13 +14,22 @@ logger = logging.getLogger(__name__)
 class EduNovaAIPedagogicalService(AIPedagogicalService):
     """Service d'intelligence artificielle pédagogique pour EduNova.
 
-    Supporte l'API Google Gemini avec repli déterministe automatique
-    (moteur heuristique pédagogique hors-ligne) en cas d'absence de clé ou d'erreur réseau.
+    Supporte Gemini et les fournisseurs OpenAI-compatibles (Groq, OpenRouter,
+    Qwen, Mistral), avec repli heuristique hors ligne. Les données scolaires
+    ne quittent pas l'établissement sans opt-in explicite.
     """
 
     def __init__(self, api_key: str | None = None, model: str = "gemini-1.5-flash"):
-        self._api_key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("EDUNOVA_AI_API_KEY")
-        self._model = model
+        self._provider = os.getenv("EDUNOVA_AI_PROVIDER", "gemini").strip().lower()
+        self._allow_student_data = os.getenv(
+            "EDUNOVA_AI_ALLOW_STUDENT_DATA", "false"
+        ).strip().lower() in {"1", "true", "yes", "on"}
+        if self._provider in {"groq", "openrouter", "qwen", "mistral", "auto"}:
+            self._api_key = api_key or os.getenv("EDUNOVA_AI_API_KEY")
+        else:
+            self._api_key = api_key or os.getenv("GEMINI_API_KEY") or os.getenv("EDUNOVA_AI_API_KEY")
+        self._model = os.getenv("EDUNOVA_GEMINI_MODEL", model).strip()
+        self._compatible_client = OpenAICompatibleChatClient()
 
     def generate_report_card_feedback(
         self,
@@ -28,7 +38,7 @@ class EduNovaAIPedagogicalService(AIPedagogicalService):
         subject_results: list[dict[str, Any]],
         deliberation_decision: str,
     ) -> dict[str, str]:
-        if self._api_key:
+        if self._has_ai_credentials():
             try:
                 result = self._call_gemini_feedback(student_name, general_average, subject_results, deliberation_decision)
                 if result:
@@ -48,7 +58,7 @@ class EduNovaAIPedagogicalService(AIPedagogicalService):
         attendance_rate: float,
         unjustified_absences: int,
     ) -> dict[str, Any]:
-        if self._api_key:
+        if self._has_ai_credentials():
             try:
                 result = self._call_gemini_risk(student_name, risk_level, risk_score, reasons, general_average, attendance_rate, unjustified_absences)
                 if result:
@@ -68,7 +78,7 @@ class EduNovaAIPedagogicalService(AIPedagogicalService):
         focus_areas: list[str],
         attendance_summary: str,
     ) -> dict[str, Any]:
-        if self._api_key:
+        if self._has_ai_credentials():
             try:
                 result = self._call_gemini_parent(student_name, period_name, general_average, deliberation_decision, strong_points, focus_areas, attendance_summary)
                 if result:
@@ -255,7 +265,7 @@ Réponds STRICTEMENT sous format JSON avec ces 3 clés :
 - "encouraging": appréciation bienveillante et motivante
 - "analytical": appréciation équilibrée avec points forts et points d'appui
 - "demanding": appréciation exigeante orientée vers le travail à fournir"""
-        return self._post_gemini(prompt)
+        return self._post_ai(prompt)
 
     def _call_gemini_risk(self, name: str, level: str, score: int, reasons: list[str], avg: float, att: float, absences: int) -> dict[str, Any] | None:
         prompt = f"""Tu es le préfet des études d'un établissement scolaire.
@@ -266,7 +276,7 @@ Réponds STRICTEMENT sous format JSON avec ces 3 clés :
 - "diagnostic_summary": paragraphe d'analyse clair de la situation de l'élève
 - "root_causes": liste des causes probables
 - "action_plan": liste de 3 à 4 actions de remédiation concrètes"""
-        return self._post_gemini(prompt)
+        return self._post_ai(prompt)
 
     def _call_gemini_parent(self, name: str, period: str, avg: float, decision: str, strong: list, focus: list, att: str) -> dict[str, Any] | None:
         prompt = f"""Tu rédiges une synthèse de bulletin bienveillante et compréhensible destinée aux parents de l'élève {name} pour le {period}.
@@ -276,6 +286,23 @@ Réponds STRICTEMENT sous format JSON avec ces 3 clés :
 - "headline": titre valorisant et clair
 - "summary": paragraphe chaleureux et explicatif sans jargon scolaire
 - "tips_for_home": liste de 3 conseils pratiques à appliquer à la maison"""
+        return self._post_ai(prompt)
+
+    def _has_ai_credentials(self) -> bool:
+        if not self._allow_student_data:
+            return False
+        if self._provider in {"groq", "openrouter", "qwen", "mistral", "auto"}:
+            return bool(self._api_key or self._compatible_client.configured_providers())
+        return bool(self._api_key)
+
+    def _post_ai(self, prompt: str) -> dict[str, Any] | None:
+        if self._provider in {"groq", "openrouter", "qwen", "mistral", "auto"}:
+            return self._compatible_client.generate_json(
+                prompt, self._provider, api_key=self._api_key
+            )
+        if self._provider != "gemini":
+            logger.warning("Fournisseur IA EduNova non reconnu ; repli hors ligne activé.")
+            return None
         return self._post_gemini(prompt)
 
     def _post_gemini(self, prompt: str) -> dict[str, Any] | None:

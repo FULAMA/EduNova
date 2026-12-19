@@ -10,6 +10,7 @@ from src.tenancy.application.interfaces.membership_repository import MembershipR
 from src.tenancy.application.interfaces.tenant_repository import TenantRepository
 from src.presentation.api.dependencies import (
     get_jwt_service,
+    get_container,
     get_membership_repository,
     get_tenant_repository,
     get_user_repository,
@@ -134,7 +135,10 @@ def get_tenant_context(
     return TenantContext(tenant_id)
 
 
-def require_role(*allowed_roles: str):
+def require_role(
+    *allowed_roles: str,
+    require_active_enrollment: bool = True,
+):
     if not allowed_roles:
         raise ValueError("Au moins un role est requis.")
     normalized_allowed_roles = {
@@ -146,6 +150,7 @@ def require_role(*allowed_roles: str):
         current_user: AuthenticatedUser = Depends(get_current_user),
         tenant_context: TenantContext = Depends(get_tenant_context),
         membership_repository: MembershipRepository = Depends(get_membership_repository),
+        container=Depends(get_container),
     ) -> AuthenticatedUser:
         membership = (
             membership_repository.find_by_user_and_tenant(
@@ -160,16 +165,71 @@ def require_role(*allowed_roles: str):
                 detail="Acces tenant refuse.",
             )
 
-        membership_role = getattr(membership.role, "value", membership.role)
+        membership_role = str(getattr(membership.role, "value", membership.role)).strip().upper()
+        if membership_role == "TEACHER":
+            membership_role = "PROF"
         if membership_role not in normalized_allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Acces interdit.",
             )
 
+        if membership_role == "STUDENT" and require_active_enrollment:
+            with container._database.connect() as connection:
+                student_link = connection.execute(
+                    """
+                    SELECT student_id FROM student_user_links
+                    WHERE tenant_id = ? AND user_id = ?
+                    LIMIT 1
+                    """,
+                    (str(tenant_context.tenant_id), str(current_user.id)),
+                ).fetchone()
+                active_enrollment = None
+                if student_link is not None:
+                    active_enrollment = connection.execute(
+                        """
+                        SELECT 1
+                        FROM students s
+                        JOIN enrollments e
+                          ON e.tenant_id = s.tenant_id AND e.student_id = s.id
+                        JOIN academic_years ay
+                          ON ay.tenant_id = e.tenant_id AND ay.id = e.academic_year_id
+                        WHERE s.tenant_id = ? AND s.id = ?
+                          AND s.active = 1 AND s.lifecycle_status = 'ENROLLED'
+                          AND e.status = 'ACTIVE' AND e.end_date IS NULL
+                          AND ay.status = 'ACTIVE'
+                        LIMIT 1
+                        """,
+                        (str(tenant_context.tenant_id), student_link["student_id"]),
+                    ).fetchone()
+            if student_link is not None and active_enrollment is None:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Acces eleve suspendu : aucune inscription active dans cet etablissement.",
+                )
+
         return current_user
 
     return role_dependency
+
+
+def require_permission(permission_key: str):
+    from src.infrastructure.repositories.sqlite_permission_repository import SQLitePermissionRepository
+
+    def permission_dependency(
+        current_user: AuthenticatedUser = Depends(get_current_user),
+        tenant_context: TenantContext = Depends(get_tenant_context),
+        container=Depends(get_container),
+    ) -> AuthenticatedUser:
+        repository = SQLitePermissionRepository(container._database)
+        if not repository.has_permission(tenant_context.tenant_id, current_user.id, permission_key):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Permission insuffisante.",
+            )
+        return current_user
+
+    return permission_dependency
 
 
 def require_finance_role():

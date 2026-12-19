@@ -7,6 +7,7 @@ import './shared/styles/globals.css'
 import '../styled-system/styles.css'
 
 import App from './App'
+import './shared/styles/refinements.css'
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {

@@ -60,9 +60,10 @@ export function StudentFilters({
             Actifs
           </option>
 
-          <option value="inactive">
-            Inactifs
-          </option>
+          <option value="suspended">Suspendus</option>
+          <option value="graduated">Diplômés</option>
+          <option value="withdrawn">Retirés</option>
+          <option value="inactive">Inactifs (ancien statut)</option>
         </select>
       </label>
     </div>

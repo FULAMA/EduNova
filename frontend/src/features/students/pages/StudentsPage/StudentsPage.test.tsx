@@ -1,7 +1,7 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../../../shared/api/client'
-import { createStudent, listStudents } from '../../services/student.service'
+import { commitStudentImport, createStudent, listStudents, previewStudentImport } from '../../services/student.service'
 import StudentsPage from './StudentsPage'
 import { MemoryRouter } from 'react-router-dom'
 import { createRoot, type Root } from 'react-dom/client'
@@ -11,9 +11,11 @@ import { CurrentUserContext } from '../../../auth/components/current-user.contex
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
-vi.mock('../../services/student.service', () => ({ createStudent: vi.fn(), listStudents: vi.fn() }))
+vi.mock('../../services/student.service', () => ({ createStudent: vi.fn(), listStudents: vi.fn(), previewStudentImport: vi.fn(), commitStudentImport: vi.fn() }))
 const mockedListStudents = vi.mocked(listStudents)
 const mockedCreateStudent = vi.mocked(createStudent)
+const mockedPreviewImport = vi.mocked(previewStudentImport)
+const mockedCommitImport = vi.mocked(commitStudentImport)
 let root: Root
 let host: HTMLDivElement
 
@@ -61,6 +63,53 @@ describe('StudentsPage', () => {
       search.dispatchEvent(new Event('input', { bubbles: true }))
     })
     expect(page.textContent).toContain('Aucun élève trouvé')
+  })
+
+  it('previews CSV import and requires duplicate confirmation before committing', async () => {
+    mockedListStudents.mockResolvedValue([])
+    mockedPreviewImport.mockResolvedValue({
+      preview_id: 'preview-1',
+      total_lines: 2,
+      valid_count: 1,
+      error_count: 1,
+      valid_rows: [{
+        line: 2,
+        values: { first_name: 'Aline', last_name: 'Mbuyi', email: null, phone: null, registration_number: 'EDU-002' },
+        potential_duplicates: [{ id: 'existing', first_name: 'Aline', last_name: 'Mbuyi', registration_number: null }],
+      }],
+      errors: [{ line: 3, first_name: '', last_name: 'Kabila', errors: ['Le prénom est obligatoire.'] }],
+    })
+    mockedCommitImport.mockResolvedValue({
+      created_count: 1, failed_count: 0,
+      created: [{ line: 2, student_id: 'created', first_name: 'Aline', last_name: 'Mbuyi', registration_number: 'EDU-002' }],
+      failed: [],
+    })
+    const page = renderPage()
+    await settle()
+    const file = new File(['first_name,last_name\nAline,Mbuyi'], 'eleves.csv', { type: 'text/csv' })
+    Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('first_name,last_name\nAline,Mbuyi') })
+    const fileInput = page.querySelector('input[type="file"]') as HTMLInputElement
+    Object.defineProperty(fileInput, 'files', { value: [file] })
+    await act(async () => {
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(mockedPreviewImport).toHaveBeenCalledWith('first_name,last_name\nAline,Mbuyi')
+    expect(page.textContent).toContain('1 valide(s), 1 en erreur')
+    expect(page.textContent).toContain('doublons potentiels')
+    const importButton = [...page.querySelectorAll('button')].find((item) => item.textContent?.includes('Importer 1 élève'))
+    expect(importButton?.disabled).toBe(true)
+
+    const confirmation = page.querySelector('input[type="checkbox"]') as HTMLInputElement
+    act(() => confirmation.click())
+    const enabledImportButton = [...page.querySelectorAll('button')].find((item) => item.textContent?.includes('Importer 1 élève'))
+    expect(enabledImportButton?.disabled).toBe(false)
+    await act(async () => enabledImportButton?.click())
+    await settle()
+    expect(mockedCommitImport).toHaveBeenCalledWith('preview-1')
+    expect(page.textContent).toContain('Import terminé : 1 créé(s), 0 en échec')
   })
 
   it('shows genuine empty state', async () => {

@@ -21,8 +21,8 @@ export function PreviewDashboard() {
             Aucune authentification ni appel API n&apos;est effectué.
           </p>
         </div>
-        <Link to="/login" className="preview-dashboard__banner-action">
-          Se connecter &rarr;
+        <Link to="/preview/portails/parent" className="preview-dashboard__banner-action">
+          Visualiser les portails &rarr;
         </Link>
       </div>
 

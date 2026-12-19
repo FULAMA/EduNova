@@ -26,3 +26,10 @@ class ClassOptionRepository(ABC):
         tenant_id: UUID,
     ) -> ClassOption | None:
         raise NotImplementedError
+
+    def list_by_class(
+        self,
+        academic_class_id: UUID,
+        tenant_id: UUID,
+    ) -> tuple[ClassOption, ...]:
+        raise NotImplementedError

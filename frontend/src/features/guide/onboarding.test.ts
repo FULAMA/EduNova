@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest'
+import {getOnboardingSteps,onboardingStorageKey} from './onboarding'
+describe('onboarding',()=>{it('adapts the first message to the role',()=>{expect(getOnboardingSteps('CASHIER')[0].description).toContain('encaissements');expect(getOnboardingSteps('PARENT')[0].description).toContain('enfants');expect(getOnboardingSteps('STUDENT')[0].description).toContain('parcours')});it('isolates completion by account and role',()=>{expect(onboardingStorageKey('u1','ADMIN')).not.toBe(onboardingStorageKey('u2','ADMIN'));expect(onboardingStorageKey('u1','ADMIN')).not.toBe(onboardingStorageKey('u1','PARENT'))});it('has five steps',()=>expect(getOnboardingSteps('DIRECTION')).toHaveLength(5))})

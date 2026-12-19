@@ -27,7 +27,7 @@ class FakeAddSubjectResult:
 
     def execute(self, request):
         self.received_request = request
-        raise ValueError("Academic record not found")
+        raise LookupError("Academic record not found")
 
 
 def authenticated_client(app, container):

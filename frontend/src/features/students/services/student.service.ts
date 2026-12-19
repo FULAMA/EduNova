@@ -1,13 +1,17 @@
 import { apiRequest } from '../../../shared/api/client'
 import type { Student } from '../types/student.types'
+import { personalDetailFields, personalDetailsPayload, type StudentPersonalDetails } from '../types/student-personal-details'
 import type { AcademicRecord, AcademicPeriod, AcademicPeriodId, AcademicRecordHistory, Deliberation, EligibleSubject } from '../types/student-detail.types'
 
-type StudentSummaryResponse = {
+type StudentSummaryResponse = Partial<StudentPersonalDetails> & {
   id: string
   first_name: string
   last_name: string
   email: string | null
+  phone?: string | null
+  registration_number?: string | null
   active: boolean
+  status?: 'ENROLLED' | 'SUSPENDED' | 'GRADUATED' | 'WITHDRAWN'
   potential_duplicates?: Array<{
     id: string
     first_name: string
@@ -32,13 +36,28 @@ function toStudent(student: StudentSummaryResponse): Student {
     firstName: student.first_name,
     lastName: student.last_name,
     email: student.email,
-    status: student.active ? 'active' : 'inactive',
-    potentialDuplicates: student.potential_duplicates?.map((candidate) => ({
-      id: candidate.id,
-      firstName: candidate.first_name,
-      lastName: candidate.last_name,
-      registrationNumber: candidate.registration_number,
-    })),
+    ...(student.phone !== undefined ? { phone: student.phone } : {}),
+    ...(student.registration_number !== undefined ? { studentNumber: student.registration_number } : {}),
+    ...('post_name' in student ? {
+      personalDetails: Object.fromEntries(personalDetailFields.map((field) => [field, student[field] ?? null])) as StudentPersonalDetails,
+    } : {}),
+    status: student.status === 'GRADUATED'
+      ? 'graduated'
+      : student.status === 'WITHDRAWN'
+        ? 'withdrawn'
+        : student.status === 'SUSPENDED'
+          ? 'suspended'
+          : student.status === 'ENROLLED'
+            ? 'active'
+            : student.active ? 'active' : 'inactive',
+    ...(student.potential_duplicates ? {
+      potentialDuplicates: student.potential_duplicates.map((candidate) => ({
+        id: candidate.id,
+        firstName: candidate.first_name,
+        lastName: candidate.last_name,
+        registrationNumber: candidate.registration_number,
+      })),
+    } : {}),
   }
 }
 
@@ -54,6 +73,9 @@ export async function createStudent(payload: {
   firstName: string
   lastName: string
   email?: string
+  phone?: string
+  studentNumber?: string
+  personalDetails?: Partial<StudentPersonalDetails>
 }): Promise<Student> {
   const student = await apiRequest<StudentSummaryResponse>('/students', {
     method: 'POST',
@@ -62,6 +84,9 @@ export async function createStudent(payload: {
       first_name: payload.firstName,
       last_name: payload.lastName,
       email: payload.email?.trim() ? payload.email.trim() : null,
+      phone: payload.phone?.trim() ? payload.phone.trim() : null,
+      registration_number: payload.studentNumber?.trim() ? payload.studentNumber.trim() : null,
+      ...personalDetailsPayload(payload.personalDetails ?? {}),
     }),
   })
 
@@ -70,8 +95,31 @@ export async function createStudent(payload: {
 
 export async function getStudent(studentId: string): Promise<Student> {
   const student = await apiRequest<StudentSummaryResponse>(
-    `/students/${encodeURIComponent(studentId)}`,
+    `/students/${encodeURIComponent(studentId)}/profile`,
     { authenticated: true },
+  )
+
+  return toStudent(student)
+}
+
+export async function updateStudent(
+  studentId: string,
+  payload: { firstName: string; lastName: string; email?: string | null; phone?: string | null; studentNumber?: string | null; personalDetails?: Partial<StudentPersonalDetails> },
+): Promise<Student> {
+  const student = await apiRequest<StudentSummaryResponse>(
+    `/students/${encodeURIComponent(studentId)}`,
+    {
+      method: 'PUT',
+      authenticated: true,
+      body: JSON.stringify({
+        first_name: payload.firstName.trim(),
+        last_name: payload.lastName.trim(),
+        email: payload.email?.trim() || null,
+        phone: payload.phone?.trim() || null,
+        registration_number: payload.studentNumber?.trim() || null,
+        ...personalDetailsPayload(payload.personalDetails ?? {}),
+      }),
+    },
   )
 
   return toStudent(student)
@@ -127,6 +175,13 @@ export function getStudentDeliberation(studentId: string, academicPeriodId: Acad
   )
 }
 
+export function prepareStudentDeliberation(studentId: string, academicPeriodId: AcademicPeriodId): Promise<Deliberation> {
+  return apiRequest<Deliberation>(
+    `/academic-records/${encodeURIComponent(studentId)}/${encodeURIComponent(academicPeriodId)}/deliberation`,
+    { method: 'POST', authenticated: true },
+  )
+}
+
 export function validateStudentDeliberation(
   deliberationId: string,
   expectedVersion: number,
@@ -168,4 +223,55 @@ export async function correctStudentAcademicRecord(
     `/academic-records/${encodeURIComponent(studentId)}/${encodeURIComponent(academicPeriodId)}/correct`,
     { method: 'POST', authenticated: true, body: JSON.stringify(payload) },
   )
+}
+
+export type StudentImportPotentialDuplicate = {
+  id: string
+  first_name: string
+  last_name: string
+  registration_number: string | null
+}
+
+export type StudentImportValidRow = {
+  line: number
+  values: {
+    first_name: string
+    last_name: string
+    email: string | null
+    phone: string | null
+    registration_number: string | null
+  }
+  potential_duplicates: StudentImportPotentialDuplicate[]
+}
+
+export type StudentImportPreview = {
+  preview_id: string
+  total_lines: number
+  valid_count: number
+  error_count: number
+  valid_rows: StudentImportValidRow[]
+  errors: Array<{ line: number; first_name: string; last_name: string; errors: string[] }>
+}
+
+export type StudentImportCommitResult = {
+  created_count: number
+  failed_count: number
+  created: Array<{ line: number; student_id: string; first_name: string; last_name: string; registration_number: string | null }>
+  failed: Array<{ line: number; error: string }>
+}
+
+export function previewStudentImport(csvContent: string): Promise<StudentImportPreview> {
+  return apiRequest('/students/import/preview', {
+    method: 'POST',
+    authenticated: true,
+    body: JSON.stringify({ csv_content: csvContent }),
+  })
+}
+
+export function commitStudentImport(previewId: string): Promise<StudentImportCommitResult> {
+  return apiRequest('/students/import/commit', {
+    method: 'POST',
+    authenticated: true,
+    body: JSON.stringify({ preview_id: previewId }),
+  })
 }

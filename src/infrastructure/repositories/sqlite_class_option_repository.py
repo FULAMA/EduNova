@@ -17,11 +17,7 @@ class SQLiteClassOptionRepository(ClassOptionRepository):
             connection.execute(
                 """
                 INSERT INTO class_options (
-                    id,
-                    tenant_id,
-                    academic_class_id,
-                    academic_option_id,
-                    active
+                    id, tenant_id, academic_class_id, academic_option_id, active
                 )
                 VALUES (?, ?, ?, ?, ?)
                 """,
@@ -39,36 +35,17 @@ class SQLiteClassOptionRepository(ClassOptionRepository):
         class_option_id: UUID,
         tenant_id: UUID,
     ) -> ClassOption | None:
-
         with self._database.connect() as connection:
             row = connection.execute(
                 """
-                SELECT
-                    id,
-                    tenant_id,
-                    academic_class_id,
-                    academic_option_id,
-                    active
+                SELECT id, tenant_id, academic_class_id, academic_option_id, active
                 FROM class_options
-                WHERE id = ?
-                  AND tenant_id = ?
+                WHERE id = ? AND tenant_id = ?
                 """,
-                (
-                    str(class_option_id),
-                    str(tenant_id),
-                ),
+                (str(class_option_id), str(tenant_id)),
             ).fetchone()
 
-            if row is None:
-                return None
-
-            return ClassOption(
-                id=UUID(row["id"]),
-                tenant_id=UUID(row["tenant_id"]),
-                academic_class_id=UUID(row["academic_class_id"]),
-                academic_option_id=UUID(row["academic_option_id"]),
-                active=bool(row["active"]),
-            )
+        return self._to_entity(row) if row is not None else None
 
     def find_by_class_and_option(
         self,
@@ -76,16 +53,10 @@ class SQLiteClassOptionRepository(ClassOptionRepository):
         academic_option_id: UUID,
         tenant_id: UUID,
     ) -> ClassOption | None:
-
         with self._database.connect() as connection:
             row = connection.execute(
                 """
-                SELECT
-                    id,
-                    tenant_id,
-                    academic_class_id,
-                    academic_option_id,
-                    active
+                SELECT id, tenant_id, academic_class_id, academic_option_id, active
                 FROM class_options
                 WHERE academic_class_id = ?
                   AND academic_option_id = ?
@@ -98,13 +69,32 @@ class SQLiteClassOptionRepository(ClassOptionRepository):
                 ),
             ).fetchone()
 
-            if row is None:
-                return None
+        return self._to_entity(row) if row is not None else None
 
-            return ClassOption(
-                id=UUID(row["id"]),
-                tenant_id=UUID(row["tenant_id"]),
-                academic_class_id=UUID(row["academic_class_id"]),
-                academic_option_id=UUID(row["academic_option_id"]),
-                active=bool(row["active"]),
-            )
+    def list_by_class(
+        self,
+        academic_class_id: UUID,
+        tenant_id: UUID,
+    ) -> tuple[ClassOption, ...]:
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, tenant_id, academic_class_id, academic_option_id, active
+                FROM class_options
+                WHERE academic_class_id = ? AND tenant_id = ?
+                ORDER BY academic_option_id
+                """,
+                (str(academic_class_id), str(tenant_id)),
+            ).fetchall()
+
+        return tuple(self._to_entity(row) for row in rows)
+
+    @staticmethod
+    def _to_entity(row) -> ClassOption:
+        return ClassOption(
+            id=UUID(row["id"]),
+            tenant_id=UUID(row["tenant_id"]),
+            academic_class_id=UUID(row["academic_class_id"]),
+            academic_option_id=UUID(row["academic_option_id"]),
+            active=bool(row["active"]),
+        )

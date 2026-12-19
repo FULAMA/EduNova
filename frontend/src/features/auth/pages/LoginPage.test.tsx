@@ -52,7 +52,7 @@ describe('LoginPage', () => {
   it.each([
     [401, 'Adresse e-mail ou mot de passe incorrect.'],
     [403, "Votre compte n'a pas accès à cet établissement."],
-    [422, "L'identifiant de l'établissement doit être un UUID valide."],
+    [422, 'Identifiant d’établissement invalide. Vérifiez le code fourni par votre école.'],
     [0, "Backend inaccessible. Démarrez l'API puis réessayez."],
   ])('shows the appropriate login error for HTTP/network status %i', async (status, message) => {
     mockLogin.mockRejectedValue(new ApiError(status, 'server detail'))
@@ -62,12 +62,12 @@ describe('LoginPage', () => {
     const passwordInput = host.querySelector('input[type="password"], input[type="text"]') as HTMLInputElement
     const tenantInputs = host.querySelectorAll('input[type="text"]')
     // Skip the password toggle button, get the actual tenant input
-    const tenantInput = Array.from(tenantInputs).find(input => input.getAttribute('placeholder')?.includes('UUID')) as HTMLInputElement
+    const tenantInput = Array.from(tenantInputs).find(input => input.getAttribute('placeholder')?.includes('ecole-saint-martin')) as HTMLInputElement
     
     await act(async () => {
       setInputValue(emailInput, 'admin@edunova.com')
       setInputValue(passwordInput, 'DemoPassword@2026')
-      setInputValue(tenantInput, '00000000-0000-0000-0000-000000000001')
+      setInputValue(tenantInput, 'ecole-saint-martin')
       
       // Trigger blur events for validation
       emailInput.dispatchEvent(new Event('blur', { bubbles: true }))

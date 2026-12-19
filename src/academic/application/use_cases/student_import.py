@@ -1,14 +1,31 @@
 import re
+from datetime import date
 from uuid import UUID
 
 from src.academic.application.dto.student_summary import StudentSummary
+from src.academic.domain.entities.student_personal_details import (
+    PERSONAL_DETAIL_FIELDS, StudentPersonalDetails,
+)
 from src.academic.application.interfaces.student_repository import StudentRepository
 from src.academic.application.use_cases.create_student import CreateStudent
+from src.academic.application.interfaces.student_import_preview_repository import (
+    StudentImportPreviewRepository,
+)
 
 _EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 REQUIRED_COLUMNS = ("first_name", "last_name")
-OPTIONAL_COLUMNS = ("email", "phone", "registration_number")
+OPTIONAL_COLUMNS = ("email", "phone", "registration_number", *PERSONAL_DETAIL_FIELDS)
+
+
+def _personal_details(values: dict[str, str | None]) -> StudentPersonalDetails:
+    details = {name: values.get(name) for name in PERSONAL_DETAIL_FIELDS}
+    if details["birth_date"]:
+        try:
+            details["birth_date"] = date.fromisoformat(details["birth_date"].strip())
+        except ValueError as exc:
+            raise ValueError("La date de naissance doit utiliser le format AAAA-MM-JJ.") from exc
+    return StudentPersonalDetails(**details)
 
 
 class StudentImportRow:
@@ -29,10 +46,20 @@ class PreviewStudentImport:
     Aucune écriture n'est effectuée.
     """
 
-    def __init__(self, student_repository: StudentRepository):
+    def __init__(
+        self,
+        student_repository: StudentRepository,
+        preview_repository: StudentImportPreviewRepository,
+    ):
         self._students = student_repository
+        self._previews = preview_repository
 
-    def execute(self, tenant_id: UUID, rows: tuple[StudentImportRow, ...]) -> dict:
+    def execute(
+        self,
+        tenant_id: UUID,
+        actor_id: UUID,
+        rows: tuple[StudentImportRow, ...],
+    ) -> dict:
         if not rows:
             raise ValueError("Le fichier d'import est vide.")
         if len(rows) > 2000:
@@ -68,6 +95,11 @@ class PreviewStudentImport:
                         f"Matricule duplique dans le fichier (ligne {seen_registration_numbers[registration_number]})."
                     )
                 seen_registration_numbers.setdefault(registration_number, row.line_number)
+            try:
+                details = _personal_details(row.values)
+            except ValueError as exc:
+                row_errors.append(str(exc))
+                details = StudentPersonalDetails()
             name_key = (first_name.lower(), last_name.lower())
             if first_name and last_name:
                 if name_key in seen_names:
@@ -94,6 +126,9 @@ class PreviewStudentImport:
                     "first_name": first_name, "last_name": last_name,
                     "email": email, "phone": phone,
                     "registration_number": registration_number,
+                    **{name: value for name, value in zip(
+                        PERSONAL_DETAIL_FIELDS, details.database_values()
+                    ) if name in row.values},
                 },
                 "potential_duplicates": [
                     {"id": str(candidate.id),
@@ -104,7 +139,13 @@ class PreviewStudentImport:
                 ],
             })
 
+        preview_rows = [
+            {"line": row["line"], **row["values"]}
+            for row in valid
+        ]
+        preview_id = self._previews.create(tenant_id, actor_id, preview_rows)
         return {
+            "preview_id": preview_id,
             "total_lines": len(rows),
             "valid_count": len(valid),
             "error_count": len(errors),
@@ -121,29 +162,41 @@ class CommitStudentImport:
     Les lignes en échec sont signalées sans annuler les lignes valides.
     """
 
-    def __init__(self, create_student: CreateStudent):
+    def __init__(
+        self,
+        create_student: CreateStudent,
+        preview_repository: StudentImportPreviewRepository,
+    ):
         self._create_student = create_student
+        self._previews = preview_repository
 
-    def execute(self, tenant_id: UUID, rows: tuple[StudentImportRow, ...]) -> dict:
+    def execute(
+        self,
+        tenant_id: UUID,
+        actor_id: UUID,
+        preview_id: UUID,
+    ) -> dict:
+        rows = self._previews.consume(preview_id, tenant_id, actor_id)
         if not rows:
-            raise ValueError("Aucune ligne à importer.")
+            raise ValueError("La prévisualisation ne contient aucune ligne valide.")
         created: list[dict] = []
         failed: list[dict] = []
         for row in rows:
             try:
                 summary: StudentSummary = self._create_student.execute(
                     tenant_id,
-                    row.values.get("first_name") or "",
-                    row.values.get("last_name") or "",
-                    email=row.values.get("email"),
-                    phone=row.values.get("phone"),
-                    registration_number=row.values.get("registration_number"),
+                    row.get("first_name") or "",
+                    row.get("last_name") or "",
+                    email=row.get("email"),
+                    phone=row.get("phone"),
+                    registration_number=row.get("registration_number"),
+                    personal_details=_personal_details(row),
                 )
             except ValueError as exc:
-                failed.append({"line": row.line_number, "error": str(exc)})
+                failed.append({"line": row["line"], "error": str(exc)})
                 continue
             created.append({
-                "line": row.line_number,
+                "line": row["line"],
                 "student_id": str(summary.id),
                 "first_name": summary.first_name,
                 "last_name": summary.last_name,

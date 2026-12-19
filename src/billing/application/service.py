@@ -201,7 +201,7 @@ class BillingService:
         totals: dict[Currency, dict[str, Decimal]] = {}
         eligible_charge_ids: set[UUID] = set()
         for charge in summary.charges:
-            if charge.status == "CANCELLED":
+            if charge.status in {"CANCELLED", "WRITTEN_OFF"}:
                 continue
             eligible_charge_ids.add(charge.id)
             bucket = totals.setdefault(

@@ -41,6 +41,14 @@ class ValidateDeliberation:
             raise ValueError("Le dossier académique source est introuvable.")
         if record.status is not AcademicRecordStatus.VALIDATED:
             raise ValueError("Le dossier académique source doit être validé.")
+        if (
+            deliberation.policy_profile_id != getattr(record, "policy_profile_id", None)
+            or deliberation.policy_version != getattr(record, "policy_version", None)
+            or deliberation.policy_snapshot_json != getattr(record, "policy_snapshot_json", None)
+        ):
+            raise DeliberationConcurrencyError(
+                "La politique académique source a changé depuis la préparation de la délibération."
+            )
         if record.version != deliberation.record_version:
             raise DeliberationConcurrencyError(
                 "Le dossier académique a changé depuis la préparation de la délibération."

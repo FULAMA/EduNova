@@ -4,6 +4,10 @@ from src.infrastructure.config.settings import Settings
 
 
 def test_development_uses_default_jwt_secret(monkeypatch):
+    # conftest pins the test process to an in-memory database for isolation.
+    # This test validates the Settings default, so remove that fixture override
+    # locally without opening or touching any database.
+    monkeypatch.delenv("EDUNOVA_DATABASE_PATH", raising=False)
     monkeypatch.delenv("EDUNOVA_JWT_SECRET", raising=False)
     monkeypatch.setenv("EDUNOVA_ENVIRONMENT", "development")
 

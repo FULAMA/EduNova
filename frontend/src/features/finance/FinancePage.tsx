@@ -11,6 +11,7 @@ import { listStudents } from '../students/services/student.service'
 import type { Student } from '../students/types/student.types'
 import FeeCatalogPanel from './FeeCatalogPanel'
 import { describeFinanceError } from './finance.errors'
+import { chargeStatusLabel, isPayableCharge, isValidPaymentAmount, remainingForCharge } from './chargeBalance'
 import {
   correctPayment,
   createCharge,
@@ -44,6 +45,7 @@ export default function FinancePage() {
   const [studentId, setStudentId] = useState('')
   const [summary, setSummary] = useState<BillingSummary>(EMPTY_SUMMARY)
   const [loadingSummary, setLoadingSummary] = useState(false)
+  const [summaryError, setSummaryError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -66,6 +68,7 @@ export default function FinancePage() {
   const loadSummary = useCallback(async (id: string, showLoading = true) => {
     latestRequest.current += 1
     const ticket = latestRequest.current
+    setSummaryError('')
     if (!id) {
       setSummary(EMPTY_SUMMARY)
       setLoadingSummary(false)
@@ -78,7 +81,7 @@ export default function FinancePage() {
     } catch (reason) {
       if (ticket === latestRequest.current) {
         setSummary(EMPTY_SUMMARY)
-        setError(describeFinanceError(reason, 'Les données financières ne sont pas disponibles.'))
+        setSummaryError(describeFinanceError(reason, 'Les données financières ne sont pas disponibles.'))
       }
     } finally {
       if (ticket === latestRequest.current) setLoadingSummary(false)
@@ -112,7 +115,10 @@ export default function FinancePage() {
 
   const student = students.find((item) => item.id === studentId)
   const studentName = student ? `${student.firstName} ${student.lastName}` : ''
-  const selectedCharge = summary.charges.find((item) => item.id === paymentChargeId)
+  const payableCharges = summary.charges.filter((charge) => isPayableCharge(charge) &&
+    isValidPaymentAmount('0.01', remainingForCharge(charge, summary.payments)))
+  const selectedCharge = payableCharges.find((item) => item.id === paymentChargeId)
+  const selectedRemaining = selectedCharge ? remainingForCharge(selectedCharge, summary.payments) : null
   const correctablePayments = summary.payments.filter((item) => item.receipt_status !== 'REVERSED')
 
   async function submitCharge(event: FormEvent<HTMLFormElement>) {
@@ -138,6 +144,9 @@ export default function FinancePage() {
   async function submitPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!selectedCharge) return
+    if (!isValidPaymentAmount(paymentAmount, selectedRemaining)) {
+      setError('Le montant doit être positif et ne pas dépasser le solde restant.'); return
+    }
     setBusy(true); setError(''); setNotice('')
     try {
       const payment = await recordPayment({
@@ -148,6 +157,7 @@ export default function FinancePage() {
       })
       setNotice(`Paiement enregistré : ${formatMoney(payment.amount, payment.currency)} — reçu ${payment.receipt_number}.`)
       setPaymentAmount('')
+      setPaymentChargeId('')
       setPaymentKey(newIdempotencyKey())
       await loadSummary(studentId, false)
     } catch (reason) {
@@ -217,9 +227,10 @@ export default function FinancePage() {
           </label>
         ) : null}
         {loadingSummary ? <p role="status" aria-busy="true">Chargement du dossier…</p> : null}
+        {summaryError && <p className="finance-error" role="alert">{summaryError} <button type="button" onClick={() => void loadSummary(studentId)}>Réessayer</button></p>}
       </section>
 
-      {studentId && !loadingSummary ? (
+      {studentId && !loadingSummary && !summaryError ? (
         <>
           <section className="finance-card" aria-labelledby="finance-charges-title">
             <h2 id="finance-charges-title">Frais de {studentName}</h2>
@@ -242,7 +253,7 @@ export default function FinancePage() {
                         <td>{charge.description}</td>
                         <td>{charge.due_date ? formatDate(charge.due_date) : '—'}</td>
                         <td className="finance-table__amount">{formatMoney(charge.amount, charge.currency)}</td>
-                        <td>{charge.status}</td>
+                        <td>{chargeStatusLabel(charge.status)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -275,11 +286,9 @@ export default function FinancePage() {
 
           <section className="finance-card" aria-labelledby="finance-payment-title">
             <h2 id="finance-payment-title">Enregistrer un paiement</h2>
-            {summary.charges.length === 0 ? (
+            {payableCharges.length === 0 ? (
               <p className="finance-empty" role="status">
-                {canEnterCharges
-                  ? 'Ajoutez d’abord des frais pour cet élève.'
-                  : 'Aucun frais ouvert pour cet élève : la création de frais est réservée aux profils de gestion financière.'}
+                Aucun frais avec un solde à payer pour cet élève.
               </p>
             ) : (
               <form className="finance-form" aria-label="Enregistrer un paiement" onSubmit={submitPayment}>
@@ -287,12 +296,16 @@ export default function FinancePage() {
                   <select
                     required
                     value={paymentChargeId}
-                    onChange={(event) => { setPaymentChargeId(event.target.value); setPaymentKey(newIdempotencyKey()) }}
+                    onChange={(event) => {
+                      const charge = payableCharges.find((item) => item.id === event.target.value)
+                      setPaymentChargeId(event.target.value); setPaymentKey(newIdempotencyKey())
+                      setPaymentAmount(charge ? remainingForCharge(charge, summary.payments) ?? '' : '')
+                    }}
                   >
                     <option value="">Choisir des frais</option>
-                    {summary.charges.map((charge) => (
+                    {payableCharges.map((charge) => (
                       <option key={charge.id} value={charge.id}>
-                        {charge.description} — {formatMoney(charge.amount, charge.currency)}
+                        {charge.description} — {formatMoney(remainingForCharge(charge, summary.payments)!, charge.currency)} restant
                       </option>
                     ))}
                   </select>
@@ -303,6 +316,7 @@ export default function FinancePage() {
                     type="number"
                     min="0.01"
                     step="0.01"
+                    max={selectedRemaining ?? undefined}
                     value={paymentAmount}
                     onChange={(event) => { setPaymentAmount(event.target.value); setPaymentKey(newIdempotencyKey()) }}
                   />
@@ -337,7 +351,7 @@ export default function FinancePage() {
                         <td>
                           {payment.receipt_status === 'REVERSED'
                             ? <Badge variant="danger">Corrigé</Badge>
-                            : <Badge>{payment.receipt_status}</Badge>}
+                            : <Badge>{payment.receipt_status === 'ISSUED' ? 'Émis' : payment.receipt_status}</Badge>}
                         </td>
                         <td>
                           <button

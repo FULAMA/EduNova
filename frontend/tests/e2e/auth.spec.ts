@@ -1,11 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+const FRONTEND_URL = process.env.EDUNOVA_E2E_FRONTEND_URL ?? 'http://127.0.0.1:5178';
+const API_URL = process.env.EDUNOVA_E2E_API_URL ?? 'http://127.0.0.1:8031';
+const ALLOW_MUTATIONS = process.env.EDUNOVA_E2E_ALLOW_MUTATIONS === 'true';
+
 /**
- * Tests E2E pour les parcours d'authentification EduNova
- * 
- * Prérequis:
- * - Backend démarré sur http://127.0.0.1:8017
- * - Frontend démarré sur http://127.0.0.1:5173
+ * Les parcours qui créent un établissement ou un compte sont désactivés
+ * par défaut. Pour les exécuter, utiliser exclusivement une base E2E jetable
+ * et définir EDUNOVA_E2E_ALLOW_MUTATIONS=true.
  */
 
 test.describe('EduNova Authentication E2E Tests', () => {
@@ -14,7 +16,7 @@ test.describe('EduNova Authentication E2E Tests', () => {
     context.setDefaultTimeout(10000);
     
     // Attendre que le frontend soit prêt
-    await page.goto('http://127.0.0.1:5173', { waitUntil: 'domcontentloaded' });
+    await page.goto(FRONTEND_URL, { waitUntil: 'domcontentloaded' });
     
     // Attendre que le chargement soit terminé
     await page.waitForLoadState('networkidle');
@@ -46,8 +48,9 @@ test.describe('EduNova Authentication E2E Tests', () => {
 
   // Test 3: Inscription d'un nouvel établissement
   test('03 - Should register a new establishment', async ({ page }) => {
+    test.skip(!ALLOW_MUTATIONS, 'Requires an isolated disposable E2E database.');
     // Aller à la page d'inscription
-    await page.goto('http://127.0.0.1:5173/register');
+    await page.goto(FRONTEND_URL + '/register');
     await page.waitForLoadState('networkidle');
     
     // Générer un email unique pour éviter les conflits
@@ -61,60 +64,70 @@ test.describe('EduNova Authentication E2E Tests', () => {
     await page.fill('input[name="password"]', 'E2EPassword123!');
     await page.fill('input[name="confirm_password"]', 'E2EPassword123!');
     
-    // Soumettre le formulaire
+    // Vérifier la réponse métier plutôt qu'une redirection : l'écran conserve
+    // volontairement le code établissement pour que l'administrateur le copie.
+    const registrationResponse = page.waitForResponse((response) =>
+      response.url().endsWith('/auth/register-establishment') &&
+      response.request().method() === 'POST',
+    );
     await page.click('button[type="submit"]');
-    
-    // Attendre la redirection (3 secondes)
-    await page.waitForTimeout(4000);
-    
-    // Vérifier la redirection vers la page de login
-    await expect(page).toHaveURL(/login/);
-    
-    // Vérifier le message de succès (optionnel)
-    // Note: Cela dépend de l'implémentation du frontend
+    const response = await registrationResponse;
+    expect(response.status()).toBe(201);
+
+    const payload = await response.json() as { tenant_slug: string };
+    const success = page.getByRole('alert');
+    await expect(success).toContainText('Inscription réussie');
+    await expect(success).toContainText(payload.tenant_slug);
+    expect(payload.tenant_slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   });
 
   // Test 4: Connexion avec un compte valide
   test('04 - Should login with valid credentials', async ({ page }) => {
-    // Utiliser un compte créé précédemment ou créer-en un nouveau
+    test.skip(!ALLOW_MUTATIONS, 'Creates an establishment and account; requires an isolated disposable E2E database.');
     const timestamp = Date.now();
     const email = `test.login.${timestamp}@example.com`;
-    
-    // D'abord, s'inscrire
-    await page.goto('http://127.0.0.1:5173/register');
-    await page.waitForLoadState('networkidle');
-    
+
+    // Créer un établissement et attendre la réponse métier.
+    await page.goto(FRONTEND_URL + '/register', { waitUntil: 'domcontentloaded' });
     await page.fill('input[name="school_name"]', 'Login Test School');
     await page.fill('input[name="admin_name"]', 'Login Test Admin');
     await page.fill('input[name="email"]', email);
     await page.fill('input[name="password"]', 'LoginPassword123!');
     await page.fill('input[name="confirm_password"]', 'LoginPassword123!');
-    
+
+    const registrationResponse = page.waitForResponse((response) =>
+      response.url().endsWith('/auth/register-establishment') &&
+      response.request().method() === 'POST',
+    );
     await page.click('button[type="submit"]');
-    await page.waitForTimeout(4000);
-    
-    // Maintenant, se connecter
-    await page.goto('http://127.0.0.1:5173/login');
-    await page.waitForLoadState('networkidle');
-    
-    await page.fill('input[type="email"]', email);
-    await page.fill('input[type="password"]', 'LoginPassword123!');
-    
-    await page.click('button[type="submit"]');
-    
-    // Attendre la connexion (redirection ou chargement)
-    await page.waitForTimeout(2000);
-    
-    // Vérifier que nous ne sommes plus sur la page de login
-    // (ou que nous avons été redirigés)
-    // Note: Cela dépend de l'implémentation du frontend
-    const current_url = page.url();
-    expect(current_url).not.toContain('/login');
+    expect((await registrationResponse).status()).toBe(201);
+
+    // Vérifier l'authentification par la réponse API, pas par un délai fixe.
+    await page.goto(FRONTEND_URL + '/login', { waitUntil: 'domcontentloaded' });
+    await page.locator('input[type="email"]').fill(email);
+    await page.locator('input[autocomplete="current-password"]').fill('LoginPassword123!');
+
+    const loginResponse = page.waitForResponse((response) =>
+      response.url().endsWith('/auth/login') &&
+      response.request().method() === 'POST',
+    );
+    await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
+    const response = await loginResponse;
+    expect(response.status()).toBe(200);
+
+    const payload = await response.json() as {
+      authenticated: boolean;
+      access_token: string | null;
+      tenant_id: string | null;
+    };
+    expect(payload.authenticated).toBe(true);
+    expect(payload.access_token).toBeTruthy();
+    expect(payload.tenant_id).toBeTruthy();
   });
 
   // Test 5: Validation des champs du formulaire d'inscription
   test('05 - Register form validation', async ({ page }) => {
-    await page.goto('http://127.0.0.1:5173/register');
+    await page.goto(FRONTEND_URL + '/register');
     await page.waitForLoadState('networkidle');
     
     // Essayer de soumettre un formulaire vide
@@ -130,7 +143,8 @@ test.describe('EduNova Authentication E2E Tests', () => {
 
   // Test 6: Gestion des erreurs de connexion
   test('06 - Login with invalid credentials', async ({ page }) => {
-    await page.goto('http://127.0.0.1:5173/login');
+    test.skip(!ALLOW_MUTATIONS, 'Writes authentication-attempt state; requires an isolated disposable E2E database.');
+    await page.goto(FRONTEND_URL + '/login');
     await page.waitForLoadState('networkidle');
     
     // Essayer avec un email invalide
@@ -153,7 +167,7 @@ test.describe('EduNova Authentication E2E Tests', () => {
 test.describe('EduNova Connection Tests', () => {
   test('07 - Should verify backend connection', async ({ request }) => {
     // Tester la connexion directe au backend
-    const response = await request.get('http://127.0.0.1:8017/health');
+    const response = await request.get(API_URL + '/health');
     
     expect(response.ok()).toBeTruthy();
     expect(response.status()).toBe(200);
@@ -164,9 +178,9 @@ test.describe('EduNova Connection Tests', () => {
   
   test('08 - Should verify CORS headers', async ({ request }) => {
     // Tester les headers CORS
-    const response = await request.get('http://127.0.0.1:8017/health', {
+    const response = await request.get(API_URL + '/health', {
       headers: {
-        'Origin': 'http://127.0.0.1:5173'
+        'Origin': FRONTEND_URL
       }
     });
     
@@ -174,6 +188,6 @@ test.describe('EduNova Connection Tests', () => {
     
     // Vérifier les headers CORS
     const access_control_origin = response.headers()['access-control-allow-origin'];
-    expect(access_control_origin).toContain('http://127.0.0.1:5173');
+    expect(access_control_origin).toContain(FRONTEND_URL);
   });
 });

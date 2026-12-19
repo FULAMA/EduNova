@@ -1,9 +1,11 @@
-from datetime import date
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
 from src.academic.domain.entities.academic_class import AcademicClass
 from src.academic.domain.entities.academic_year import AcademicYear, AcademicYearStatus
 from src.academic.domain.entities.enrollment import Enrollment, EnrollmentStatus
+from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
+from src.academic.application.exceptions import EnrollmentConflictError
 from src.academic.domain.entities.student import Student
 from src.infrastructure.persistence.database import SQLiteDatabase
 from src.infrastructure.repositories.sqlite_academic_class_repository import (
@@ -90,7 +92,6 @@ def test_sqlite_enrollment_repository_crud_queries_and_tenant_isolation():
     )
     repo.save(enrollment_b)
 
-    assert repo.find_by_id(enrollment.id) == enrollment
     assert repo.find_by_id(enrollment.id, tenant_a) == enrollment
     assert repo.find_by_id(enrollment.id, tenant_b) is None
 
@@ -232,3 +233,167 @@ def test_internal_transfer_rolls_back_source_closure_when_successor_insert_fails
     assert repo.find_by_id(current.id, tenant_id) == current
     assert repo.find_active_by_student(student_id, tenant_id, year_id) == current
     assert repo.find_by_id(successor.id, tenant_id) is None
+
+
+def test_full_internal_transfer_rolls_back_enrollment_and_assignment_together():
+    import sqlite3
+    import pytest
+    from datetime import datetime, timezone
+
+    from src.academic.domain.entities.student_assignment import (
+        StudentAssignment,
+        StudentAssignmentStatus,
+    )
+    from src.infrastructure.repositories.sqlite_student_assignment_repository import (
+        SQLiteStudentAssignmentRepository,
+    )
+
+    database = SQLiteDatabase(":memory:")
+    database.initialize()
+    enrollments = SQLiteEnrollmentRepository(database)
+    assignments = SQLiteStudentAssignmentRepository(database)
+    tenant_id, student_id, year_id, source_class, target_class = _seed_tenant_context(database)
+
+    current = Enrollment(
+        id=uuid4(), tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=source_class,
+        enrollment_date=date(2026, 9, 2), status=EnrollmentStatus.ACTIVE,
+    )
+    enrollments.save(current)
+
+    now = datetime.now(timezone.utc)
+    actor_id = uuid4()
+    source_assignment = StudentAssignment(
+        id=uuid4(), tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=source_class,
+        academic_option_id=None, status=StudentAssignmentStatus.ACTIVE,
+        created_by=actor_id, created_at=now, updated_at=now,
+    )
+    assignments.save_active(source_assignment)
+
+    closed_enrollment = Enrollment(
+        id=current.id, tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=source_class,
+        enrollment_date=current.enrollment_date, end_date=date(2026, 10, 15),
+        status=EnrollmentStatus.INTERNAL_TRANSFER, transfer_reason="Test transaction",
+    )
+    successor_enrollment = current.transfer(
+        new_class_id=target_class, end_date=date(2026, 10, 15),
+        new_establishment=None, reason="Test transaction",
+    )
+    closed_assignment = source_assignment.close()
+    target_assignment = StudentAssignment(
+        id=uuid4(), tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=target_class,
+        academic_option_id=None, status=StudentAssignmentStatus.ACTIVE,
+        created_by=actor_id, created_at=now, updated_at=now,
+    )
+
+    with database.connect() as connection:
+        connection.execute(
+            f"""
+            CREATE TRIGGER reject_target_assignment
+            BEFORE INSERT ON student_assignments
+            WHEN NEW.id = '{target_assignment.id}'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated target assignment failure');
+            END;
+            """
+        )
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated target assignment failure"):
+        enrollments.transfer_with_assignment_atomically(
+            closed_enrollment,
+            successor_enrollment,
+            closed_assignment,
+            target_assignment,
+        )
+
+    assert enrollments.find_by_id(current.id, tenant_id) == current
+    assert enrollments.find_by_id(successor_enrollment.id, tenant_id) is None
+    assert assignments.find_by_id(source_assignment.id, tenant_id) == source_assignment
+    assert assignments.find_by_id(target_assignment.id, tenant_id) is None
+
+
+def _active_admission_records(tenant_id, student_id, year_id, class_id):
+    now = datetime.now(timezone.utc)
+    enrollment = Enrollment(
+        id=uuid4(), tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=class_id,
+        enrollment_date=date(2026, 9, 5), status=EnrollmentStatus.ACTIVE,
+    )
+    assignment = StudentAssignment(
+        id=uuid4(), tenant_id=tenant_id, student_id=student_id,
+        academic_year_id=year_id, academic_class_id=class_id,
+        academic_option_id=None, status=StudentAssignmentStatus.ACTIVE,
+        created_by=uuid4(), created_at=now, updated_at=now,
+    )
+    return enrollment, assignment
+
+
+def test_admission_and_active_assignment_are_created_atomically_and_duplicates_conflict():
+    import pytest
+
+    database = SQLiteDatabase(":memory:")
+    database.initialize()
+    repo = SQLiteEnrollmentRepository(database)
+    tenant_id, student_id, year_id, class_id, _ = _seed_tenant_context(database)
+    enrollment, assignment = _active_admission_records(tenant_id, student_id, year_id, class_id)
+
+    assert repo.enroll_with_assignment_atomically(enrollment, assignment) == enrollment
+    assert repo.find_by_id(enrollment.id, tenant_id) == enrollment
+    with database.connect() as connection:
+        rows = connection.execute(
+            "SELECT id, status, academic_class_id FROM student_assignments WHERE tenant_id = ? AND student_id = ?",
+            (str(tenant_id), str(student_id)),
+        ).fetchall()
+    assert len(rows) == 1
+    assert rows[0]["id"] == str(assignment.id)
+    assert rows[0]["status"] == "ACTIVE"
+    assert rows[0]["academic_class_id"] == str(class_id)
+
+    duplicate_enrollment, duplicate_assignment = _active_admission_records(
+        tenant_id, student_id, year_id, class_id
+    )
+    with pytest.raises(EnrollmentConflictError):
+        repo.enroll_with_assignment_atomically(duplicate_enrollment, duplicate_assignment)
+    assert len(repo.find_by_student(student_id, tenant_id)) == 1
+    with database.connect() as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM student_assignments WHERE tenant_id = ? AND student_id = ?",
+            (str(tenant_id), str(student_id)),
+        ).fetchone()[0] == 1
+
+
+def test_admission_rolls_back_enrollment_when_assignment_insert_fails():
+    import pytest
+
+    database = SQLiteDatabase(":memory:")
+    database.initialize()
+    repo = SQLiteEnrollmentRepository(database)
+    tenant_id, student_id, year_id, class_id, _ = _seed_tenant_context(database)
+    enrollment, assignment = _active_admission_records(tenant_id, student_id, year_id, class_id)
+    with database.connect() as connection:
+        connection.execute(
+            f"""
+            CREATE TRIGGER reject_admission_assignment
+            BEFORE INSERT ON student_assignments
+            WHEN NEW.id = '{assignment.id}'
+            BEGIN
+                SELECT RAISE(ABORT, 'simulated assignment persistence failure');
+            END
+            """
+        )
+        connection.commit()
+
+    import sqlite3
+
+    with pytest.raises(sqlite3.IntegrityError, match="simulated assignment persistence failure"):
+        repo.enroll_with_assignment_atomically(enrollment, assignment)
+
+    assert repo.find_by_id(enrollment.id, tenant_id) is None
+    with database.connect() as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM student_assignments WHERE id = ? AND tenant_id = ?",
+            (str(assignment.id), str(tenant_id)),
+        ).fetchone()[0] == 0

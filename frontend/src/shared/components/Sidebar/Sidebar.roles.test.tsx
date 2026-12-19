@@ -32,27 +32,38 @@ afterEach(() => {
 
 describe('Sidebar by role', () => {
   it('shows every module to ADMIN', () => {
-    expect(hrefsFor('ADMIN')).toHaveLength(8)
+    expect(hrefsFor('ADMIN')).toHaveLength(21)
+  })
+
+  it('exposes the Intelligence workspace to every authenticated portal role', () => {
+    for (const role of ['ADMIN', 'DIRECTION', 'PROF', 'TEACHER', 'ACCOUNTANT', 'CASHIER', 'PARENT', 'STUDENT']) {
+      expect(hrefsFor(role)).toContain('/app/intelligence')
+    }
   })
 
   it('opens the student portal from the dashboard entry', () => {
-    expect(hrefsFor('STUDENT')).toEqual(['/app'])
+    expect(hrefsFor('STUDENT')).toEqual(['/app', '/app/intelligence'])
   })
 
-  it('shows only the parent area to PARENT', () => {
-    expect(hrefsFor('PARENT')).toEqual(['/app/parent-portal'])
+  it('shows the parent area and Intelligence to PARENT', () => {
+    expect(hrefsFor('PARENT')).toEqual(['/app/intelligence', '/app/parent-portal'])
   })
 
-  it('shows only the teacher area to canonical and legacy teacher roles', () => {
-    expect(hrefsFor('PROF')).toEqual(['/app/teacher-portal', '/app/timetable'])
-    expect(hrefsFor('TEACHER')).toEqual(['/app/teacher-portal', '/app/timetable'])
+  it('shows only the teacher work areas and Intelligence to teacher roles', () => {
+    const expected = ['/app/pedagogy-support', '/app/my-work', '/app/my-hr', '/app/intelligence', '/app/teacher-portal', '/app/timetable']
+    expect(hrefsFor('PROF')).toEqual(expected)
+    expect(hrefsFor('TEACHER')).toEqual(expected)
   })
 
-  it('shows dashboard and finance to a cashier', () => {
-    expect(hrefsFor('CASHIER')).toEqual(['/app', '/app/finance'])
+  it('shows finance intelligence to an accountant', () => {
+    expect(hrefsFor('ACCOUNTANT')).toEqual(['/app', '/app/finance', '/app/finance-intelligence', '/app/my-work', '/app/my-hr', '/app/intelligence'])
   })
 
-  it('shows dashboard, students, classes and finance to direction', () => {
-    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/classes', '/app/finance', '/app/timetable'])
+  it('shows dashboard, finance and Intelligence to a cashier', () => {
+    expect(hrefsFor('CASHIER')).toEqual(['/app', '/app/finance', '/app/my-work', '/app/my-hr', '/app/intelligence'])
+  })
+
+  it('shows dashboard, administration and Intelligence to direction', () => {
+    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/classes', '/app/enrollments', '/app/timetable', '/app/attendance', '/app/pedagogy-support', '/app/finance', '/app/finance-intelligence', '/app/document-requests', '/app/secretariat', '/app/my-work', '/app/staff', '/app/hr', '/app/my-hr', '/app/permissions', '/app/copilot', '/app/intelligence', '/app/custom-modules'])
   })
 })

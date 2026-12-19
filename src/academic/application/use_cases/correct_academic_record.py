@@ -1,3 +1,5 @@
+import json
+
 from src.academic.application.dto.correct_academic_record_request import (
     CorrectAcademicRecordRequest,
 )
@@ -30,9 +32,22 @@ class CorrectAcademicRecord:
             raise ValueError("Aucun dossier académique trouvé.")
 
         if record.subject_results:
+            snapshot = json.loads(record.policy_snapshot_json) if record.policy_snapshot_json else None
+            if snapshot and snapshot.get("evaluation_mode") == "COMPETENCY":
+                raise ValueError("La correction numérique est indisponible pour un dossier par compétences.")
+            policy = (
+                AcademicPolicy(
+                    grading_scale=record.grading_scale,
+                    passing_average=float(snapshot["passing_average"]),
+                    minimum_subject_average=float(snapshot["minimum_subject_average"]),
+                    max_failed_subjects=int(snapshot["max_failed_subjects"]),
+                    rounding_precision=int(snapshot["rounding_precision"]),
+                )
+                if snapshot else self._policy
+            )
             general_average, failed_subjects = record.calculate_aggregates(
                 record.subject_results,
-                policy=self._policy,
+                policy=policy,
                 average_calculator=self._average_calculator,
             )
         else:

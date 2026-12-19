@@ -15,7 +15,7 @@ class StudentAssignmentInput(BaseModel):
 
 class StudentPromotionInput(BaseModel):
     source_assignment_id: UUID
-    deliberation_id: UUID
+    annual_review_id: UUID
     target_year_id: UUID
     target_class_id: UUID
 

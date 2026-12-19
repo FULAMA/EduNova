@@ -42,11 +42,17 @@ class AssignTeacher:
         ):
             raise ValueError("L'utilisateur n'est pas un enseignant actif de cet etablissement.")
 
-        if self._classes.find_by_id(academic_class_id, tenant_id) is None:
+        academic_class = self._classes.find_by_id(academic_class_id, tenant_id)
+        if academic_class is None:
             raise ValueError("Classe introuvable dans cet etablissement.")
+        if not academic_class.active:
+            raise ValueError("Une classe inactive ne peut pas recevoir d'affectation enseignant.")
 
-        if self._subjects.find_by_id(subject_id, tenant_id) is None:
+        subject = self._subjects.find_by_id(subject_id, tenant_id)
+        if subject is None:
             raise ValueError("Matiere introuvable dans cet etablissement.")
+        if not subject.active:
+            raise ValueError("Une matière inactive ne peut pas recevoir d'affectation enseignant.")
 
         year = self._years.find_by_id(academic_year_id, tenant_id)
         if year is None:

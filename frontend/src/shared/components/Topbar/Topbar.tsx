@@ -1,5 +1,6 @@
+import { Icon } from '../Icon'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { useCurrentUser } from '../../../features/auth/components/useCurrentUser'
 import { logout } from '../../../features/auth/services/auth.service'
@@ -7,13 +8,17 @@ import { logout } from '../../../features/auth/services/auth.service'
 import './Topbar.css'
 
 type TopbarProps = {
+  pageTitle?: string
   onMenuOpen?: () => void
+  onSearch?: () => void
   isMenuOpen?: boolean
+  platformName?: string
 }
 
-export function Topbar({ onMenuOpen, isMenuOpen = false }: TopbarProps) {
+export function Topbar({ pageTitle = 'Espace de gestion', onMenuOpen, onSearch, isMenuOpen = false, platformName = 'EduNova' }: TopbarProps) {
   const user = useCurrentUser()
   const navigate = useNavigate()
+  const location = useLocation()
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -31,12 +36,19 @@ export function Topbar({ onMenuOpen, isMenuOpen = false }: TopbarProps) {
       }
     }
 
+    function handleGlobalKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) {
+        setIsAccountMenuOpen(false)
+      }
+    }
     if (isAccountMenuOpen) {
       document.addEventListener('mousedown', handleClickOutside)
+      document.addEventListener('keydown', handleGlobalKeyDown)
     }
 
     return () => {
       document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleGlobalKeyDown)
     }
   }, [isAccountMenuOpen])
 
@@ -51,7 +63,8 @@ export function Topbar({ onMenuOpen, isMenuOpen = false }: TopbarProps) {
   }
 
   function getInitials(email: string): string {
-    return email.charAt(0).toLocaleUpperCase()
+    const parts = email.split('@')[0].split(/[._\-\s]+/u).filter(Boolean)
+    return parts.slice(0, 2).map((part) => Array.from(part)[0] ?? '').join('').toLocaleUpperCase() || 'U'
   }
 
   function getRoleLabel(role: string): string {
@@ -85,16 +98,32 @@ export function Topbar({ onMenuOpen, isMenuOpen = false }: TopbarProps) {
           <span className="topbar__menu-bar" aria-hidden="true" />
         </button>
 
-        <p className="topbar__context">
-          Espace de gestion
-        </p>
+        <nav className="topbar__context" aria-label="Fil d’Ariane">
+          <Link to="/app">Espace de gestion</Link>
+          <span className="topbar__separator" aria-hidden="true">/</span>
+          <span aria-current="page">{pageTitle}</span>
+        </nav>
       </div>
 
       <div className="topbar__actions" ref={menuRef}>
+        {onSearch && (
+          <button type="button" className="topbar__search" onClick={() => { setIsAccountMenuOpen(false); onSearch() }}
+            aria-label="Rechercher une rubrique" aria-keyshortcuts="Control+K Meta+K">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+              strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+              <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" />
+            </svg>
+            <span>Rechercher</span><kbd>Ctrl / ⌘ K</kbd>
+          </button>
+        )}
+        <button type="button" className="topbar__help" onClick={() => navigate('/app/guide', { state: { from: location.pathname } })} aria-label={'Ouvrir le guide d’utilisation ' + platformName} title="Guide d’utilisation" data-tour-target="help">
+          <Icon name="help" size={17} /><span className="topbar__help-label">Aide</span>
+        </button>
         <button
           type="button"
           className="topbar__user"
-          aria-label={`Compte de ${user.email}`}
+          aria-label={"Compte de " + user.email}
+          data-tour-target="account"
           aria-expanded={isAccountMenuOpen}
           aria-controls="topbar-account-menu"
           onClick={toggleAccountMenu}

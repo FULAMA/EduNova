@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import './AttendancePage.css'
 
 import { ApiError } from '../../shared/api/client'
+import { CurrentUserContext } from '../auth/components/current-user.context'
+import {
+  enqueueOfflineAttendance, listOfflineAttendance, loadOfflineAttendanceContext,
+  loadOfflineAttendanceRoster, removeOfflineAttendance, saveOfflineAttendanceContext,
+  saveOfflineAttendanceRoster, setOfflineAttendanceState, type OfflineAttendanceBatch,
+} from './offline-attendance-queue'
 import { listAcademicClasses, type AcademicClass } from '../classes/classes.service'
 import { listAcademicPeriods, type AcademicPeriod } from '../academic-catalogues/academic-catalogue.service'
 import { listAcademicYears, type AcademicYear } from '../enrollments/enrollment.service'
@@ -17,6 +23,10 @@ import {
   type AcademicRisk,
   type AttendanceStatistics,
   type AttendanceStatus,
+  type AttendanceRosterEntry,
+  getAttendanceRoster,
+  recordClassAttendance,
+  type BulkAttendanceInput,
 } from './attendance.service'
 
 const emptyStats: AttendanceStatistics = {
@@ -42,6 +52,7 @@ function statusLabel(status: AttendanceStatus): string {
 }
 
 export default function AttendancePage() {
+  const user = useContext(CurrentUserContext)
   const [students, setStudents] = useState<Student[]>([])
   const [classes, setClasses] = useState<AcademicClass[]>([])
   const [years, setYears] = useState<AcademicYear[]>([])
@@ -56,13 +67,52 @@ export default function AttendancePage() {
   const [risk, setRisk] = useState<AcademicRisk | null>(null)
   const [riskLoading, setRiskLoading] = useState(false)
   const [records, setRecords] = useState<AttendanceRecord[]>([])
+  const [attendanceRevision, setAttendanceRevision] = useState(0)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [correctingId, setCorrectingId] = useState<string | null>(null)
   const correctingIdRef = useRef<string | null>(null)
   const [error, setError] = useState('')
+  const [roster, setRoster] = useState<AttendanceRosterEntry[]>([])
+  const [rosterDrafts, setRosterDrafts] = useState<Record<string, { status: AttendanceStatus | ''; justified: boolean }>>({})
+  const [rosterLoading, setRosterLoading] = useState(false)
+  const [bulkSubmitting, setBulkSubmitting] = useState(false)
+  const [bulkSuccess, setBulkSuccess] = useState('')
+  const [offlineMode, setOfflineMode] = useState(!navigator.onLine)
+  const [queuedBatches, setQueuedBatches] = useState<OfflineAttendanceBatch[]>([])
+  const [syncingOffline, setSyncingOffline] = useState(false)
+  const [offlineNotice, setOfflineNotice] = useState('')
+  const syncingOfflineRef = useRef(false)
 
-  const load = async () => {
+  const refreshOfflineQueue = useCallback(async () => {
+    if (!user?.id) return
+    try { setQueuedBatches(await listOfflineAttendance(user.id)) }
+    catch { setOfflineNotice("Le stockage hors ligne sécurisé n'est pas disponible sur cet appareil.") }
+  }, [user])
+
+  const queueOfflinePayload = useCallback(async (payload: BulkAttendanceInput) => {
+    if (!user?.id) {
+      setError("Reconnectez-vous pour identifier votre compte avant de mettre un pointage en attente.")
+      return
+    }
+    try {
+      await enqueueOfflineAttendance(user.id, payload)
+      setOfflineNotice("Pointage conservé localement sous forme chiffrée. Il sera synchronisé au retour de la connexion.")
+      setBulkSuccess(`${payload.entries.length} pointage(s) mis en attente de synchronisation.`)
+      await refreshOfflineQueue()
+      if ('serviceWorker' in navigator) {
+        try {
+          const registration = await navigator.serviceWorker.getRegistration()
+          const syncRegistration = registration as (ServiceWorkerRegistration & { sync?: { register: (tag: string) => Promise<void> } }) | undefined
+          await syncRegistration?.sync?.register('edunova-attendance-sync')
+        } catch { /* Le retour de l'application en ligne déclenchera aussi la synchronisation. */ }
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Impossible de conserver le pointage hors ligne.")
+    }
+  }, [user, refreshOfflineQueue])
+
+  const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
@@ -73,8 +123,24 @@ export default function AttendancePage() {
       setClasses(loadedClasses)
       setYears(loadedYears)
       setPeriods(loadedPeriods)
-      setStudentId((current) => current || loadedStudents[0]?.id || '')
-      setClassId((current) => current || loadedClasses[0]?.id || '')
+      setOfflineMode(false)
+      setOfflineNotice('')
+      if (user?.id) {
+        const offlineContext = {
+          students: loadedStudents.filter((student) => student.status === 'active').map((student) => ({
+            id: student.id, firstName: student.firstName, lastName: student.lastName,
+            email: null, status: 'active' as const,
+          })),
+          classes: loadedClasses,
+          years: loadedYears,
+          periods: loadedPeriods,
+        }
+        void saveOfflineAttendanceContext(user.id, offlineContext).catch(() => {
+          setOfflineNotice("Le cache local chiffré n'a pas pu être actualisé.")
+        })
+      }
+      setStudentId((current) => current || loadedStudents.find((student) => student.status === 'active')?.id || loadedStudents[0]?.id || '')
+      setClassId((current) => current || loadedClasses.find((item) => item.active)?.id || '')
       const initialYearId = loadedYears.find((year) => year.status === 'ACTIVE')?.id || loadedYears[0]?.id || ''
       const initialPeriod = loadedPeriods.find(
         (period) => !period.academic_year_id || period.academic_year_id === initialYearId,
@@ -82,65 +148,282 @@ export default function AttendancePage() {
       setYearId((current) => current || initialYearId)
       setPeriodId((current) => current || initialPeriod?.id || '')
     } catch (reason) {
-      setError(errorText(reason))
+      const canUseOffline = !navigator.onLine || reason instanceof TypeError
+        || (reason instanceof ApiError && reason.status >= 500)
+      const cached = user?.id && canUseOffline ? await loadOfflineAttendanceContext(user.id) : null
+      if (cached) {
+        setStudents(cached.students)
+        setClasses(cached.classes)
+        setYears(cached.years)
+        setPeriods(cached.periods)
+        setStudentId((current) => current || cached.students.find((student) => student.status === 'active')?.id || cached.students[0]?.id || '')
+        setClassId((current) => current || cached.classes.find((item) => item.active)?.id || '')
+        const initialYearId = cached.years.find((year) => year.status === 'ACTIVE')?.id || cached.years[0]?.id || ''
+        const initialPeriod = cached.periods.find((period) => !period.academic_year_id || period.academic_year_id === initialYearId)
+        setYearId((current) => current || initialYearId)
+        setPeriodId((current) => current || initialPeriod?.id || '')
+        setOfflineMode(true)
+        setOfflineNotice("Mode hors ligne : données de référence issues du dernier chargement chiffré sur cet appareil.")
+        setError('')
+      } else {
+        setError(errorText(reason))
+      }
     } finally {
       setLoading(false)
     }
-  }
+  }, [user])
 
-  useEffect(() => { queueMicrotask(() => void load()) }, [])
+  useEffect(() => { queueMicrotask(() => void load()) }, [load])
+  const syncPendingAttendance = useCallback(async () => {
+    if (!user?.id || !navigator.onLine || syncingOfflineRef.current) return
+    syncingOfflineRef.current = true
+    setSyncingOffline(true)
+    let synced = 0
+    try {
+      const batches = await listOfflineAttendance(user.id)
+      for (const batch of batches.filter((item) => item.state === 'PENDING')) {
+        try {
+          await recordClassAttendance(batch.payload)
+          await removeOfflineAttendance(user.id, batch.id)
+          synced += 1
+        } catch (reason) {
+          if (reason instanceof ApiError && reason.status === 409) {
+            try {
+              const actual = await getAttendanceRoster(
+                batch.payload.academic_class_id, batch.payload.academic_period_id, batch.payload.attendance_date,
+              )
+              const actualByStudent = new Map(actual.map((entry) => [entry.student_id, entry]))
+              const alreadySaved = batch.payload.entries.every((entry) => {
+                const current = actualByStudent.get(entry.student_id)
+                return current?.status === entry.status && current.justified === entry.justified
+              })
+              if (alreadySaved) {
+                await removeOfflineAttendance(user.id, batch.id)
+                synced += 1
+              } else {
+                await setOfflineAttendanceState(user.id, batch.id, 'CONFLICT',
+                  "Le serveur contient des statuts différents. Vérification humaine requise avant toute nouvelle tentative.")
+              }
+            } catch {
+              break
+            }
+          } else if (reason instanceof ApiError && reason.status >= 400 && reason.status < 500) {
+            await setOfflineAttendanceState(user.id, batch.id, 'FAILED', reason.message)
+          } else {
+            break
+          }
+        }
+      }
+      const remaining = await listOfflineAttendance(user.id)
+      setQueuedBatches(remaining)
+      setOfflineMode(false)
+      if (synced > 0) setBulkSuccess(`${synced} lot(s) de présence synchronisé(s).`)
+      if (remaining.some((item) => item.state === 'CONFLICT')) {
+        setOfflineNotice("Certains lots nécessitent une vérification manuelle.")
+      } else {
+        setOfflineNotice('')
+      }
+    } catch {
+      setOfflineMode(!navigator.onLine)
+    } finally {
+      syncingOfflineRef.current = false
+      setSyncingOffline(false)
+    }
+  }, [user])
+
   useEffect(() => {
     queueMicrotask(() => {
-      if (!studentId || !periodId) {
-        setStats(emptyStats)
-        setRisk(null)
-        return
-      }
+      void refreshOfflineQueue()
+      if (navigator.onLine) void syncPendingAttendance()
+    })
+    const handleOnline = () => {
+      setOfflineMode(false)
+      void load()
+      void syncPendingAttendance()
+    }
+    const handleOffline = () => setOfflineMode(true)
+    const handleServiceWorkerMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'EDUNOVA_SYNC_ATTENDANCE') void syncPendingAttendance()
+    }
+    window.addEventListener('online', handleOnline)
+    window.addEventListener('offline', handleOffline)
+    navigator.serviceWorker?.addEventListener('message', handleServiceWorkerMessage)
+    return () => {
+      window.removeEventListener('online', handleOnline)
+      window.removeEventListener('offline', handleOffline)
+      navigator.serviceWorker?.removeEventListener('message', handleServiceWorkerMessage)
+    }
+  }, [user?.id, load, refreshOfflineQueue, syncPendingAttendance])
+
+  useEffect(() => {
+    let current = true
+    queueMicrotask(() => {
+      if (!current) return
+      setStats(emptyStats)
+      setRecords([])
+      setRisk(null)
+      setRiskLoading(false)
+      if (!studentId || !periodId) return
       void getAttendanceStatistics(studentId, periodId)
-        .then(setStats)
-        .catch((reason: unknown) => setError(errorText(reason)))
+        .then((value) => { if (current) setStats(value) })
+        .catch((reason: unknown) => { if (current) setError(errorText(reason)) })
       void listStudentAttendance(studentId, periodId)
-        .then(setRecords)
-        .catch((reason: unknown) => setError(errorText(reason)))
+        .then((value) => { if (current) setRecords(value) })
+        .catch((reason: unknown) => { if (current) setError(errorText(reason)) })
       setRiskLoading(true)
       void getStudentAcademicRisk(studentId, periodId)
-        .then(setRisk)
-        .catch(() => setRisk(null))
-        .finally(() => setRiskLoading(false))
+        .then((value) => { if (current) setRisk(value) })
+        .catch(() => { if (current) setRisk(null) })
+        .finally(() => { if (current) setRiskLoading(false) })
     })
-  }, [studentId, periodId])
+    return () => { current = false }
+  }, [studentId, periodId, attendanceRevision])
+
+  const loadRoster = async () => {
+    if (!classId || !periodId || !attendanceDate) {
+      setError('Sélectionnez une classe, une période et une date avant de charger la liste.')
+      return
+    }
+    setRosterLoading(true)
+    setBulkSuccess('')
+    setError('')
+    try {
+      const loaded = await getAttendanceRoster(classId, periodId, attendanceDate)
+      setRoster(loaded)
+      setRosterDrafts(Object.fromEntries(loaded.filter((entry) => entry.status === null).map((entry) => [
+        entry.student_id, { status: '', justified: false },
+      ])))
+      if (user?.id) void saveOfflineAttendanceRoster(user.id, classId, periodId, attendanceDate, loaded).catch(() => {
+        setOfflineNotice("Le roster n'a pas pu être mis en cache localement.")
+      })
+      if (loaded.length === 0) setBulkSuccess('Aucun élève actif dans cette classe pour cette année.')
+    } catch (reason) {
+      const canUseOffline = !navigator.onLine || reason instanceof TypeError
+        || (reason instanceof ApiError && reason.status >= 500)
+      const cached = user?.id && canUseOffline
+        ? await loadOfflineAttendanceRoster(user.id, classId, periodId, attendanceDate)
+        : null
+      if (cached) {
+        setRoster(cached)
+        setRosterDrafts(Object.fromEntries(cached.filter((entry) => entry.status === null).map((entry) => [
+          entry.student_id, { status: '', justified: false },
+        ])))
+        setOfflineMode(true)
+        setOfflineNotice("Liste issue du dernier roster chiffré. Vérifiez les conflits lors de la synchronisation.")
+        setError('')
+      } else {
+        setError(errorText(reason))
+      }
+    } finally {
+      setRosterLoading(false)
+    }
+  }
+
+  const markPendingAsPresent = () => {
+    setRosterDrafts((current) => Object.fromEntries(Object.entries(current).map(([studentId, draft]) => [
+      studentId, { ...draft, status: 'PRESENT' as const, justified: false },
+    ])))
+  }
+
+  const submitBulk = async () => {
+    const pending = roster.filter((entry) => entry.status === null)
+    if (pending.length === 0) {
+      setError('Aucun nouveau pointage à enregistrer pour cette date.')
+      return
+    }
+    if (pending.some((entry) => !rosterDrafts[entry.student_id]?.status)) {
+      setError('Attribuez un statut à chaque élève non encore pointé.')
+      return
+    }
+    const payload: BulkAttendanceInput = {
+      academic_class_id: classId, academic_year_id: yearId,
+      academic_period_id: periodId, attendance_date: attendanceDate,
+      entries: pending.map((entry) => ({
+        student_id: entry.student_id,
+        status: rosterDrafts[entry.student_id].status as AttendanceStatus,
+        justified: rosterDrafts[entry.student_id].status === 'PRESENT' ? false : rosterDrafts[entry.student_id].justified,
+      })),
+    }
+    setBulkSubmitting(true)
+    setError('')
+    setBulkSuccess('')
+    try {
+      if (!navigator.onLine) {
+        await queueOfflinePayload(payload)
+        return
+      }
+      const saved = await recordClassAttendance(payload)
+      await loadRoster()
+      setBulkSuccess(saved.length + ' présence(s) enregistrée(s). Auteur et historique conservés.')
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 409) {
+        await loadRoster()
+        setError(errorText(reason))
+      } else if (!(reason instanceof ApiError) || reason.status >= 500) {
+        await queueOfflinePayload(payload)
+      } else {
+        setError(errorText(reason))
+      }
+    } finally {
+      setBulkSubmitting(false)
+    }
+  }
+
+  const retryOfflineBatch = async (batch: OfflineAttendanceBatch) => {
+    if (!user?.id) return
+    await setOfflineAttendanceState(user.id, batch.id, 'PENDING')
+    await refreshOfflineQueue()
+    if (navigator.onLine) void syncPendingAttendance()
+  }
+
+  const removeOfflineBatch = async (batch: OfflineAttendanceBatch) => {
+    if (!user?.id) return
+    await removeOfflineAttendance(user.id, batch.id)
+    await refreshOfflineQueue()
+  }
 
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    const singlePayload: BulkAttendanceInput = {
+      academic_class_id: classId, academic_year_id: yearId,
+      academic_period_id: periodId, attendance_date: attendanceDate,
+      entries: [{ student_id: studentId, status, justified: false }],
+    }
     setSubmitting(true)
     setError('')
     try {
+      if (!navigator.onLine) {
+        await queueOfflinePayload(singlePayload)
+        return
+      }
       await recordAttendance({
         student_id: studentId, academic_class_id: classId, academic_year_id: yearId,
         academic_period_id: periodId, attendance_date: attendanceDate, status,
       })
-      if (studentId && periodId) {
-        setStats(await getAttendanceStatistics(studentId, periodId))
-        setRecords(await listStudentAttendance(studentId, periodId))
-        setRisk(await getStudentAcademicRisk(studentId, periodId))
-      }
+      setAttendanceRevision((value) => value + 1)
     } catch (reason) {
-      setError(errorText(reason))
+      if (!(reason instanceof ApiError) || reason.status >= 500) {
+        await queueOfflinePayload(singlePayload)
+      } else {
+        setError(errorText(reason))
+      }
     } finally {
       setSubmitting(false)
     }
   }
 
   const correct = async (record: AttendanceRecord) => {
+    if (!navigator.onLine) {
+      setError("Les corrections de pointage exigent une connexion active pour vérifier la version et conserver l'audit.")
+      return
+    }
     if (correctingIdRef.current) return
     correctingIdRef.current = record.id
     setCorrectingId(record.id)
     setError('')
     try {
       await correctAttendance(record.id, record.status, record.justified ?? false, record.version)
-      setRecords(await listStudentAttendance(studentId, periodId))
-      setStats(await getAttendanceStatistics(studentId, periodId))
-      setRisk(await getStudentAcademicRisk(studentId, periodId))
+      setAttendanceRevision((value) => value + 1)
     } catch (reason) {
       setError(errorText(reason))
     } finally {
@@ -154,12 +437,70 @@ export default function AttendancePage() {
       <header><p>Établissement</p><h1>Présences et absences</h1><p>Les taux sont recalcules par l API a partir des releves persistés.</p></header>
       {loading ? <p className="attendance-page__status" role="status" aria-busy="true">Chargement des donnees...</p> : null}
       {error ? <div className="attendance-page__alert" role="alert"><span>{error}</span><button type="button" onClick={() => void load()}>Reessayer</button></div> : null}
+      {offlineMode ? <div className="attendance-page__offline-banner" role="status">Mode hors ligne — seuls les pointages sont mis en attente. Les corrections et validations critiques restent bloquées jusqu’au retour du réseau.</div> : null}
+      {offlineNotice ? <p className="attendance-page__offline-notice" role="status">{offlineNotice}</p> : null}
+      {queuedBatches.length > 0 ? <section className="attendance-page__section attendance-page__offline-queue">
+        <div className="attendance-page__offline-queue-header"><h2>Synchronisation des pointages</h2>
+          <button type="button" onClick={() => void syncPendingAttendance()} disabled={!navigator.onLine || syncingOffline}>
+            {syncingOffline ? 'Synchronisation…' : 'Synchroniser maintenant'}
+          </button>
+        </div>
+        <p>{queuedBatches.length} lot(s) conservé(s) localement avec chiffrement AES-GCM.</p>
+        {queuedBatches.map((batch) => <article key={batch.id}>
+          <span>{batch.payload.entries.length} élève(s) · {batch.payload.attendance_date}</span>
+          <strong className={`attendance-page__offline-state attendance-page__offline-state--${batch.state.toLowerCase()}`}>{batch.state}</strong>
+          {batch.lastError ? <small>{batch.lastError}</small> : null}
+          {batch.state === 'FAILED' ? <button type="button" onClick={() => void retryOfflineBatch(batch)}>Réessayer</button> : null}
+          {batch.state !== 'PENDING' ? <button type="button" className="attendance-page__secondary" onClick={() => void removeOfflineBatch(batch)}>Supprimer après vérification</button> : null}
+        </article>)}
+      </section> : null}
+      <section className="attendance-page__section attendance-page__section--form" aria-labelledby="attendance-bulk-title">
+        <h2 id="attendance-bulk-title">Pointage collectif de la classe</h2>
+        <p className="attendance-page__section-intro">Un membre autorisé du bureau de direction peut charger la liste, marquer les statuts et enregistrer les nouveaux pointages en une seule opération.</p>
+        <div className="attendance-page__form">
+          <label className="attendance-page__field"><span>Classe</span><select value={classId} onChange={(event) => { setClassId(event.target.value); setRoster([]); setBulkSuccess('') }}><option value="">Sélectionner une classe</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="attendance-page__field"><span>Année scolaire</span><select value={yearId} onChange={(event) => { const nextYearId = event.target.value; setYearId(nextYearId); const nextPeriod = periods.find((period) => !period.academic_year_id || period.academic_year_id === nextYearId); setPeriodId(nextPeriod?.id || ''); setRoster([]); setBulkSuccess('') }}>{years.map((year) => <option key={year.id} value={year.id}>{year.label} ({year.status})</option>)}</select></label>
+          <label className="attendance-page__field"><span>Période</span><select value={periodId} onChange={(event) => { setPeriodId(event.target.value); setRoster([]); setBulkSuccess('') }}>{periods.filter((period) => !period.academic_year_id || period.academic_year_id === yearId).map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}</select></label>
+          <label className="attendance-page__field"><span>Date de présence</span><input type="date" value={attendanceDate} onChange={(event) => { setAttendanceDate(event.target.value); setRoster([]); setBulkSuccess('') }} /></label>
+          <button className="attendance-page__submit" type="button" onClick={() => void loadRoster()} disabled={rosterLoading || !classId || !yearId || !periodId || !attendanceDate}>{rosterLoading ? 'Chargement…' : 'Charger la liste'}</button>
+        </div>
+        {bulkSuccess ? <p className="attendance-page__success" role="status">{bulkSuccess}</p> : null}
+        {roster.length > 0 ? (
+          <>
+            <div className="attendance-page__roster-toolbar">
+              <span>{roster.filter((entry) => entry.status !== null).length} déjà pointé(s) · {roster.filter((entry) => entry.status === null).length} à traiter</span>
+              <button type="button" className="attendance-page__secondary" onClick={markPendingAsPresent} disabled={roster.every((entry) => entry.status !== null)}>Marquer les non-pointés présents</button>
+            </div>
+            <div className="attendance-page__roster-wrap">
+              <table className="attendance-page__roster">
+                <thead><tr><th>Élève</th><th>Statut</th><th>Absence / retard justifié</th></tr></thead>
+                <tbody>{roster.map((entry) => {
+                  const existing = entry.status !== null
+                  const draft = rosterDrafts[entry.student_id] || { status: '', justified: false }
+                  const currentStatus = existing ? entry.status : draft.status
+                  return <tr key={entry.student_id}>
+                    <td>{entry.last_name} {entry.first_name}</td>
+                    <td>{existing ? <span className="attendance-page__status-pill">{statusLabel(entry.status as AttendanceStatus)} · déjà enregistré</span> : (
+                      <select aria-label={'Statut de ' + entry.first_name + ' ' + entry.last_name} value={draft.status} onChange={(event) => setRosterDrafts((current) => ({ ...current, [entry.student_id]: { ...draft, status: event.target.value as AttendanceStatus | '', justified: event.target.value === 'PRESENT' ? false : draft.justified } }))}>
+                        <option value="">Choisir…</option><option value="PRESENT">Présent</option><option value="ABSENT">Absent</option><option value="LATE">En retard</option>
+                      </select>
+                    )}</td>
+                    <td>{existing ? (entry.justified ? 'Oui' : 'Non') : <label className="attendance-page__checkbox"><input type="checkbox" checked={draft.justified} disabled={!currentStatus || currentStatus === 'PRESENT'} onChange={(event) => setRosterDrafts((current) => ({ ...current, [entry.student_id]: { ...draft, justified: event.target.checked } }))} /> Justifié</label>}</td>
+                  </tr>
+                })}</tbody>
+              </table>
+            </div>
+            <button className="attendance-page__submit" type="button" onClick={() => void submitBulk()} disabled={bulkSubmitting || roster.every((entry) => entry.status !== null)}>{bulkSubmitting ? 'Enregistrement…' : 'Enregistrer ' + roster.filter((entry) => entry.status === null).length + ' nouveau(x) pointage(s)'}</button>
+          </>
+        ) : null}
+      </section>
+
       <section className="attendance-page__section attendance-page__section--form" aria-labelledby="attendance-form-title">
         <h2 id="attendance-form-title">Enregistrer un releve</h2>
         <p className="attendance-page__section-intro">Selectionnez le contexte avant de saisir la presence du jour.</p>
         <form className="attendance-page__form" onSubmit={submit}>
           <label className="attendance-page__field"><span>Eleve</span><select required value={studentId} onChange={(event) => setStudentId(event.target.value)}>{students.map((student) => <option key={student.id} value={student.id}>{student.firstName} {student.lastName}</option>)}</select></label>
-          <label className="attendance-page__field"><span>Classe</span><select required value={classId} onChange={(event) => setClassId(event.target.value)}>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+          <label className="attendance-page__field"><span>Classe</span><select required value={classId} onChange={(event) => setClassId(event.target.value)}><option value="">Sélectionner une classe</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
           <label className="attendance-page__field"><span>Annee scolaire</span><select required value={yearId} onChange={(event) => { const nextYearId = event.target.value; setYearId(nextYearId); const nextPeriod = periods.find((period) => !period.academic_year_id || period.academic_year_id === nextYearId); setPeriodId(nextPeriod?.id || '') }}>{years.map((year) => <option key={year.id} value={year.id}>{year.label} ({year.status})</option>)}</select></label>
           <label className="attendance-page__field"><span>Periode</span><select required value={periodId} onChange={(event) => setPeriodId(event.target.value)}>{periods.filter((period) => !period.academic_year_id || period.academic_year_id === yearId).map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}</select></label>
           <label className="attendance-page__field"><span>Date</span><input required type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} /></label>

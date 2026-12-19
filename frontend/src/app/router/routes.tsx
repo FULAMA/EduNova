@@ -45,6 +45,13 @@ const previewRoutes: RouteObject[] = import.meta.env.DEV
               return { Component: PreviewDashboard }
             },
           },
+          {
+            path: 'portails/:role',
+            lazy: async () => {
+              const { PreviewRolePortals } = await import('../../features/preview/pages/PreviewRolePortals')
+              return { Component: PreviewRolePortals }
+            },
+          },
         ],
       },
     ]
@@ -60,6 +67,12 @@ export const routes: RouteObject[] = [
   {
     path: '/register',
     lazy: lazyPage(() => import('../../features/auth/pages/RegisterEstablishmentPage')),
+  },  {
+    path: '/platform-control',
+    lazy: async () => {
+      const { default: Page } = await import('../../features/platform-control/PlatformControlPage')
+      return { Component: () => <RequireAuth><Page /></RequireAuth> }
+    },
   },
   { path: '/register-establishment', element: <Navigate to="/register" replace /> },
   {
@@ -71,6 +84,13 @@ export const routes: RouteObject[] = [
     lazy: lazyPage(() => import('../../features/auth/pages/TwoFactorPage')),
   },
   {
+    path: '/activate-student',
+    lazy: async () => {
+      const { default: Page } = await import('../../features/students/pages/ActivateStudentPage')
+      return { Component: () => <RequireAuth><Page /></RequireAuth> }
+    },
+  },
+  {
     path: '/app',
     element: (
       <RequireAuth>
@@ -79,6 +99,7 @@ export const routes: RouteObject[] = [
     ),
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'guide', lazy: lazyPage(() => import('../../features/guide/GuidePage')) },
       {
         path: 'students',
         lazy: lazyGuardedPage('students', () => import('../../features/students/pages/StudentsPage/StudentsPage')),
@@ -86,6 +107,14 @@ export const routes: RouteObject[] = [
       {
         path: 'students/:studentId',
         lazy: lazyGuardedPage('students', () => import('../../features/students/pages/StudentDetailPage/StudentDetailPage')),
+      },
+      {
+        path: 'branding',
+        lazy: lazyGuardedPage('school-branding', () => import('../../features/setup/SchoolBrandingPage')),
+      },
+      {
+        path: 'setup',
+        lazy: lazyGuardedPage('academic-catalogues', () => import('../../features/setup/AcademicSetupPage')),
       },
       {
         path: 'academic-catalogues',
@@ -108,6 +137,50 @@ export const routes: RouteObject[] = [
         lazy: lazyGuardedPage('finance', () => import('../../features/finance/FinancePage')),
       },
       {
+        path: 'finance-intelligence',
+        lazy: lazyGuardedPage('finance-intelligence', () => import('../../features/admin/FinancialIntelligencePage')),
+      },
+      {
+        path: 'document-requests',
+        lazy: lazyGuardedPage('document-requests', () => import('../../features/admin/DocumentRequestInboxPage')),
+      },
+      {
+        path: 'secretariat',
+        lazy: lazyGuardedPage('document-requests', () => import('../../features/admin/SecretariatWorkflowPage')),
+      },
+      {
+        path: 'my-work',
+        lazy: lazyGuardedPage('secretariat-my-work', () => import('../../features/admin/MySecretariatWorkPage')),
+      },
+      {
+        path: 'pedagogy-support',
+        lazy: lazyGuardedPage('pedagogy-support', () => import('../../features/students/TeacherSupportPage')),
+      },
+      {
+        path: 'staff',
+        lazy: lazyGuardedPage('staff', () => import('../../features/admin/StaffDirectoryPage')),
+      },
+      {
+        path: 'hr',
+        lazy: lazyGuardedPage('hr', () => import('../../features/admin/StaffHRPage')),
+      },
+      {
+        path: 'my-hr',
+        lazy: lazyGuardedPage('hr-self', () => import('../../features/admin/StaffSelfHRPage')),
+      },
+      {
+        path: 'permissions',
+        lazy: lazyGuardedPage('permissions', () => import('../../features/admin/PermissionsPage')),
+      },
+      {
+        path: 'copilot',
+        lazy: lazyGuardedPage('direction-copilot', () => import('../../features/admin/DirectionCopilotPage')),
+      },
+      {
+        path: 'intelligence',
+        lazy: lazyGuardedPage('intelligence-chat', () => import('../../features/intelligence/IntelligenceChatPage')),
+      },
+      {
         path: 'parent-portal',
         lazy: lazyGuardedPage('parent-portal', () => import('../../features/parents/ParentPortalPage')),
       },
@@ -122,6 +195,20 @@ export const routes: RouteObject[] = [
       {
         path: 'timetable',
         lazy: lazyGuardedPage('timetable', () => import('../../features/timetable/TimetablePage')),
+      },
+      {
+        path: 'custom-modules',
+        lazy: async () => {
+          const { CustomModulesPage } = await import('../../features/custom-modules/CustomModulesPage')
+          return { Component: () => guarded('custom-modules', <CustomModulesPage />) }
+        },
+      },
+      {
+        path: 'custom-modules/:moduleId',
+        lazy: async () => {
+          const { CustomModulePage } = await import('../../features/custom-modules/CustomModulesPage')
+          return { Component: () => guarded('custom-modules', <CustomModulePage />) }
+        },
       },
       { path: '*', element: <NotFoundPage /> },
     ],

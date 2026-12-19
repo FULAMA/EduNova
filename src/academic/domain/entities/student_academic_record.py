@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import Enum
 import math
+import json
 from uuid import UUID
 
 from src.academic.domain.value_objects.subject_result import SubjectResult
@@ -27,6 +28,10 @@ class StudentAcademicRecord:
     total_credits: float
     status: AcademicRecordStatus = AcademicRecordStatus.DRAFT
     version: int = 1
+    grading_scale: float = 20.0
+    policy_profile_id: UUID | None = None
+    policy_version: int | None = None
+    policy_snapshot_json: str | None = None
 
     def __post_init__(self):
         if self.tenant_id is None:
@@ -37,10 +42,14 @@ class StudentAcademicRecord:
                 "La version doit Ãªtre supÃ©rieure Ã  zÃ©ro."
             )
 
-        if not math.isfinite(self.general_average) or not 0 <= self.general_average <= 20:
-            raise ValueError(
-                "La moyenne gÃ©nÃ©rale doit Ãªtre comprise entre 0 et 20."
-            )
+        if not math.isfinite(self.grading_scale) or self.grading_scale <= 0:
+            raise ValueError("L'échelle de notation doit être positive et finie.")
+        if not math.isfinite(self.general_average) or not 0 <= self.general_average <= self.grading_scale:
+            raise ValueError("La moyenne générale doit respecter l'échelle de notation applicable.")
+        if any(result.grading_scale != self.grading_scale for result in self.subject_results):
+            raise ValueError("Les résultats doivent utiliser l'échelle de notation du dossier.")
+        if self.policy_version is not None and self.policy_version <= 0:
+            raise ValueError("La version de politique doit être positive.")
 
         if self.failed_subjects < 0:
             raise ValueError(
@@ -64,6 +73,12 @@ class StudentAcademicRecord:
             )
 
     def validate(self) -> "StudentAcademicRecord":
+        if self.policy_snapshot_json:
+            snapshot = json.loads(self.policy_snapshot_json)
+            if snapshot.get("evaluation_mode") == "COMPETENCY":
+                raise ValueError(
+                    "La validation des dossiers par compétences sera activée avec le registre de compétences."
+                )
         if self.status == AcademicRecordStatus.VALIDATED:
             raise ValueError(
                 "Le relevÃ© acadÃ©mique est dÃ©jÃ  validÃ©."
@@ -80,6 +95,10 @@ class StudentAcademicRecord:
             total_credits=self.total_credits,
             status=AcademicRecordStatus.VALIDATED,
             version=self.version + 1,
+            grading_scale=self.grading_scale,
+            policy_profile_id=self.policy_profile_id,
+            policy_version=self.policy_version,
+            policy_snapshot_json=self.policy_snapshot_json,
         )
 
     def with_subject_result(
@@ -120,6 +139,10 @@ class StudentAcademicRecord:
             total_credits=self.total_credits,
             status=self.status,
             version=self.version + 1,
+            grading_scale=self.grading_scale,
+            policy_profile_id=self.policy_profile_id,
+            policy_version=self.policy_version,
+            policy_snapshot_json=self.policy_snapshot_json,
         )
 
     @staticmethod
@@ -161,4 +184,8 @@ class StudentAcademicRecord:
             total_credits=self.total_credits,
             status=AcademicRecordStatus.DRAFT,
             version=self.version + 1,
+            grading_scale=self.grading_scale,
+            policy_profile_id=self.policy_profile_id,
+            policy_version=self.policy_version,
+            policy_snapshot_json=self.policy_snapshot_json,
         )

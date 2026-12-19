@@ -275,6 +275,7 @@ def login_user(
             email=request.email,
             password=request.password,
             tenant_id=request.tenant_id,
+            tenant_identifier=request.tenant_identifier,
         )
         result = use_case.execute(application_request)
 
@@ -301,6 +302,7 @@ def login_user(
             tenant_selection_required=result.tenant_selection_required,
             tenant_selection_token=result.tenant_selection_token,
             available_tenants=available,
+            tenant_id=result.tenant_id,
         )
 
     except ValueError as exc:
@@ -413,13 +415,29 @@ def issue_google_nonce(
 )
 def login_with_google(
     request: GoogleLoginRequest,
+    http_request: Request,
     use_case: LoginWithGoogle = Depends(get_login_with_google_use_case),
+    rate_limiter: RateLimiter = Depends(get_rate_limiter),
 ):
+    client_ip = get_client_ip(http_request)
+    ip_result = rate_limiter.check_and_record(
+        key=f"google_login:ip:{client_ip}",
+        limit=15,
+        window_seconds=60,
+    )
+    if not ip_result.allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Trop de tentatives de connexion Google. Veuillez reessayer plus tard.",
+            headers={"Retry-After": str(ip_result.retry_after)},
+        )
+
     try:
         result = use_case.execute(
             ApplicationGoogleLoginRequest(
                 id_token=request.id_token,
                 tenant_id=request.tenant_id,
+                tenant_identifier=request.tenant_identifier,
                 nonce=request.nonce,
             )
         )
@@ -431,6 +449,18 @@ def login_with_google(
             access_token=result.access_token,
             refresh_token=result.refresh_token,
             email=result.email,
+            tenant_id=result.tenant_id,
+            tenant_selection_required=result.tenant_selection_required,
+            tenant_selection_token=result.tenant_selection_token,
+            available_tenants=[
+                TenantOptionSchema(
+                    tenant_id=item.tenant_id,
+                    tenant_name=item.tenant_name,
+                    tenant_slug=item.tenant_slug,
+                    role=item.role,
+                )
+                for item in result.available_tenants
+            ],
         )
     except ValueError as exc:
         if str(exc) in {
@@ -445,10 +475,13 @@ def login_with_google(
                 detail="Authentification Google refusee.",
             ) from exc
 
-        if str(exc) == "Acces tenant refuse.":
+        if str(exc) in {
+            "Acces tenant refuse.",
+            "Aucun etablissement actif associe a ce compte.",
+        }:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=str(exc),
+                detail="Aucun établissement actif autorisé pour ce compte.",
             ) from exc
 
         if str(exc) == "Google auth non configuree.":

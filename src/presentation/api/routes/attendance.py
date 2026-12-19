@@ -21,7 +21,7 @@ from src.presentation.api.dependencies import (
     get_get_attendance_roster_use_case,
     get_record_class_attendance_use_case,
 )
-from src.presentation.api.dependencies.auth import get_current_user, get_tenant_context, require_role
+from src.presentation.api.dependencies.auth import get_active_membership_role, get_current_user, get_tenant_context, require_role
 from src.presentation.api.schemas.attendance import (
     AttendanceInput, AttendanceResponse, AttendanceRosterEntryResponse, AttendanceStatisticsResponse,
     AttendanceCorrectionInput, BulkAttendanceInput,
@@ -30,7 +30,7 @@ from src.shared.application.context.tenant_context import TenantContext
 
 
 router = APIRouter(prefix="/attendance", tags=["Attendance"])
-_admin = [Depends(require_role("ADMIN"))]
+_office = [Depends(require_role("ADMIN", "DIRECTION"))]
 
 
 @router.get("/roster", response_model=list[AttendanceRosterEntryResponse])
@@ -41,11 +41,12 @@ def attendance_roster(
     use_case: GetAttendanceRoster = Depends(get_get_attendance_roster_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
     current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
 ):
     try:
         rows = use_case.execute(
             tenant.tenant_id, academic_class_id, academic_period_id, attendance_date,
-            current_user.role, current_user.id,
+            actor_role, current_user.id,
         )
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
@@ -60,14 +61,15 @@ def record_class_attendance(
     use_case: RecordClassAttendance = Depends(get_record_class_attendance_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
     current_user: AuthenticatedUser = Depends(get_current_user),
+    actor_role: str = Depends(get_active_membership_role),
 ):
-    """Pointage collectif d'une classe — ADMIN, ou enseignant affecté à la classe (DM-043)."""
+    """Pointage collectif — ADMIN/DIRECTION, ou enseignant affecté à la classe (DM-043)."""
     try:
         results = use_case.execute(
             tenant.tenant_id, data.academic_class_id, data.academic_year_id,
             data.academic_period_id, data.attendance_date,
             tuple((entry.student_id, entry.status, entry.justified) for entry in data.entries),
-            current_user.role, current_user.id,
+            actor_role, current_user.id,
         )
     except sqlite3.IntegrityError as exc:
         raise HTTPException(
@@ -81,7 +83,7 @@ def record_class_attendance(
     return [AttendanceResponse(**result.__dict__) for result in results]
 
 
-@router.post("", response_model=AttendanceResponse, status_code=status.HTTP_201_CREATED, dependencies=_admin)
+@router.post("", response_model=AttendanceResponse, status_code=status.HTTP_201_CREATED, dependencies=_office)
 def record_attendance(
     data: AttendanceInput,
     use_case: RecordAttendance = Depends(get_record_attendance_use_case),
@@ -101,7 +103,7 @@ def record_attendance(
     return AttendanceResponse(**result.__dict__)
 
 
-@router.get("/students/{student_id}/statistics", response_model=AttendanceStatisticsResponse, dependencies=_admin)
+@router.get("/students/{student_id}/statistics", response_model=AttendanceStatisticsResponse, dependencies=_office)
 def attendance_statistics(
     student_id: UUID,
     academic_period_id: UUID = Query(...),
@@ -111,7 +113,7 @@ def attendance_statistics(
     return use_case.execute(tenant.tenant_id, student_id, academic_period_id)
 
 
-@router.get("/students/{student_id}/records", response_model=list[AttendanceResponse], dependencies=_admin)
+@router.get("/students/{student_id}/records", response_model=list[AttendanceResponse], dependencies=_office)
 def student_attendance_records(
     student_id: UUID,
     academic_period_id: UUID = Query(...),
@@ -124,7 +126,7 @@ def student_attendance_records(
     ]
 
 
-@router.put("/{attendance_id}", response_model=AttendanceResponse, dependencies=_admin)
+@router.put("/{attendance_id}", response_model=AttendanceResponse, dependencies=_office)
 def correct_attendance(
     attendance_id: UUID,
     data: AttendanceCorrectionInput,

@@ -21,7 +21,7 @@ from src.identity.application.dto.authenticated_user import AuthenticatedUser
 router = APIRouter(prefix="/student-assignments", tags=["Student Assignments"])
 
 
-@router.get("", response_model=list[StudentAssignmentResponse], dependencies=[Depends(require_role("ADMIN"))])
+@router.get("", response_model=list[StudentAssignmentResponse], dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def list_student_assignments(
     student_id: UUID = Query(...),
     use_case=Depends(get_list_student_assignments_use_case),
@@ -30,7 +30,7 @@ def list_student_assignments(
     return [StudentAssignmentResponse(**assignment.__dict__) for assignment in use_case.execute(student_id, tenant.tenant_id)]
 
 
-@router.post("", response_model=StudentAssignmentResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("", response_model=StudentAssignmentResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def create_student_assignment(
     data: StudentAssignmentInput,
     use_case: CreateStudentAssignment = Depends(get_create_student_assignment_use_case),
@@ -49,7 +49,7 @@ def create_student_assignment(
     return StudentAssignmentResponse(**assignment.__dict__)
 
 
-@router.post("/{assignment_id}/activate", response_model=StudentAssignmentResponse, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("/{assignment_id}/activate", response_model=StudentAssignmentResponse, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def activate_student_assignment(
     assignment_id: UUID,
     use_case: ChangeStudentAssignmentStatus = Depends(get_change_student_assignment_status_use_case),
@@ -69,7 +69,7 @@ def activate_student_assignment(
     return StudentAssignmentResponse(**assignment.__dict__)
 
 
-@router.post("/{assignment_id}/cancel", response_model=StudentAssignmentResponse, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("/{assignment_id}/cancel", response_model=StudentAssignmentResponse, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def cancel_student_assignment(
     assignment_id: UUID,
     use_case: ChangeStudentAssignmentStatus = Depends(get_change_student_assignment_status_use_case),
@@ -82,7 +82,7 @@ def cancel_student_assignment(
     return StudentAssignmentResponse(**assignment.__dict__)
 
 
-@router.post("/{assignment_id}/close", response_model=StudentAssignmentResponse, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("/{assignment_id}/close", response_model=StudentAssignmentResponse, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def close_student_assignment(
     assignment_id: UUID,
     use_case: ChangeStudentAssignmentStatus = Depends(get_change_student_assignment_status_use_case),
@@ -95,7 +95,7 @@ def close_student_assignment(
     return StudentAssignmentResponse(**assignment.__dict__)
 
 
-@router.post("/promote", response_model=StudentAssignmentResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("/promote", response_model=StudentAssignmentResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def promote_student(
     data: StudentPromotionInput,
     use_case=Depends(get_apply_student_promotion_use_case),
@@ -103,7 +103,10 @@ def promote_student(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ) -> StudentAssignmentResponse:
     try:
-        assignment = use_case.execute(tenant.tenant_id, data.source_assignment_id, data.deliberation_id, data.target_year_id, data.target_class_id, current_user.id)
+        assignment = use_case.execute(
+            tenant.tenant_id, data.source_assignment_id, data.annual_review_id,
+            data.target_year_id, data.target_class_id, current_user.id,
+        )
     except sqlite3.IntegrityError as exc:
         raise HTTPException(status_code=409, detail="Le passage entre en conflit avec une affectation existante.") from exc
     except ValueError as exc:

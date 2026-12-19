@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { ApiError } from '../../../../shared/api/client'
+import { PortalDocumentRequests } from '../../components/PortalDocumentRequests'
 import {
   getMyAcademicPeriods,
   getMyAcademicRecord,
@@ -244,6 +245,7 @@ export default function StudentPortalPage() {
           </>
         )}
       </section>
+      <PortalDocumentRequests audience="student" studentId={profile.student.id} />
       <section aria-labelledby="student-report-cards-title">
         <h2 id="student-report-cards-title">Bulletins officiels</h2>
         {reportCardsStatus === 'loading' && <p aria-busy="true">Chargement des bulletins...</p>}

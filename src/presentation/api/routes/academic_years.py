@@ -20,7 +20,7 @@ from src.shared.application.context.tenant_context import TenantContext
 router = APIRouter(prefix="/academic-years", tags=["Academic Years"])
 
 
-@router.get("", response_model=list[AcademicYearResponse], dependencies=[Depends(require_role("ADMIN"))])
+@router.get("", response_model=list[AcademicYearResponse], dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def list_academic_years(
     use_case: ListAcademicYears = Depends(get_list_academic_years_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
@@ -28,7 +28,7 @@ def list_academic_years(
     return [AcademicYearResponse(**year.__dict__) for year in use_case.execute(tenant.tenant_id)]
 
 
-@router.post("", response_model=AcademicYearResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("", response_model=AcademicYearResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def create_academic_year(
     data: AcademicYearInput,
     use_case: CreateAcademicYear = Depends(get_create_academic_year_use_case),
@@ -43,7 +43,7 @@ def create_academic_year(
     return AcademicYearResponse(**year.__dict__)
 
 
-@router.post("/{year_id}/activate", response_model=AcademicYearResponse, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("/{year_id}/activate", response_model=AcademicYearResponse, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def activate_academic_year(
     year_id: UUID,
     use_case: ChangeAcademicYearStatus = Depends(get_change_academic_year_status_use_case),
@@ -63,7 +63,7 @@ def activate_academic_year(
     return AcademicYearResponse(**year.__dict__)
 
 
-@router.post("/{year_id}/close", response_model=AcademicYearResponse, dependencies=[Depends(require_role("ADMIN"))])
+@router.post("/{year_id}/close", response_model=AcademicYearResponse, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def close_academic_year(
     year_id: UUID,
     use_case: ChangeAcademicYearStatus = Depends(get_change_academic_year_status_use_case),

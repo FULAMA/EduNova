@@ -3,10 +3,10 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
+from src.academic.domain.entities.academic_calendar import AcademicCalendar
 from src.academic.domain.entities.academic_class import AcademicClass
-from src.academic.domain.entities.academic_period import AcademicPeriod
+from src.academic.domain.entities.academic_period import AcademicPeriod, AcademicPeriodStatus
 from src.academic.domain.entities.academic_year import AcademicYear, AcademicYearStatus
-from src.academic.domain.entities.deliberation import Deliberation, DeliberationDecision
 from src.academic.domain.entities.student_academic_record import (
     AcademicRecordStatus,
     StudentAcademicRecord,
@@ -15,9 +15,9 @@ from src.academic.domain.entities.student_assignment import (
     StudentAssignment,
     StudentAssignmentStatus,
 )
+from src.academic.domain.value_objects.subject_result import SubjectResult
 from src.identity.domain.entities.user import User
 from src.infrastructure.security.jwt_service import JwtService
-from src.infrastructure.repositories.sqlite_deliberation_repository import SQLiteDeliberationRepository
 from src.presentation.api.app import create_app
 from src.presentation.api.container import ApplicationContainer
 from tests.support.security import TEST_JWT_SECRET
@@ -163,7 +163,7 @@ def test_assignment_close_rejects_unknown_or_other_tenant_ids():
             (str(other_student_id), str(other_tenant_id), "Grace", "Hopper", None, None, 1),
         )
         connection.execute(
-            "INSERT INTO academic_classes VALUES (?, ?, ?)",
+            "INSERT INTO academic_classes (id, tenant_id, name) VALUES (?, ?, ?)",
             (str(other_class_id), str(other_tenant_id), "Seconde"),
         )
         connection.execute(
@@ -207,11 +207,43 @@ def test_non_admin_cannot_manage_years_or_assignments():
     assert client.post("/student-assignments", json={}).status_code == 403
 
 
+def test_direction_can_manage_school_year_and_student_assignment_workflow():
+    client, container, user = client_for("DIRECTION")
+    student_id, class_id = seed_school_data(container)
+
+    year_response = client.post(
+        "/academic-years",
+        json={
+            "label": "2026-2027",
+            "start_date": "2026-09-01",
+            "end_date": "2027-07-31",
+        },
+    )
+    assert year_response.status_code == 201, year_response.text
+    year_id = year_response.json()["id"]
+    assert client.get("/academic-years").status_code == 200
+    assert client.post(f"/academic-years/{year_id}/activate").status_code == 200
+
+    draft = client.post(
+        "/student-assignments",
+        json={
+            "student_id": student_id,
+            "academic_year_id": year_id,
+            "academic_class_id": class_id,
+        },
+    )
+    assert draft.status_code == 201, draft.text
+    assert draft.json()["created_by"] == str(user.id)
+    assignment_id = draft.json()["id"]
+    assert client.post(f"/student-assignments/{assignment_id}/activate").status_code == 200
+    assert client.get("/student-assignments", params={"student_id": student_id}).status_code == 200
+
+
 def test_promotion_uses_real_route_repositories_and_is_idempotent():
     client, container, user = client_for()
     source_year_id, target_year_id = uuid4(), uuid4()
     source_class_id, target_class_id = uuid4(), uuid4()
-    student_id, period_id = uuid4(), uuid4()
+    student_id, period_id, calendar_id = uuid4(), uuid4(), uuid4()
 
     with container._database.connect() as connection:
         connection.execute(
@@ -240,38 +272,38 @@ def test_promotion_uses_real_route_repositories_and_is_idempotent():
     )
     assignment_repo.save_active(source_assignment)
 
+    container._academic_calendar_repository().save(
+        AcademicCalendar(calendar_id, TEST_TENANT_ID, "Année scolaire")
+    )
     container._academic_period_repository().save(AcademicPeriod(
         period_id, TEST_TENANT_ID, "Semestre 2", date(2026, 1, 1),
-        date(2026, 7, 31), source_year_id,
+        date(2026, 7, 31), source_year_id, AcademicPeriodStatus.CLOSED, calendar_id,
     ))
     container._student_academic_record_repository().save(StudentAcademicRecord(
         tenant_id=TEST_TENANT_ID,
         student_id=student_id,
         academic_period_id=period_id,
-        subject_results=(),
+        subject_results=(SubjectResult(uuid4(), 14, 1),),
         general_average=14,
         failed_subjects=0,
         credits_obtained=1,
         total_credits=1,
         status=AcademicRecordStatus.VALIDATED,
     ))
-    deliberation = SQLiteDeliberationRepository(container._database).save(Deliberation(
-        student_id=student_id,
-        average=14,
-        failed_subjects=0,
-        decision=DeliberationDecision.ADMITTED,
-        tenant_id=TEST_TENANT_ID,
-        academic_period_id=period_id,
-        record_version=1,
-        status="VALIDATED",
-        created_by=user.id,
-        validated_by=user.id,
-        validated_at=now,
-    ))
+    review = client.post("/annual-reviews", json={
+        "student_id": str(student_id),
+        "academic_year_id": str(source_year_id),
+        "academic_calendar_id": str(calendar_id),
+        "decision": "ADMITTED",
+        "reason": "Décision du conseil de classe",
+    })
+    assert review.status_code == 201, review.text
+    validated = client.post(f"/annual-reviews/{review.json()['id']}/validate")
+    assert validated.status_code == 200, validated.text
 
     payload = {
         "source_assignment_id": str(source_assignment.id),
-        "deliberation_id": str(deliberation.id),
+        "annual_review_id": review.json()["id"],
         "target_year_id": str(target_year_id),
         "target_class_id": str(target_class_id),
     }
@@ -302,7 +334,7 @@ def test_promotion_rejects_an_assignment_from_another_tenant():
             (str(other_year_id), str(other_tenant_id), "2026-2027", "2026-09-01", "2027-07-31", "ACTIVE"),
         )
         connection.execute(
-            "INSERT INTO academic_classes VALUES (?, ?, ?)",
+            "INSERT INTO academic_classes (id, tenant_id, name) VALUES (?, ?, ?)",
             (str(other_class_id), str(other_tenant_id), "Autre classe"),
         )
         other_assignment_id = uuid4()

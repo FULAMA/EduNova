@@ -1,9 +1,12 @@
 import { apiRequest } from '../../../shared/api/client'
+import { clearAllOfflineAttendance } from '../../attendance/offline-attendance-queue'
 import {
   clearSession,
   getSession,
   saveSession,
   SESSION_EXPIRED_EVENT,
+  saveCachedUser,
+  getCachedUser,
 } from './auth.storage'
 
 export {
@@ -11,6 +14,8 @@ export {
   getSession,
   saveSession,
   SESSION_EXPIRED_EVENT,
+  saveCachedUser,
+  getCachedUser,
 }
 export type { AuthSession } from './auth.storage'
 
@@ -47,6 +52,7 @@ export type LoginRequest = {
   email: string
   password: string
   tenant_id?: string
+  tenant_identifier?: string
 }
 
 export type LoginResponse = {
@@ -56,6 +62,7 @@ export type LoginResponse = {
   access_token: string | null
   refresh_token: string | null
   email?: string | null
+  tenant_id?: string | null
   tenant_selection_required?: boolean
   tenant_selection_token?: string | null
   available_tenants?: TenantOption[]
@@ -112,14 +119,14 @@ export async function verifyLoginTwoFactor(
 
 export async function loginWithGoogle(
   idToken: string,
-  tenantId: string,
+  tenantId: string | undefined,
   nonce: string,
 ): Promise<GoogleLoginResponse> {
   return apiRequest<GoogleLoginResponse>('/auth/google', {
     method: 'POST',
     body: JSON.stringify({
       id_token: idToken,
-      tenant_id: tenantId,
+      tenant_identifier: tenantId || undefined,
       nonce,
     }),
   })
@@ -179,6 +186,7 @@ export async function logout(): Promise<void> {
     }
   }
   clearSession()
+  await clearAllOfflineAttendance().catch(() => undefined)
 }
 
 export async function registerEstablishment(

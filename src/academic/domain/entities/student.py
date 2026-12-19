@@ -3,6 +3,8 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
+from src.academic.domain.entities.student_personal_details import StudentPersonalDetails
+
 from src.shared.domain.lifecycle import (
     LifecycleAuditEvent,
     create_lifecycle_event,
@@ -32,6 +34,7 @@ class Student:
         compare=False,
         repr=False,
     )
+    personal_details: StudentPersonalDetails = field(default_factory=StudentPersonalDetails)
 
     def __post_init__(self):
         if self.status is None:

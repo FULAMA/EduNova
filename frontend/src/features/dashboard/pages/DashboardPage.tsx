@@ -1,6 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-
 import { ApiError } from '../../../shared/api/client'
 import { formatMoney } from '../../../shared/utils/format'
 import {
@@ -10,6 +8,9 @@ import {
   type AuthenticatedUser,
 } from '../../auth/services/auth.service'
 import { GoogleLoginButton } from '../../auth/components/GoogleLoginButton'
+import { useSchoolBranding } from '../../setup/school-branding'
+import { DashboardAttention } from '../components/DashboardAttention'
+import { ClassSituationExplorer } from '../components/ClassSituationExplorer'
 import { DashboardHeader } from '../components/DashboardHeader/DashboardHeader'
 import { QuickActions } from '../components/QuickActions/QuickActions'
 import { StatCard } from '../components/StatCard/StatCard'
@@ -34,6 +35,7 @@ function roleLabel(role: string): string {
 }
 
 function DashboardPage() {
+  const { branding } = useSchoolBranding()
   const session = getSession()
   const hasSession = session !== null
 
@@ -105,6 +107,7 @@ function DashboardPage() {
       })
       .catch((reason: unknown) => {
         if (!active) return
+        setDashboardData(null)
         setMetricsStatus('error')
         if (reason instanceof ApiError && reason.status === 401) {
           setMetricsError('Session expirée lors du chargement des indicateurs.')
@@ -149,7 +152,15 @@ function DashboardPage() {
     }
   }
 
+  function retryMetrics() {
+    setDashboardData(null)
+    setMetricsStatus('loading')
+    setMetricsError(null)
+    setRequestVersion((v) => v + 1)
+  }
+
   function retryAll() {
+    setDashboardData(null)
     setIsLoadingUser(true)
     setMetricsStatus('loading')
     setMetricsError(null)
@@ -158,48 +169,72 @@ function DashboardPage() {
 
   // Build stat cards from real direction dashboard contract
   const cards: DashboardMetric[] = []
+  const academicAvailable = dashboardData?.academic_available !== false
+  const financeAvailable = dashboardData?.finance_available !== false
 
-  if (dashboardData) {
+  if (dashboardData && academicAvailable && dashboardData.active_students !== null) {
     cards.push({
+      icon: 'students',
       label: 'Élèves actifs',
       value: String(dashboardData.active_students),
       description: `${dashboardData.active_students} élève${dashboardData.active_students > 1 ? 's' : ''} actif${dashboardData.active_students > 1 ? 's' : ''} dans l’établissement`,
     })
 
     cards.push({
+      icon: 'classes',
       label: 'Classes avec effectifs',
       value: String(dashboardData.headcount_by_class.length),
       description: `${dashboardData.headcount_by_class.length} classe${dashboardData.headcount_by_class.length > 1 ? 's' : ''} avec affectations actives`,
     })
 
+  }
+
+  if (dashboardData && financeAvailable) {
     // Recovery rates per currency (USD & CDF separated per Decision 19 & 23)
     for (const rate of dashboardData.recovery_rates) {
       const remaining = dashboardData.remaining_amounts.find((r) => r.currency === rate.currency)
       const formattedRemaining = remaining ? formatMoney(String(remaining.amount), rate.currency) : ''
       cards.push({
+        icon: 'finance',
         label: `Recouvrement (${rate.currency})`,
         value: rate.rate_percent !== null ? `${rate.rate_percent} %` : '—',
-        description: remaining ? `Solde restant : ${formattedRemaining}` : 'Aucune obligation',
+        description: `Solde restant : ${formattedRemaining || formatMoney('0', rate.currency)}`,
       })
     }
 
     // If no recovery rates exist yet, show a default monetary indicator
     if (dashboardData.recovery_rates.length === 0) {
       cards.push({
+        icon: 'finance',
         label: 'Situation financière',
-        value: 'À jour',
-        description: 'Aucun frais ouvert enregistré pour le moment',
+        value: '—',
+        description: 'Aucun frais enregistré pour le moment',
       })
     }
   }
 
-  const isDirection = user?.role === 'DIRECTION'
+  const coverage = dashboardData && dashboardData.active_students !== null &&
+    dashboardData.insights?.unassigned_students != null
+    ? {
+      assigned: dashboardData.active_students - dashboardData.insights.unassigned_students,
+      total: dashboardData.active_students,
+    }
+    : null
+  const headerState = metricsStatus === 'loading' ? 'loading' : metricsStatus === 'error' ? 'error'
+    : !academicAvailable || !financeAvailable || !dashboardData?.insights ||
+      dashboardData.insights.overdue_charges === null || dashboardData.insights.unassigned_students === null
+      ? 'partial' : 'complete'
 
   return (
     <section className="dashboard-page">
       <DashboardHeader
         title="Tableau de bord de pilotage"
-        description="Indicateurs de gestion et pilotage opérationnel de votre établissement scolaire."
+        description="Suivez les effectifs, les finances et les points qui demandent votre attention."
+        branding={branding}
+        academicYear={dashboardData?.academic_year_label}
+        asOfDate={dashboardData?.insights?.as_of_date}
+        coverage={coverage}
+        state={headerState}
       />
 
       {effectiveLoading ? (
@@ -220,8 +255,6 @@ function DashboardPage() {
         </div>
       ) : user ? (
         <>
-          <QuickActions role={user.role} />
-
           {/* Business KPI Metrics Grid */}
           <section className="dashboard-page__section" aria-labelledby="dashboard-metrics-title">
             <h2 id="dashboard-metrics-title" className="dashboard-page__section-title">
@@ -233,8 +266,16 @@ function DashboardPage() {
               error={metricsError}
               loadingLabel="Chargement des indicateurs réels de l’établissement…"
               errorTitle="Indicateurs indisponibles"
-              onRetry={retryAll}
+              onRetry={retryMetrics}
             >
+              {dashboardData && (!academicAvailable || !financeAvailable) && (
+                <div className="dashboard-page__source-notice" role="status">
+                  <strong>Sources temporairement indisponibles</strong>
+                  {!academicAvailable && <p>Scolarité indisponible. Les effectifs ne peuvent pas être affichés.</p>}
+                  {!financeAvailable && <p>Finances indisponibles. Les montants ne peuvent pas être affichés.</p>}
+                  <button type="button" className="dashboard-page__retry" onClick={retryMetrics}>Réessayer</button>
+                </div>
+              )}
               <div className="dashboard-page__metrics" data-testid="dashboard-metrics-grid">
                 {cards.map((metric) => (
                   <StatCard key={metric.label} metric={metric} />
@@ -243,9 +284,15 @@ function DashboardPage() {
             </DashboardResourceState>
           </section>
 
+          {dashboardData && <DashboardAttention data={dashboardData} role={user.role} />}
+          {dashboardData && <ClassSituationExplorer data={dashboardData} role={user.role} />}
+          <QuickActions role={user.role} />
+
           {/* Detailed breakdowns: Headcounts and Financials by Class */}
           {dashboardData ? (
-            <section className="dashboard-page__grid-2" aria-label="Détails opérationnels">
+            <details className="dashboard-page__details">
+              <summary>Tableaux détaillés par classe</summary>
+              <section className="dashboard-page__grid-2" aria-label="Détails opérationnels">
               {/* Class Headcounts */}
               <div className="dashboard-page__panel">
                 <div className="dashboard-page__panel-header">
@@ -256,7 +303,9 @@ function DashboardPage() {
                     </span>
                   ) : null}
                 </div>
-                {dashboardData.headcount_by_class.length === 0 ? (
+                {!academicAvailable ? (
+                  <p className="dashboard-page__empty-state">Les effectifs sont temporairement indisponibles.</p>
+                ) : dashboardData.headcount_by_class.length === 0 ? (
                   <p className="dashboard-page__empty-state">
                     Aucune classe avec élèves actifs pour le moment.
                   </p>
@@ -288,11 +337,16 @@ function DashboardPage() {
                   <h3 className="dashboard-page__panel-title">Situation financière par classe</h3>
                   {dashboardData.financial_by_class.length > 0 ? (
                     <span className="dashboard-page__panel-count">
-                      {dashboardData.financial_by_class.length} classe{dashboardData.financial_by_class.length > 1 ? 's' : ''}
+                      {dashboardData.financial_by_class.length} groupe{dashboardData.financial_by_class.length > 1 ? 's' : ''}
                     </span>
                   ) : null}
                 </div>
-                {dashboardData.financial_by_class.length === 0 ? (
+                <p>Les montants couvrent les frais enregistrés, toutes dates confondues. Le regroupement utilise la classe de l’année de référence.</p>
+                {!financeAvailable ? (
+                  <p className="dashboard-page__empty-state">Les données financières sont temporairement indisponibles.</p>
+                ) : !academicAvailable ? (
+                  <p className="dashboard-page__empty-state">Le regroupement par classe est indisponible tant que les données scolaires sont indisponibles.</p>
+                ) : dashboardData.financial_by_class.length === 0 ? (
                   <p className="dashboard-page__empty-state">
                     Aucune obligation financière enregistrée par classe.
                   </p>
@@ -309,7 +363,7 @@ function DashboardPage() {
                       </thead>
                       <tbody>
                         {dashboardData.financial_by_class.map((item) => (
-                          <tr key={item.class_id}>
+                          <tr key={item.class_id ?? 'unassigned'}>
                             <td className="dashboard-page__table-primary">{item.class_name}</td>
                             <td>
                               {item.expected.length > 0
@@ -333,91 +387,13 @@ function DashboardPage() {
                   </div>
                 )}
               </div>
-            </section>
+              </section>
+            </details>
           ) : null}
 
-          {/* Quick Access Navigation strictly tailored by role */}
-          <section className="dashboard-page__section" aria-labelledby="dashboard-quicklinks-title">
-            <h2 id="dashboard-quicklinks-title" className="dashboard-page__section-title">
-              Accès rapides aux modules
-            </h2>
-            <div className="dashboard-page__quick-links">
-              {/* Common modules for DIRECTION and ADMIN */}
-              <Link to="/app/students" className="quick-link-card">
-                <div className="quick-link-card__top">
-                  <span className="quick-link-card__badge">Scolarité</span>
-                  <span className="quick-link-card__arrow" aria-hidden="true">→</span>
-                </div>
-                <strong className="quick-link-card__title">Élèves & Dossiers</strong>
-                <p className="quick-link-card__desc">
-                  Consulter les élèves, fiches individuelles et parcours scolaires.
-                </p>
-              </Link>
-
-              <Link to="/app/classes" className="quick-link-card">
-                <div className="quick-link-card__top">
-                  <span className="quick-link-card__badge">Structure</span>
-                  <span className="quick-link-card__arrow" aria-hidden="true">→</span>
-                </div>
-                <strong className="quick-link-card__title">Classes & Effectifs</strong>
-                <p className="quick-link-card__desc">
-                  Consulter les classes et effectifs de votre établissement.
-                </p>
-              </Link>
-
-              <Link to="/app/finance" className="quick-link-card">
-                <div className="quick-link-card__top">
-                  <span className="quick-link-card__badge">Finances</span>
-                  <span className="quick-link-card__arrow" aria-hidden="true">→</span>
-                </div>
-                <strong className="quick-link-card__title">Situation financière</strong>
-                <p className="quick-link-card__desc">
-                  Consulter les frais, paiements, arriérés et reçus de caisse.
-                </p>
-              </Link>
-
-              {/* ADMIN exclusive modules */}
-              {!isDirection && (
-                <>
-                  <Link to="/app/enrollments" className="quick-link-card">
-                    <div className="quick-link-card__top">
-                      <span className="quick-link-card__badge">Inscriptions</span>
-                      <span className="quick-link-card__arrow" aria-hidden="true">→</span>
-                    </div>
-                    <strong className="quick-link-card__title">Années & Affectations</strong>
-                    <p className="quick-link-card__desc">
-                      Activer une année scolaire et gérer les inscriptions.
-                    </p>
-                  </Link>
-
-                  <Link to="/app/academic-catalogues" className="quick-link-card">
-                    <div className="quick-link-card__top">
-                      <span className="quick-link-card__badge">Pédagogie</span>
-                      <span className="quick-link-card__arrow" aria-hidden="true">→</span>
-                    </div>
-                    <strong className="quick-link-card__title">Catalogues & Périodes</strong>
-                    <p className="quick-link-card__desc">
-                      Gérer les matières et périodes académiques de l’établissement.
-                    </p>
-                  </Link>
-
-                  <Link to="/app/attendance" className="quick-link-card">
-                    <div className="quick-link-card__top">
-                      <span className="quick-link-card__badge">Suivi scolaire</span>
-                      <span className="quick-link-card__arrow" aria-hidden="true">→</span>
-                    </div>
-                    <strong className="quick-link-card__title">Présences & Risque</strong>
-                    <p className="quick-link-card__desc">
-                      Enregistrer les présences et évaluer le risque académique.
-                    </p>
-                  </Link>
-                </>
-              )}
-            </div>
-          </section>
-
-          {/* User Session and Security Account Block */}
-          <section className="dashboard-page__account" aria-labelledby="dashboard-account-title">
+          <details className="dashboard-page__account-settings">
+            <summary>Compte et sécurité</summary>
+            <section className="dashboard-page__account" aria-labelledby="dashboard-account-title">
             <div className="dashboard-page__account-summary">
               <div className="dashboard-page__account-identity">
                 <p className="dashboard-page__eyebrow">Session active</p>
@@ -477,7 +453,8 @@ function DashboardPage() {
                 ) : null}
               </div>
             </div>
-          </section>
+            </section>
+          </details>
         </>
       ) : null}
     </section>

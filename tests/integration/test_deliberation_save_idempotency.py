@@ -16,7 +16,7 @@ from uuid import uuid4
 import pytest
 
 from src.academic.domain.entities.academic_period import AcademicPeriod
-from src.academic.domain.entities.deliberation import Deliberation, DeliberationDecision
+from src.academic.domain.entities.deliberation import Deliberation, DeliberationDecision, DeliberationScope
 from src.infrastructure.repositories.sqlite_deliberation_repository import (
     _SAVE_MAX_ATTEMPTS,
     SQLiteDeliberationRepository,
@@ -262,3 +262,20 @@ def test_busy_timeout_pragma_is_configured(container):
         finally:
             if database._database_path != ":memory:":
                 connection.close()
+
+
+def test_same_record_version_cannot_be_reused_for_a_different_deliberation_scope(container):
+    repository = SQLiteDeliberationRepository(container._database)
+    student_id, period_id = seed_student_and_period(container)
+    repository.save(make_deliberation(
+        student_id=student_id, period_id=period_id, record_version=3,
+        scope=DeliberationScope.PERIOD,
+    ))
+
+    with pytest.raises(ValueError, match="portée différente"):
+        repository.save(make_deliberation(
+            student_id=student_id, period_id=period_id, record_version=3,
+            scope=DeliberationScope.ANNUAL,
+        ))
+
+    assert count_rows(container) == 1

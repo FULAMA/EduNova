@@ -4,6 +4,9 @@ from collections.abc import Callable
 from uuid import uuid4
 
 
+MAX_TENANT_SLUG_LENGTH = 80
+
+
 class TenantSlugService:
     """Domain service responsible for tenant slug normalization and collision handling.
 
@@ -47,17 +50,20 @@ class TenantSlugService:
         If a collision occurs, appends an incrementing counter (-2, -3...) or a
         short random suffix if the attempt threshold is reached.
         """
-        base_slug = cls.normalize_slug(name)
+        base_slug = cls.normalize_slug(name)[:MAX_TENANT_SLUG_LENGTH].rstrip("-")
+        if len(base_slug) < 2:
+            base_slug += "-etablissement"
 
         if not is_slug_taken(base_slug):
             return base_slug
 
         # Progressive numeric suffix: e.g. 'cs-malula-2', 'cs-malula-3'
         for counter in range(2, max_attempts + 2):
-            candidate = f"{base_slug}-{counter}"
+            suffix = f"-{counter}"
+            candidate = base_slug[:MAX_TENANT_SLUG_LENGTH - len(suffix)].rstrip("-") + suffix
             if not is_slug_taken(candidate):
                 return candidate
 
         # Ultimate fallback with short hex suffix if all sequential attempts collided
         hex_suffix = uuid4().hex[:6]
-        return f"{base_slug[:40]}-{hex_suffix}"
+        return f"{base_slug[:40].rstrip('-')}-{hex_suffix}"

@@ -60,6 +60,16 @@ def test_student_portal_resolves_linked_account_without_client_student_id() -> N
         uuid4(), TEST_TENANT_ID, student_id, year_id, class_id, None,
         StudentAssignmentStatus.ACTIVE, admin.id, now, now,
     ))
+    with container._database.connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO enrollments (
+                id, tenant_id, student_id, academic_year_id, academic_class_id,
+                enrollment_date, end_date, status
+            ) VALUES (?, ?, ?, ?, ?, '2026-09-01', NULL, 'ACTIVE')
+            """,
+            (str(uuid4()), str(TEST_TENANT_ID), str(student_id), str(year_id), str(class_id)),
+        )
 
     link = admin_client.post("/student-links", json={
         "user_id": str(student_user.id),
@@ -137,6 +147,16 @@ def test_student_portal_reads_only_the_linked_student_academic_record() -> None:
     container._academic_class_repository().save(AcademicClass(
         class_id, TEST_TENANT_ID, "Classe presence",
     ))
+    with container._database.connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO enrollments (
+                id, tenant_id, student_id, academic_year_id, academic_class_id,
+                enrollment_date, end_date, status
+            ) VALUES (?, ?, ?, ?, ?, '2026-09-01', NULL, 'ACTIVE')
+            """,
+            (str(uuid4()), str(TEST_TENANT_ID), str(student_id), str(year_id), str(class_id)),
+        )
     container._student_academic_record_repository().save(StudentAcademicRecord(
         tenant_id=TEST_TENANT_ID,
         student_id=student_id,
@@ -226,6 +246,20 @@ def test_student_portal_cannot_read_another_tenant_or_client_selected_student() 
         uuid4(), tenant_b, student_id_b, year_b, class_b, None,
         StudentAssignmentStatus.ACTIVE, admin_b.id, now, now,
     ))
+    with container._database.connect() as connection:
+        for tenant_id, student_id, year_id, class_id in (
+            (tenant_a, student_id_a, year_a, class_a),
+            (tenant_b, student_id_b, year_b, class_b),
+        ):
+            connection.execute(
+                """
+                INSERT INTO enrollments (
+                    id, tenant_id, student_id, academic_year_id, academic_class_id,
+                    enrollment_date, end_date, status
+                ) VALUES (?, ?, ?, ?, ?, '2026-09-01', NULL, 'ACTIVE')
+                """,
+                (str(uuid4()), str(tenant_id), str(student_id), str(year_id), str(class_id)),
+            )
     container._student_academic_record_repository().save(StudentAcademicRecord(
         tenant_id=tenant_b, student_id=student_id_b, academic_period_id=period_b,
         subject_results=(), general_average=17.5, failed_subjects=0,

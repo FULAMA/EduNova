@@ -1,12 +1,13 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.presentation.api.dependencies import (
     get_assign_membership_role_use_case,
     get_change_membership_status_use_case,
     get_list_tenant_memberships_use_case,
+    get_membership_repository,
 )
 from src.presentation.api.dependencies.auth import (
     get_active_membership_role,
@@ -19,7 +20,9 @@ from src.presentation.api.schemas.membership import (
     MembershipResponse,
     MembershipRoleChangeRequest,
 )
+from src.presentation.api.schemas.staff import StaffMemberResponse
 from src.shared.application.context.tenant_context import TenantContext
+from src.tenancy.application.interfaces.membership_repository import MembershipRepository
 from src.tenancy.application.use_cases.manage_membership_lifecycle import (
     AssignMembershipRole,
     ChangeMembershipStatus,
@@ -185,5 +188,33 @@ def assign_membership_role(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get(
+    "/staff",
+    response_model=list[StaffMemberResponse],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def list_staff_directory(
+    role: str | None = Query(default=None),
+    membership_status: str | None = Query(default=None, alias="status"),
+    search: str | None = Query(default=None, max_length=120),
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    repository: MembershipRepository = Depends(get_membership_repository),
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> list[StaffMemberResponse]:
+    try:
+        rows = repository.list_staff_by_tenant(
+            tenant.tenant_id,
+            role=role,
+            status=membership_status,
+            search=search,
+            limit=limit,
+            offset=offset,
+        )
+        return [StaffMemberResponse(**row) for row in rows]
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

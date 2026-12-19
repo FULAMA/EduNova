@@ -17,6 +17,12 @@ class DeliberationDecision(str, Enum):
     FAILED = "FAILED"
 
 
+class DeliberationScope(str, Enum):
+    PERIOD = "PERIOD"
+    SEMESTER = "SEMESTER"
+    ANNUAL = "ANNUAL"
+
+
 class DeliberationStatus(str, Enum):
     PREPARED = "PREPARED"
     VALIDATED = "VALIDATED"
@@ -45,6 +51,11 @@ class Deliberation:
     rejection_reason: str | None = None
     report_card_id: UUID | None = None
     previous_version_id: UUID | None = None
+    grading_scale: float = 20.0
+    policy_profile_id: UUID | None = None
+    policy_version: int | None = None
+    policy_snapshot_json: str | None = None
+    scope: DeliberationScope = DeliberationScope.PERIOD
     lifecycle_event: LifecycleAuditEvent | None = field(
         default=None,
         compare=False,
@@ -52,6 +63,13 @@ class Deliberation:
     )
 
     def __post_init__(self):
+        if isinstance(self.scope, str):
+            try:
+                object.__setattr__(self, "scope", DeliberationScope(self.scope))
+            except ValueError as exc:
+                raise ValueError("La portée de la délibération est invalide.") from exc
+        if not isinstance(self.scope, DeliberationScope):
+            raise TypeError("La portée de la délibération est invalide.")
         if isinstance(self.status, str):
             try:
                 object.__setattr__(
@@ -61,7 +79,9 @@ class Deliberation:
                 )
             except ValueError as exc:
                 raise ValueError("Le statut de la deliberation est invalide.") from exc
-        if not math.isfinite(self.average) or self.average < 0:
+        if not math.isfinite(self.grading_scale) or self.grading_scale <= 0:
+            raise ValueError("L'échelle de notation de la délibération est invalide.")
+        if not math.isfinite(self.average) or not 0 <= self.average <= self.grading_scale:
             raise ValueError(
                 "La moyenne de délibération ne peut pas être négative."
             )
@@ -74,6 +94,8 @@ class Deliberation:
             raise TypeError("Le tenant de la deliberation doit etre un UUID.")
         if self.academic_period_id is not None and not isinstance(self.academic_period_id, UUID):
             raise TypeError("La periode de la deliberation doit etre un UUID.")
+        if self.policy_version is not None and self.policy_version <= 0:
+            raise ValueError("La version de politique de la délibération est invalide.")
         if self.record_version is not None and self.record_version <= 0:
             raise ValueError("La version du dossier doit etre superieure a zero.")
         if self.version <= 0:

@@ -114,4 +114,32 @@ describe('FinancePage', () => {
 
     expect(correctPayment).toHaveBeenCalledWith('p1', 'Erreur de saisie')
   })
+
+  it('offers partially paid charges and excludes settled ones', async () => {
+    vi.mocked(getBillingSummary).mockResolvedValue({
+      charges: [
+        { id: 'partial', student_id: 's1', description: 'Frais partiel', amount: '100.10', currency: 'USD', due_date: null, status: 'PARTIALLY_PAID' },
+        { id: 'settled', student_id: 's1', description: 'Frais payé', amount: '10.00', currency: 'USD', due_date: null, status: 'SETTLED' },
+      ],
+      payments: [{ id: 'p', charge_id: 'partial', student_id: 's1', amount: '40.05', currency: 'USD',
+        status: 'CONFIRMED', recorded_at: '2026-10-20T12:00:00Z', receipt_number: 'R', receipt_status: 'ISSUED' }],
+    })
+    await renderWithStudent()
+    const form = host.querySelector('form[aria-label="Enregistrer un paiement"]') as HTMLFormElement
+    const select = form.querySelector('select') as HTMLSelectElement
+    expect([...select.options].map((o) => o.value)).toEqual(['', 'partial'])
+    setValue(select, 'partial')
+    expect((form.querySelector('input') as HTMLInputElement).value).toBe('60.05')
+    expect(host.textContent).toContain('Partiellement payé')
+  })
+
+  it('shows a retry instead of an empty balance when loading fails', async () => {
+    vi.mocked(getBillingSummary).mockRejectedValueOnce(new Error('indisponible'))
+    await renderWithStudent()
+    expect(host.querySelector('form[aria-label="Enregistrer un paiement"]')).toBeNull()
+    expect(host.textContent).toContain('Réessayer')
+    await act(async () => { button('Réessayer')?.click() })
+    await flush()
+    expect(host.querySelector('form[aria-label="Enregistrer un paiement"]')).not.toBeNull()
+  })
 })

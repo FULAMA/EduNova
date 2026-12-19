@@ -143,6 +143,58 @@ class SQLiteMembershipRepository(MembershipRepository):
             ).fetchall()
         return [self._to_entity(row) for row in rows]
 
+    def list_staff_by_tenant(
+        self,
+        tenant_id: UUID,
+        *,
+        role: str | None = None,
+        status: str | None = None,
+        search: str | None = None,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[dict]:
+        staff_roles = ("ADMIN", "DIRECTION", "PROF", "ACCOUNTANT", "CASHIER")
+        if role is not None and role not in staff_roles:
+            raise ValueError("Filtre de rôle invalide.")
+        if status is not None and status not in {
+            "PENDING", "ACTIVE", "SUSPENDED", "REVOKED"
+        }:
+            raise ValueError("Filtre de statut invalide.")
+        if not 1 <= limit <= 100 or offset < 0:
+            raise ValueError("Paramètres de pagination invalides.")
+
+        query = """
+            SELECT
+                m.id AS membership_id,
+                m.user_id,
+                m.tenant_id,
+                m.role,
+                m.lifecycle_status AS membership_status,
+                u.email,
+                u.lifecycle_status AS account_status,
+                u.is_active AS account_active,
+                u.two_factor_enabled
+            FROM memberships m
+            JOIN users u ON u.id = m.user_id
+            WHERE m.tenant_id = ?
+              AND m.role IN ('ADMIN', 'DIRECTION', 'PROF', 'ACCOUNTANT', 'CASHIER')
+        """
+        params: list[object] = [str(tenant_id)]
+        if role:
+            query += " AND m.role = ?"
+            params.append(role)
+        if status:
+            query += " AND m.lifecycle_status = ?"
+            params.append(status)
+        if search and search.strip():
+            query += " AND LOWER(u.email) LIKE ?"
+            params.append(f"%{search.strip().lower()}%")
+        query += " ORDER BY CASE m.role WHEN 'ADMIN' THEN 0 WHEN 'DIRECTION' THEN 1 WHEN 'PROF' THEN 2 WHEN 'ACCOUNTANT' THEN 3 ELSE 4 END, LOWER(u.email) LIMIT ? OFFSET ?"
+        params.extend((limit, offset))
+        with self._database.connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [dict(row) for row in rows]
+
     @staticmethod
     def _to_entity(row) -> Membership:
         status = MembershipStatus(row["lifecycle_status"])

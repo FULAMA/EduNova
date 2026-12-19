@@ -123,6 +123,7 @@ class SelectTenantContext:
                 access_token=None,
                 refresh_token=None,
                 email=user.email,
+                tenant_id=tenant_id,
             )
 
         # Issue standard session tokens
@@ -144,4 +145,5 @@ class SelectTenantContext:
             access_token=access_token,
             refresh_token=refresh_token,
             email=user.email,
+            tenant_id=tenant_id,
         )

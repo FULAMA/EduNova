@@ -1,11 +1,15 @@
+import { Icon } from '../../../../shared/components/Icon'
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 
 import { ApiError } from '../../../../shared/api/client'
+import { useCurrentUser } from '../../../auth/components/useCurrentUser'
+import { canManageStudents } from '../../../auth/permissions'
 import {
   getStudent,
+  updateStudent,
   getStudentAcademicRecord,
   listEligibleStudentPeriods,
   listEligibleStudentSubjects,
@@ -13,13 +17,21 @@ import {
   addStudentSubjectResult,
   validateStudentAcademicRecord,
   correctStudentAcademicRecord,
-  getStudentDeliberation,
+  prepareStudentDeliberation,
   validateStudentDeliberation,
   getStudentAcademicHistory,
 } from '../../services/student.service'
 import type { AcademicPeriod, AcademicRecord, AcademicRecordHistory, Deliberation, EligibleSubject } from '../../types/student-detail.types'
 import type { Student } from '../../types/student.types'
+import { studentStatusLabel as getStudentStatusLabel } from '../../student-presentation'
+import { LinkedModulePanel } from '../../../custom-modules/LinkedModulePanel'
 import { StudentAccountPanel } from '../../components/StudentAccountPanel'
+import { StudentGuardiansPanel } from '../../components/StudentGuardiansPanel'
+import { StudentPersonalFields, StudentPersonalDetailsView } from '../../components/StudentPersonalFields'
+import { personalDetailsDraft } from '../../types/student-personal-details'
+import { StudentDocumentsPanel } from '../../components/StudentDocumentsPanel'
+import { OfficialSchoolDocumentsPanel } from '../../components/OfficialSchoolDocumentsPanel'
+import { SchoolDocumentRequestsPanel } from '../../components/SchoolDocumentRequestsPanel'
 import { StudentRiskAIDiagnosisPanel } from '../../../ai/components/StudentRiskAIDiagnosisPanel'
 
 import './StudentDetailPage.css'
@@ -45,9 +57,16 @@ function formatAverage(value: number): string {
 
 function StudentDetailPage() {
   const { studentId = '' } = useParams<{ studentId: string }>()
+  const currentUser = useCurrentUser()
+  const canEditProfile = canManageStudents(currentUser.role)
   const [student, setStudent] = useState<Student>()
   const [completedStudentId, setCompletedStudentId] = useState<string | null>(null)
   const [studentError, setStudentError] = useState<string | null>(null)
+  const [editingProfile, setEditingProfile] = useState(false)
+  const [profileDraft, setProfileDraft] = useState({ firstName: '', lastName: '', email: '', phone: '', studentNumber: '', personalDetails: personalDetailsDraft() })
+  const [profileError, setProfileError] = useState<string | null>(null)
+  const [profileNotice, setProfileNotice] = useState<string | null>(null)
+  const [savingProfile, setSavingProfile] = useState(false)
   const [periods, setPeriods] = useState<AcademicPeriod[]>([])
   const [periodsCompleted, setPeriodsCompleted] = useState(false)
   const [periodError, setPeriodError] = useState<string | null>(null)
@@ -128,7 +147,7 @@ function StudentDetailPage() {
         setHistory([])
         setRecordCompletedPeriod(selectedPeriod)
         if (result.status === 'VALIDATED') {
-          void getStudentDeliberation(studentId, selectedPeriod)
+          void prepareStudentDeliberation(studentId, selectedPeriod)
             .then((decision) => {
               if (!isCurrent()) return
               setDeliberation(decision.record_version === result.version ? decision : undefined)
@@ -177,7 +196,7 @@ function StudentDetailPage() {
     if (updatedRecord.status !== 'VALIDATED') return
 
     const [deliberationResult, historyResult] = await Promise.allSettled([
-      getStudentDeliberation(studentId, updatedRecord.academic_period_id),
+      prepareStudentDeliberation(studentId, updatedRecord.academic_period_id),
       getStudentAcademicHistory(studentId, updatedRecord.academic_period_id),
     ])
 
@@ -230,6 +249,43 @@ function StudentDetailPage() {
     .map((result) => `${result.subject} : ${formatAverage(result.average)} sur 20`)
     .join('; ')
   const remainingSubjects = subjects.filter((subject) => !record?.subject_results.some((result) => result.subject_id === subject.id))
+
+  const startProfileEdit = () => {
+    if (!student) return
+    setProfileDraft({
+      firstName: student.firstName,
+      lastName: student.lastName,
+      email: student.email ?? '',
+      phone: student.phone ?? '',
+      studentNumber: student.studentNumber ?? '',
+      personalDetails: personalDetailsDraft(student.personalDetails),
+    })
+    setProfileError(null)
+    setProfileNotice(null)
+    setEditingProfile(true)
+  }
+
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!student || savingProfile) return
+    setSavingProfile(true)
+    setProfileError(null)
+    setProfileNotice(null)
+    try {
+      const updated = await updateStudent(student.id, profileDraft)
+      setStudent(updated)
+      setEditingProfile(false)
+      setProfileNotice('Les informations administratives ont été enregistrées.')
+    } catch (reason: unknown) {
+      setProfileError(reason instanceof ApiError && reason.status === 409
+        ? 'Ce matricule est déjà attribué à un autre élève de cet établissement.'
+        : reason instanceof ApiError && reason.status === 403
+          ? 'Votre rôle ne permet pas de modifier ce dossier.'
+          : 'Impossible d’enregistrer les informations. Vérifiez les champs et réessayez.')
+    } finally {
+      setSavingProfile(false)
+    }
+  }
 
   const retry = () => {
     setStudent(undefined)
@@ -368,7 +424,7 @@ function StudentDetailPage() {
   if (isStudentLoading) {
     return (
       <section className="student-detail-page" aria-busy="true">
-        <Link to="/app/students" className="student-detail-page__back-link">← Retour aux élèves</Link>
+        <Link to="/app/students" className="student-detail-page__back-link"><Icon name="arrow-left" size={16} /> Retour aux élèves</Link>
         <div className="student-detail-page__card" role="status"><p>Chargement de la fiche élève…</p></div>
       </section>
     )
@@ -377,7 +433,7 @@ function StudentDetailPage() {
   if (studentError || !student) {
     return (
       <section className="student-detail-page">
-        <Link to="/app/students" className="student-detail-page__back-link">← Retour aux élèves</Link>
+        <Link to="/app/students" className="student-detail-page__back-link"><Icon name="arrow-left" size={16} /> Retour aux élèves</Link>
         <div className="student-detail-page__card" role="alert">
           <h1 className="student-detail-page__title">Fiche indisponible</h1>
           <p className="student-detail-page__description">{studentError ?? 'Aucun élève ne correspond à cet identifiant.'}</p>
@@ -391,26 +447,54 @@ function StudentDetailPage() {
     <section className="student-detail-page">
       <header className="student-detail-page__header">
         <div>
-          <Link to="/app/students" className="student-detail-page__back-link">← Retour aux élèves</Link>
+          <Link to="/app/students" className="student-detail-page__back-link"><Icon name="arrow-left" size={16} /> Retour aux élèves</Link>
           <p className="student-detail-page__eyebrow">Élève</p>
           <h1 className="student-detail-page__title">{student.firstName} {student.lastName}</h1>
           <p className="student-detail-page__subtitle">{student.id}</p>
         </div>
       </header>
 
+      {canEditProfile && <LinkedModulePanel target="students" recordId={student.id} />}
       <StudentAccountPanel studentId={student.id} />
+      {canEditProfile ? <StudentGuardiansPanel studentId={student.id} /> : null}
+      {canEditProfile ? <StudentDocumentsPanel studentId={student.id} /> : null}
+      {canEditProfile ? <OfficialSchoolDocumentsPanel studentId={student.id} /> : null}
+      {canEditProfile ? <SchoolDocumentRequestsPanel studentId={student.id} /> : null}
 
       <section className="student-detail-page__card">
-        <header className="student-detail-page__card-header">
-          <div><h2>Informations générales</h2><p>Données disponibles dans le dossier de l’établissement.</p></div>
+        <header className="student-detail-page__card-header student-detail-page__profile-header">
+          <div><h2>Informations générales</h2><p>Identité, coordonnées et informations familiales du dossier.</p></div>
+          {canEditProfile && !editingProfile ? <button type="button" onClick={startProfileEdit}>Modifier le dossier</button> : null}
         </header>
-        <dl className="student-detail-page__info-grid">
-          <div className="student-detail-page__info-item"><dt>Prénom</dt><dd>{student.firstName}</dd></div>
-          <div className="student-detail-page__info-item"><dt>Nom</dt><dd>{student.lastName}</dd></div>
-          <div className="student-detail-page__info-item"><dt>Identifiant</dt><dd>{student.id}</dd></div>
-          <div className="student-detail-page__info-item"><dt>E-mail</dt><dd>{student.email ?? 'Non renseigné'}</dd></div>
-          <div className="student-detail-page__info-item"><dt>Statut</dt><dd><span className={`student-detail-page__status student-detail-page__status--${student.status}`}>{student.status === 'active' ? 'Actif' : 'Inactif'}</span></dd></div>
-        </dl>
+        {editingProfile ? (
+          <form className="student-detail-page__result-form student-detail-page__profile-form" onSubmit={(event) => void saveProfile(event)}>
+            <label htmlFor="student-first-name">Prénom<input id="student-first-name" required maxLength={100} value={profileDraft.firstName} onChange={(event) => setProfileDraft((draft) => ({ ...draft, firstName: event.target.value }))} /></label>
+            <label htmlFor="student-last-name">Nom<input id="student-last-name" required maxLength={100} value={profileDraft.lastName} onChange={(event) => setProfileDraft((draft) => ({ ...draft, lastName: event.target.value }))} /></label>
+            <label htmlFor="student-email">E-mail<input id="student-email" type="email" maxLength={254} value={profileDraft.email} onChange={(event) => setProfileDraft((draft) => ({ ...draft, email: event.target.value }))} /></label>
+            <label htmlFor="student-phone">Téléphone<input id="student-phone" type="tel" maxLength={40} value={profileDraft.phone} onChange={(event) => setProfileDraft((draft) => ({ ...draft, phone: event.target.value }))} /></label>
+            <label htmlFor="student-number">Matricule scolaire<input id="student-number" maxLength={50} value={profileDraft.studentNumber} onChange={(event) => setProfileDraft((draft) => ({ ...draft, studentNumber: event.target.value }))} /></label>
+            <StudentPersonalFields value={profileDraft.personalDetails} onChange={(personalDetails) => setProfileDraft((draft) => ({ ...draft, personalDetails }))} prefix="edit-student" />
+            {profileError ? <p role="alert">{profileError}</p> : null}
+            <div className="student-detail-page__profile-actions">
+              <button type="submit" disabled={savingProfile}>{savingProfile ? 'Enregistrement…' : 'Enregistrer'}</button>
+              <button type="button" className="student-detail-page__profile-cancel" disabled={savingProfile} onClick={() => setEditingProfile(false)}>Annuler</button>
+            </div>
+          </form>
+        ) : (
+          <>
+          <dl className="student-detail-page__info-grid">
+            <div className="student-detail-page__info-item"><dt>Prénom</dt><dd>{student.firstName}</dd></div>
+            <div className="student-detail-page__info-item"><dt>Nom</dt><dd>{student.lastName}</dd></div>
+            <div className="student-detail-page__info-item"><dt>Identifiant interne</dt><dd>{student.id}</dd></div>
+            <div className="student-detail-page__info-item"><dt>Matricule scolaire</dt><dd>{student.studentNumber || 'Non renseigné'}</dd></div>
+            <div className="student-detail-page__info-item"><dt>E-mail</dt><dd>{student.email || 'Non renseigné'}</dd></div>
+            <div className="student-detail-page__info-item"><dt>Téléphone</dt><dd>{student.phone || 'Non renseigné'}</dd></div>
+            <div className="student-detail-page__info-item"><dt>Statut administratif</dt><dd><span className={`student-detail-page__status student-detail-page__status--${student.status}`}>{getStudentStatusLabel(student.status)}</span></dd></div>
+          </dl>
+          <StudentPersonalDetailsView details={student.personalDetails} />
+          </>
+        )}
+        {profileNotice ? <p className="student-detail-page__profile-notice" role="status">{profileNotice}</p> : null}
       </section>
 
       <section className="student-detail-page__card" aria-labelledby="academic-records-heading">

@@ -1,4 +1,5 @@
 ﻿from datetime import datetime, timezone
+import json
 
 from src.academic.application.dto.add_subject_result_request import (
     AddSubjectResultRequest,
@@ -14,34 +15,34 @@ from src.academic.application.interfaces.class_subject_repository import ClassSu
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
 from src.academic.application.interfaces.subject_repository import SubjectRepository
 from src.academic.application.interfaces.student_repository import StudentRepository
+from src.academic.application.interfaces.teacher_assignment_repository import TeacherAssignmentRepository
 from src.academic.domain.entities.academic_period import AcademicPeriodStatus
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
 from src.academic.domain.policies.academic_policy import AcademicPolicy
 from src.academic.domain.events.subject_result_added import SubjectResultAdded
 from src.academic.domain.value_objects.subject_result import SubjectResult
-from src.shared.application.events.event_dispatcher import EventDispatcher
 
 
 class AddSubjectResult:
     def __init__(
         self,
         repository: StudentAcademicRecordRepository,
-        event_dispatcher: EventDispatcher | None = None,
         *,
         assignments: StudentAssignmentRepository,
         periods: AcademicPeriodRepository,
         class_subjects: ClassSubjectRepository,
         subjects: SubjectRepository,
         students: StudentRepository,
+        teacher_assignments: TeacherAssignmentRepository | None = None,
         policy: AcademicPolicy | None = None,
     ):
         self._repository = repository
-        self._event_dispatcher = event_dispatcher
         self._assignments = assignments
         self._periods = periods
         self._class_subjects = class_subjects
         self._subjects = subjects
         self._students = students
+        self._teacher_assignments = teacher_assignments
         self._policy = policy or AcademicPolicy()
 
     def execute(
@@ -55,6 +56,18 @@ class AddSubjectResult:
         if student is None or not student.active:
             raise ValueError("Un eleve inactif ne peut pas recevoir de nouvelles notes.")
 
+        if request.teacher_user_id is not None:
+            if self._teacher_assignments is None:
+                raise RuntimeError("Le contrôle des affectations enseignants n'est pas configuré.")
+            if not self._teacher_assignments.is_teacher_assigned_to_student_for_period(
+                request.tenant_id,
+                request.teacher_user_id,
+                request.student_id,
+                request.academic_period_id,
+                request.subject_id,
+            ):
+                raise PermissionError("Vous n'êtes pas affecté à cette classe et à cette matière pour cette période.")
+
         record = self._repository.find_by_student_and_period(
             request.student_id,
             request.academic_period_id,
@@ -62,42 +75,55 @@ class AddSubjectResult:
         )
 
         if record is None:
-            raise ValueError(
+            raise LookupError(
                 "Aucun dossier académique trouvé pour "
                 "cet étudiant et cette période."
             )
 
+        if request.average > record.grading_scale:
+            raise ValueError(f"La moyenne doit être comprise entre 0 et {record.grading_scale:g}.")
         coefficient = self._resolve_coefficient(request)
+        snapshot = json.loads(record.policy_snapshot_json) if record.policy_snapshot_json else None
+        if snapshot and snapshot.get("evaluation_mode") == "COMPETENCY":
+            raise ValueError("Ce dossier est évalué par compétences ; la saisie numérique est désactivée.")
+        effective_policy = (
+            AcademicPolicy(
+                grading_scale=record.grading_scale,
+                passing_average=float(snapshot["passing_average"]),
+                minimum_subject_average=float(snapshot["minimum_subject_average"]),
+                max_failed_subjects=int(snapshot["max_failed_subjects"]),
+                rounding_precision=int(snapshot["rounding_precision"]),
+            ) if snapshot else self._policy
+        )
         subject_result = SubjectResult(
             subject_id=request.subject_id,
             average=request.average,
             coefficient=coefficient,
+            grading_scale=record.grading_scale,
         )
 
         updated_record = record.with_subject_result(
             subject_result,
-            policy=self._policy,
+            policy=effective_policy,
         )
 
+        event = SubjectResultAdded.create(
+            occurred_at=datetime.now(timezone.utc),
+            tenant_id=updated_record.tenant_id,
+            student_id=updated_record.student_id,
+            academic_period_id=updated_record.academic_period_id,
+            subject_id=subject_result.subject_id,
+            average=subject_result.average,
+            coefficient=subject_result.coefficient,
+            record_version=updated_record.version,
+        )
         self._repository.save(
             updated_record,
             expected_version=record.version,
             operation="SUBJECT_RESULT_ADDED",
+            actor_id=request.actor_id,
+            events=(event,),
         )
-
-        if self._event_dispatcher is not None:
-            event = SubjectResultAdded.create(
-                occurred_at=datetime.now(timezone.utc),
-                tenant_id=updated_record.tenant_id,
-                student_id=updated_record.student_id,
-                academic_period_id=updated_record.academic_period_id,
-                subject_id=subject_result.subject_id,
-                average=subject_result.average,
-                coefficient=subject_result.coefficient,
-                record_version=updated_record.version,
-            )
-
-            self._event_dispatcher.dispatch(event)
 
         return AddSubjectResultResponse(
             subject_id=subject_result.subject_id,
@@ -128,5 +154,5 @@ class AddSubjectResult:
         ), None)
         subject = self._subjects.find_by_id(request.subject_id, request.tenant_id)
         if class_subject is None or subject is None or not subject.active:
-            raise ValueError("Cette matiere n'est pas active et affectee a la classe de l'eleve.")
+            raise LookupError("Cette matiere n'est pas active et affectee a la classe de l'eleve.")
         return class_subject.coefficient

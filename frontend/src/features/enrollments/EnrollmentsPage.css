@@ -211,3 +211,21 @@
 .enrollments-page__year-list li, .enrollments-page__assignment-list li { padding: 13px 15px; background: #F5F8F9; border: 1px solid #E8EEF0; border-radius: 10px; }
 .enrollments-page__list-action { border-radius: 9px; }
 @media (max-width: 767px) { .enrollments-page__section { padding: 16px; } .enrollments-page__primary-action { width: 100%; } }
+
+
+.enrollments-page__section[aria-labelledby='enrollment-history-title'] > .enrollments-page__list > li {
+  display: grid;
+  gap: var(--space-1);
+  padding: 13px 15px;
+  background: #F5F8F9;
+  border: 1px solid #E8EEF0;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.enrollments-page__section[aria-labelledby='enrollment-history-title'] > .enrollments-page__list small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.enrollments-page__help-text{margin:0;color:var(--color-text-muted);font-size:12px;line-height:1.6}

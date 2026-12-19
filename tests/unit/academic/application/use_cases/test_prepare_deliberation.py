@@ -1,6 +1,7 @@
 from uuid import UUID, uuid4
 import dataclasses
 from datetime import datetime
+import json
 
 import pytest
 
@@ -75,6 +76,15 @@ def test_prepare_deliberation_uses_validated_record_and_captures_version():
     assert result.decision.value == "ADMITTED"
     assert result.record_version == 3
     assert result.tenant_id == TENANT_ID
+
+
+def test_prepare_deliberation_rejects_empty_validated_record():
+    record = make_record()
+    record = dataclasses.replace(record, general_average=0.0)
+    with pytest.raises(ValueError, match="aucun résultat de matière"):
+        PrepareDeliberation(FakeRecordRepository(record)).execute(
+            TENANT_ID, record.student_id, record.academic_period_id
+        )
 
 
 def test_prepare_deliberation_rejects_draft_record():
@@ -181,3 +191,38 @@ def test_prepare_deliberation_refuses_rejected_deliberation():
 
     with pytest.raises(ValueError, match="rejetee"):
         use_case.execute(TENANT_ID, record.student_id, record.academic_period_id)
+
+
+def test_prepare_deliberation_uses_immutable_record_policy_snapshot():
+    record = dataclasses.replace(
+        make_record(),
+        general_average=55,
+        grading_scale=100,
+        policy_profile_id=uuid4(),
+        policy_version=3,
+        policy_snapshot_json=json.dumps({
+            "source": "CONFIGURED", "evaluation_mode": "NUMERIC",
+            "grading_scale": 100, "passing_average": 60,
+            "minimum_subject_average": 40, "max_failed_subjects": 0,
+            "rounding_precision": 1,
+        }),
+    )
+    result = PrepareDeliberation(FakeRecordRepository(record)).execute(
+        TENANT_ID, record.student_id, record.academic_period_id,
+    )
+    assert result.decision.value == "CONDITIONAL"
+    assert result.grading_scale == 100
+    assert result.policy_profile_id == record.policy_profile_id
+    assert result.policy_version == 3
+    assert result.policy_snapshot_json == record.policy_snapshot_json
+
+
+def test_prepare_deliberation_rejects_unimplemented_competency_mode():
+    record = dataclasses.replace(
+        make_record(),
+        policy_snapshot_json=json.dumps({"evaluation_mode": "COMPETENCY"}),
+    )
+    with pytest.raises(ValueError, match="compétences"):
+        PrepareDeliberation(FakeRecordRepository(record)).execute(
+            TENANT_ID, record.student_id, record.academic_period_id,
+        )

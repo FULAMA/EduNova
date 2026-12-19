@@ -29,6 +29,10 @@ class StudentAcademicRecordMapper:
             "total_credits": record.total_credits,
             "status": record.status.value,
             "version": record.version,
+            "grading_scale": record.grading_scale,
+            "policy_profile_id": str(record.policy_profile_id) if record.policy_profile_id else None,
+            "policy_version": record.policy_version,
+            "policy_snapshot_json": record.policy_snapshot_json,
         }
 
     @staticmethod
@@ -38,6 +42,7 @@ class StudentAcademicRecordMapper:
                 subject_id=UUID(result["subject_id"]),
                 average=result["average"],
                 coefficient=result["coefficient"],
+                grading_scale=data.get("grading_scale", 20.0),
             )
             for result in data["subject_results"]
         )
@@ -53,4 +58,8 @@ class StudentAcademicRecordMapper:
             total_credits=data["total_credits"],
             status=AcademicRecordStatus(data.get("status", "DRAFT")),
             version=data.get("version", 1),
+            grading_scale=data.get("grading_scale", 20.0),
+            policy_profile_id=UUID(data["policy_profile_id"]) if data.get("policy_profile_id") else None,
+            policy_version=data.get("policy_version"),
+            policy_snapshot_json=data.get("policy_snapshot_json"),
         )

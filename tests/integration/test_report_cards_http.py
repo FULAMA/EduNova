@@ -3,7 +3,10 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from src.academic.domain.entities.academic_period import AcademicPeriod
+from src.academic.domain.entities.academic_period import AcademicPeriod, AcademicPeriodStatus
+from src.academic.domain.entities.academic_class import AcademicClass
+from src.academic.domain.entities.academic_year import AcademicYear, AcademicYearStatus
+from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
 from src.academic.domain.entities.deliberation import Deliberation, DeliberationDecision
 from src.academic.domain.entities.student_academic_record import AcademicRecordStatus, StudentAcademicRecord
 from src.identity.domain.entities.user import User
@@ -41,8 +44,32 @@ def test_report_card_is_published_only_after_validated_deliberation_and_is_stude
             "INSERT INTO students (id, tenant_id, first_name, last_name, email, phone, active) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (str(student_id), str(TEST_TENANT_ID), "Eleve", "Bulletin", None, None, 1),
         )
+    year_id, class_id = uuid4(), uuid4()
+    container._academic_year_repository().save(AcademicYear(
+        year_id, TEST_TENANT_ID, "2026-2027", date(2026, 9, 1),
+        date(2027, 7, 31), AcademicYearStatus.ACTIVE,
+    ))
+    container._academic_class_repository().save(
+        AcademicClass(class_id, TEST_TENANT_ID, "Classe bulletin")
+    )
+    now = datetime.now(timezone.utc)
+    container._student_assignment_repository().save_active(StudentAssignment(
+        uuid4(), TEST_TENANT_ID, student_id, year_id, class_id, None,
+        StudentAssignmentStatus.ACTIVE, admin.id, now, now,
+    ))
+    with container._database.connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO enrollments (
+                id, tenant_id, student_id, academic_year_id, academic_class_id,
+                enrollment_date, end_date, status
+            ) VALUES (?, ?, ?, ?, ?, '2026-09-01', NULL, 'ACTIVE')
+            """,
+            (str(uuid4()), str(TEST_TENANT_ID), str(student_id), str(year_id), str(class_id)),
+        )
     container._academic_period_repository().save(AcademicPeriod(
         period_id, TEST_TENANT_ID, "Trimestre 1", date(2026, 9, 1), date(2026, 12, 20),
+        academic_year_id=year_id, status=AcademicPeriodStatus.ACTIVE,
     ))
     container._student_academic_record_repository().save(StudentAcademicRecord(
         tenant_id=TEST_TENANT_ID, student_id=student_id, academic_period_id=period_id,
@@ -77,6 +104,7 @@ def test_report_card_is_published_only_after_validated_deliberation_and_is_stude
     assert cards.status_code == 200
     assert cards.json()[0]["id"] == report_card_id
     assert cards.json()[0]["snapshot"]["record_version"] == 1
+    assert cards.json()[0]["snapshot"]["deliberation"]["scope"] == "PERIOD"
     assert student_client.get(f"/report-cards/{report_card_id}").status_code == 200
     pdf = student_client.get(f"/report-cards/{report_card_id}/pdf")
     assert pdf.status_code == 200

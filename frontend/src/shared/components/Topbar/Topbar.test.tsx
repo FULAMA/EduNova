@@ -30,7 +30,7 @@ function LocationLabel() {
   return <output data-testid="location">{useLocation().pathname}</output>
 }
 
-function renderTopbar(role = currentUser.role) {
+function renderTopbar(role = currentUser.role, pageTitle = 'Espace de gestion') {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -42,7 +42,8 @@ function renderTopbar(role = currentUser.role) {
         createElement(
           CurrentUserProvider,
           { user: { ...currentUser, role } },
-          createElement(Fragment, null, createElement(Topbar), createElement(LocationLabel)),
+          createElement(Fragment, null, createElement(Topbar, { pageTitle }), createElement(LocationLabel)),
+
         ),
       ),
     )
@@ -58,6 +59,12 @@ afterEach(() => {
 })
 
 describe('Topbar account controls', () => {
+  it('shows the current workspace title to orient the user', () => {
+    const page = renderTopbar(currentUser.role, 'Gestion RH')
+    expect(page.querySelector('.topbar__context')?.textContent).toContain('Gestion RH')
+    expect(page.querySelector('.topbar__context')?.getAttribute('aria-current')).toBe('page')
+  })
+
   it('shows verified account details and no placeholder notifications', () => {
     const page = renderTopbar()
 

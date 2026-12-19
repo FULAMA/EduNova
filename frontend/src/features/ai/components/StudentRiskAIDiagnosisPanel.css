@@ -139,3 +139,11 @@
 .student-risk-ai-panel__list { color: var(--color-text-muted); line-height: 1.6; }
 .student-risk-ai-panel__error { color: var(--color-danger); }
 .student-risk-ai-panel button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+.student-risk-ai-panel__intervention { margin-top: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-subtle); }
+.student-risk-ai-panel__intervention form { display: grid; gap: .75rem; max-width: 680px; }
+.student-risk-ai-panel__intervention label { display: grid; gap: .35rem; font-size: .85rem; font-weight: 600; color: var(--color-text); }
+.student-risk-ai-panel__intervention input, .student-risk-ai-panel__intervention select, .student-risk-ai-panel__intervention textarea { width: 100%; padding: .65rem; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; background: var(--color-surface); }
+.student-risk-ai-panel__intervention textarea { min-height: 78px; }
+.student-risk-ai-panel__intervention p { color: var(--color-text-muted); font-size: .84rem; }
+.student-risk-ai-panel__saved { color: var(--color-success); }
+.student-risk-ai-panel__intervention .student-risk-ai-panel__error { color: var(--color-danger); }

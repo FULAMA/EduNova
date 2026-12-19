@@ -39,8 +39,11 @@ class CreateStudentAssignment:
     ) -> StudentAssignment:
         if self._students.get_by_id_and_tenant(student_id, tenant_id) is None:
             raise ValueError("Eleve introuvable dans cet etablissement.")
-        if self._classes.find_by_id(academic_class_id, tenant_id) is None:
+        academic_class = self._classes.find_by_id(academic_class_id, tenant_id)
+        if academic_class is None:
             raise ValueError("Classe introuvable dans cet etablissement.")
+        if not academic_class.active:
+            raise ValueError("Une affectation exige une classe active.")
         year = self._years.find_by_id(academic_year_id, tenant_id)
         if year is None:
             raise ValueError("Annee scolaire introuvable.")

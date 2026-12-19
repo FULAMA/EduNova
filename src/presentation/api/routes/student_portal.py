@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import datetime, timezone
 from typing import cast
 from uuid import UUID
 
@@ -7,12 +8,16 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.identity.application.use_cases.get_student_portal_profile import GetStudentPortalProfile
 from src.identity.application.use_cases.link_student_account import LinkStudentAccount
+from src.infrastructure.repositories.sqlite_student_account_invitation_repository import (
+    SQLiteStudentAccountInvitationRepository,
+)
 from src.academic.application.dto.analyze_student_academic_record_request import AnalyzeStudentAcademicRecordRequest
 from src.academic.application.use_cases.analyze_student_academic_record import AnalyzeStudentAcademicRecord
 from src.academic.application.use_cases.list_student_academic_periods import ListStudentAcademicPeriods
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
 from src.academic.application.use_cases.get_attendance_statistics import GetAttendanceStatistics
 from src.presentation.api.dependencies import (
+    get_container,
     get_link_student_account_use_case,
     get_student_portal_profile_use_case,
     get_analyze_student_academic_record_use_case,
@@ -23,6 +28,8 @@ from src.presentation.api.dependencies import (
 from src.presentation.api.dependencies.auth import get_current_user, get_tenant_context, require_role
 from src.presentation.api.schemas.student_portal import (
     LinkStudentAccountInput,
+    StudentAccountActivationRequest,
+    StudentAccountActivationResponse,
     StudentPortalResponse,
     StudentPortalAttendanceResponse,
     StudentPortalStudent,
@@ -55,6 +62,35 @@ def link_student_account(
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"status": "linked"}
+
+
+@router.post(
+    "/student-account/activate",
+    response_model=StudentAccountActivationResponse,
+    dependencies=[Depends(require_role("STUDENT", require_active_enrollment=False))],
+)
+def activate_student_account(
+    data: StudentAccountActivationRequest,
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    container=Depends(get_container),
+) -> StudentAccountActivationResponse:
+    repository = SQLiteStudentAccountInvitationRepository(container._database)
+    try:
+        student_id = repository.consume(
+            tenant.tenant_id,
+            data.token,
+            current_user.id,
+            datetime.now(timezone.utc),
+        )
+        return StudentAccountActivationResponse(
+            status="ACTIVATED",
+            student_id=student_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @router.get(

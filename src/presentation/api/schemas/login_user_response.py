@@ -17,6 +17,7 @@ class LoginUserResponse(BaseModel):
     access_token: str | None = None
     refresh_token: str | None = None
     email: str | None = None
+    tenant_id: UUID | None = None
     tenant_selection_required: bool = False
     tenant_selection_token: str | None = None
     available_tenants: list[TenantOptionSchema] = []

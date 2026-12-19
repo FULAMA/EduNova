@@ -356,3 +356,45 @@ def test_payment_exceeding_balance_rejected():
     assert r.status_code in (400, 409), (
         f"Un paiement dépassant le solde doit être refusé (got {r.status_code})"
     )
+
+
+def test_reversing_fractional_payments_reopens_the_charge_exactly():
+    client, _, student_id = _make_client()
+    charge = _create_charge(client, student_id, "1.00", "USD")
+    payments = [
+        _record_payment(client, charge["id"], amount, "USD", f"fraction-{index}")
+        for index, amount in enumerate(("0.30", "0.60", "0.10"))
+    ]
+    assert all(payment.status_code == 200 for payment in payments)
+    for index in (2, 0, 1):
+        payment_id = payments[index].json()["id"]
+        response = client.post(
+            f"/billing/payments/{payment_id}/correction",
+            json={"reason": "Correction du paiement"},
+        )
+        assert response.status_code == 200
+    summary = client.get(f"/billing/students/{student_id}/summary")
+    assert summary.status_code == 200
+    assert summary.json()["charges"][0]["status"] == "OPEN"
+    assert summary.json()["balances"][0]["total_paid"] == "0.00"
+    assert summary.json()["balances"][0]["outstanding"] == "1.00"
+
+
+def test_reversal_preserves_small_balance_on_large_charge():
+    client, _, student_id = _make_client()
+    charge = _create_charge(client, student_id, "1000000000000000.01", "CDF")
+    large = _record_payment(client, charge["id"], "1000000000000000.00", "CDF", "large")
+    arrears = client.get("/billing/arrears?overdue_only=false").json()["items"]
+    assert arrears[0]["amount_due"] == "1000000000000000.01"
+    assert arrears[0]["amount_remaining"] == "0.01"
+    small = _record_payment(client, charge["id"], "0.01", "CDF", "small")
+    assert large.status_code == small.status_code == 200
+    correction = client.post(
+        f"/billing/payments/{large.json()['id']}/correction",
+        json={"reason": "Correction du montant principal"},
+    )
+    assert correction.status_code == 200
+    summary = client.get(f"/billing/students/{student_id}/summary").json()
+    assert summary["charges"][0]["status"] == "PARTIALLY_PAID"
+    assert summary["balances"][0]["total_paid"] == "0.01"
+    assert summary["balances"][0]["outstanding"] == "1000000000000000.00"

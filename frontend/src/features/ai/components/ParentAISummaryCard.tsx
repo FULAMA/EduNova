@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSchoolBranding } from '../../setup/school-branding'
 
 import { getParentPortalAISummary, type ParentPortalAISummary } from '../ai.service'
 import { AIIcon } from '../../../shared/components/AIIcon/AIIcon'
@@ -10,6 +11,7 @@ type ParentAISummaryCardProps = {
 }
 
 export function ParentAISummaryCard({ studentId, reportCardId }: ParentAISummaryCardProps) {
+  const { branding } = useSchoolBranding()
   const [isOpen, setIsOpen] = useState(false)
   const [summary, setSummary] = useState<ParentPortalAISummary | null>(null)
   const [loading, setLoading] = useState(false)
@@ -53,7 +55,7 @@ export function ParentAISummaryCard({ studentId, reportCardId }: ParentAISummary
           {error && <p className="parent-ai-summary__error" role="alert">{error}</p>}
           {summary && (
             <>
-              <span className="parent-ai-summary__badge">EduNova IA Pédagogique</span>
+              <span className="parent-ai-summary__badge">{branding.platform_name} · IA pédagogique</span>
               <h4 className="parent-ai-summary__headline">{summary.headline}</h4>
               <p className="parent-ai-summary__text">{summary.summary}</p>
 

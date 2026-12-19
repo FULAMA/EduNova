@@ -10,6 +10,12 @@ if (-not (Test-Path -LiteralPath $BackendScript) -or -not (Test-Path -LiteralPat
 $BackendHost = if ($env:EDUNOVA_BIND_HOST) { $env:EDUNOVA_BIND_HOST.Trim() } else { "127.0.0.1" }
 $BackendPort = if ($env:EDUNOVA_PORT) { [int]$env:EDUNOVA_PORT } else { 8017 }
 $FrontendPort = if ($env:EDUNOVA_FRONTEND_PORT) { [int]$env:EDUNOVA_FRONTEND_PORT } else { 5173 }
+foreach ($PortToCheck in @($BackendPort, $FrontendPort)) {
+    $Owners = @(Get-NetTCPConnection -State Listen -LocalPort $PortToCheck -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+    if ($Owners.Count -gt 0) {
+        throw "Le port $PortToCheck est deja utilise (PID: $($Owners -join ', ')). Aucun processus n'a ete arrete et aucun service EduNova n'a ete lance. Choisissez des ports libres avec EDUNOVA_PORT et EDUNOVA_FRONTEND_PORT."
+    }
+}
 $env:EDUNOVA_PORT = "$BackendPort"
 $env:EDUNOVA_FRONTEND_PORT = "$FrontendPort"
 $LoopbackHosts = @("127.0.0.1", "localhost", "::1")

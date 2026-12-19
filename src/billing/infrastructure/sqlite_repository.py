@@ -29,6 +29,32 @@ class SQLiteBillingRepository:
     def __init__(self, database: SQLiteDatabase):
         self._database = database
 
+    @staticmethod
+    def _net_paid_by_charge(connection, tenant_id: UUID, charge_ids) -> dict[str, Decimal]:
+        ids = tuple(dict.fromkeys(str(charge_id) for charge_id in charge_ids))
+        totals = dict.fromkeys(ids, Decimal("0.00"))
+        # SQLite's numeric sums can lose cents. Aggregate stored amounts as Decimal.
+        for offset in range(0, len(ids), 500):
+            batch = ids[offset:offset + 500]
+            placeholders = ",".join("?" for _ in batch)
+            params = (str(tenant_id), *batch)
+            payments = connection.execute(
+                f"SELECT charge_id, amount FROM billing_payments "
+                f"WHERE tenant_id = ? AND status = 'CONFIRMED' AND charge_id IN ({placeholders})",
+                params,
+            ).fetchall()
+            reversals = connection.execute(
+                f"SELECT p.charge_id, e.amount FROM billing_counter_entries e "
+                f"JOIN billing_payments p ON p.tenant_id = e.tenant_id AND p.id = e.original_payment_id "
+                f"WHERE e.tenant_id = ? AND p.charge_id IN ({placeholders})",
+                params,
+            ).fetchall()
+            for row in payments:
+                totals[row["charge_id"]] += Decimal(str(row["amount"]))
+            for row in reversals:
+                totals[row["charge_id"]] -= Decimal(str(row["amount"]))
+        return totals
+
     def student_exists(self, student_id: UUID, tenant_id: UUID) -> bool:
         with self._database.connect() as connection:
             return connection.execute(
@@ -444,24 +470,7 @@ class SQLiteBillingRepository:
             }:
                 raise ValueError("Cette obligation ne peut plus recevoir de paiement.")
 
-            payment_rows = connection.execute(
-                "SELECT amount FROM billing_payments "
-                "WHERE charge_id = ? AND tenant_id = ? AND status = 'CONFIRMED'",
-                (str(charge_id), str(tenant_id)),
-            ).fetchall()
-            counter_entry_rows = connection.execute(
-                "SELECT e.amount FROM billing_counter_entries e "
-                "JOIN billing_payments p ON p.tenant_id = e.tenant_id AND p.id = e.original_payment_id "
-                "WHERE p.charge_id = ? AND e.tenant_id = ?",
-                (str(charge_id), str(tenant_id)),
-            ).fetchall()
-            paid = sum(
-                (Decimal(str(row["amount"])) for row in payment_rows),
-                Decimal("0.00"),
-            ) - sum(
-                (Decimal(str(row["amount"])) for row in counter_entry_rows),
-                Decimal("0.00"),
-            )
+            paid = self._net_paid_by_charge(connection, tenant_id, (charge_id,))[str(charge_id)]
             remaining = Decimal(str(charge_row["amount"])) - paid
             if money.amount > remaining:
                 raise ValueError("Le paiement depasse le solde restant.")
@@ -686,7 +695,7 @@ class SQLiteBillingRepository:
                     c.student_id,
                     c.description,
                     c.currency,
-                    CAST(c.amount AS DECIMAL) AS amount_due,
+                    c.amount AS amount_due,
                     c.due_date,
                     COALESCE(c.lifecycle_status, c.status) AS charge_status,
                     (
@@ -697,21 +706,7 @@ class SQLiteBillingRepository:
                           AND sa.status = 'ACTIVE'
                         ORDER BY sa.updated_at DESC, sa.id DESC
                         LIMIT 1
-                    ) AS class_id,
-                    COALESCE((
-                        SELECT SUM(CAST(p.amount AS DECIMAL))
-                        FROM billing_payments p
-                        WHERE p.tenant_id = c.tenant_id
-                          AND p.charge_id = c.id
-                          AND p.status = 'CONFIRMED'
-                    ), 0) - COALESCE((
-                        SELECT SUM(CAST(e.amount AS DECIMAL))
-                        FROM billing_counter_entries e
-                        JOIN billing_payments p
-                          ON p.tenant_id = e.tenant_id AND p.id = e.original_payment_id
-                        WHERE e.tenant_id = c.tenant_id
-                          AND p.charge_id = c.id
-                    ), 0) AS amount_paid
+                    ) AS class_id
                 FROM billing_charges c
                 WHERE c.tenant_id = ?
                   AND c.status = 'OPEN'
@@ -729,11 +724,14 @@ class SQLiteBillingRepository:
                 """,
                 params,
             ).fetchall()
+            paid_by_charge = self._net_paid_by_charge(
+                connection, tenant_id, (row["charge_id"] for row in rows),
+            )
 
         items: list[ArrearItem] = []
         for row in rows:
             amount_due = Decimal(str(row["amount_due"])).quantize(Decimal("0.01"))
-            amount_paid = Decimal(str(row["amount_paid"])).quantize(Decimal("0.01"))
+            amount_paid = paid_by_charge[row["charge_id"]].quantize(Decimal("0.01"))
             remaining = (amount_due - amount_paid).quantize(Decimal("0.01"))
             if remaining <= 0:
                 continue
@@ -792,30 +790,9 @@ class SQLiteBillingRepository:
             ).fetchone()
             if charge is None:
                 raise LookupError("Frais associes au paiement introuvables.")
-            paid = connection.execute(
-                """
-                SELECT COALESCE((
-                    SELECT SUM(CAST(p.amount AS DECIMAL))
-                    FROM billing_payments p
-                    WHERE p.tenant_id = ? AND p.charge_id = ?
-                      AND p.status = 'CONFIRMED'
-                ), 0) - COALESCE((
-                    SELECT SUM(CAST(e.amount AS DECIMAL))
-                    FROM billing_counter_entries e
-                    JOIN billing_payments p
-                      ON p.tenant_id = e.tenant_id
-                     AND p.id = e.original_payment_id
-                    WHERE e.tenant_id = ? AND p.charge_id = ?
-                ), 0) AS total
-                """,
-                (
-                    str(tenant_id),
-                    charge["id"],
-                    str(tenant_id),
-                    charge["id"],
-                ),
-            ).fetchone()["total"]
-            total_paid = Decimal(str(paid))
+            total_paid = self._net_paid_by_charge(
+                connection, tenant_id, (UUID(charge["id"]),),
+            )[charge["id"]]
             charge_status = (
                 ChargeStatus.OPEN
                 if total_paid == 0
@@ -975,20 +952,7 @@ class SQLiteBillingRepository:
                 raise ValueError("Impossible d enregistrer une relance pour des frais annules.")
 
             amount_due = Decimal(str(charge["amount"])).quantize(Decimal("0.01"))
-            paid_row = connection.execute(
-                """SELECT COALESCE(SUM(CAST(p.amount AS DECIMAL)), 0) AS total_paid
-                FROM billing_payments p
-                WHERE p.tenant_id = ? AND p.charge_id = ? AND p.status = 'CONFIRMED'""",
-                (str(tenant_id), str(charge_id)),
-            ).fetchone()
-            reversal_row = connection.execute(
-                """SELECT COALESCE(SUM(CAST(e.amount AS DECIMAL)), 0) AS total_reversed
-                FROM billing_counter_entries e
-                JOIN billing_payments p ON p.tenant_id = e.tenant_id AND p.id = e.original_payment_id
-                WHERE e.tenant_id = ? AND p.charge_id = ?""",
-                (str(tenant_id), str(charge_id)),
-            ).fetchone()
-            amount_paid = Decimal(str(paid_row["total_paid"])) - Decimal(str(reversal_row["total_reversed"]))
+            amount_paid = self._net_paid_by_charge(connection, tenant_id, (charge_id,))[str(charge_id)]
             remaining = (amount_due - amount_paid).quantize(Decimal("0.01"))
             if remaining <= 0:
                 raise ValueError("Ces frais ne presentent aucun arriere impaye.")

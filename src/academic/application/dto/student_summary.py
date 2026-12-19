@@ -1,5 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from uuid import UUID
+
+from src.academic.domain.entities.student_personal_details import StudentPersonalDetails
 
 
 @dataclass(frozen=True)
@@ -19,3 +21,6 @@ class StudentSummary:
     active: bool
     registration_number: str | None = None
     potential_duplicates: tuple[StudentDuplicateCandidate, ...] = ()
+    status: str = "ENROLLED"
+    phone: str | None = None
+    personal_details: StudentPersonalDetails = field(default_factory=StudentPersonalDetails)

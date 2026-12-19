@@ -8,6 +8,7 @@ from src.communications.application.use_cases.list_announcements import (
     ListPublishedAnnouncements,
 )
 from src.infrastructure.repositories.sqlite_announcement_repository import SQLiteAnnouncementRepository
+from src.infrastructure.repositories.sqlite_assessment_repository import SQLiteAssessmentRepository
 from src.identity.application.use_cases.logout_user import LogoutUser
 from src.academic.application.use_cases.get_direction_dashboard import GetDirectionDashboard
 from pathlib import Path
@@ -62,6 +63,8 @@ from src.identity.infrastructure.security.pyotp_two_factor_service import (
 )
 
 from src.academic.application.use_cases.add_subject_result import AddSubjectResult
+from src.academic.application.use_cases.manage_annual_reviews import ManageAnnualReviews
+from src.infrastructure.repositories.sqlite_annual_review_repository import SQLiteAnnualReviewRepository
 from src.academic.application.use_cases.record_attendance import RecordAttendance
 from src.academic.application.use_cases.record_class_attendance import (
     GetAttendanceRoster,
@@ -73,6 +76,7 @@ from src.academic.application.use_cases.correct_attendance import CorrectAttenda
 from src.academic.application.use_cases.analyze_student_academic_risk import AnalyzeStudentAcademicRisk
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
 from src.academic.application.use_cases.prepare_deliberation import PrepareDeliberation
+from src.academic.application.use_cases.get_student_deliberation import GetStudentDeliberation
 from src.academic.application.use_cases.apply_student_promotion import ApplyStudentPromotion
 from src.academic.application.use_cases.validate_deliberation import ValidateDeliberation
 from src.academic.application.use_cases.prepare_report_card import PrepareReportCard
@@ -147,6 +151,11 @@ from src.academic.application.use_cases.create_academic_period import CreateAcad
 from src.academic.application.use_cases.list_eligible_student_periods import ListEligibleStudentPeriods
 from src.academic.application.use_cases.list_eligible_student_subjects import ListEligibleStudentSubjects
 from src.academic.application.use_cases.list_academic_classes import ListAcademicClasses
+from src.academic.application.use_cases.create_academic_class import CreateAcademicClass
+from src.academic.application.use_cases.create_academic_option import CreateAcademicOption
+from src.academic.application.use_cases.list_academic_options import ListAcademicOptions
+from src.academic.application.use_cases.assign_option_to_class import AssignOptionToClass
+from src.academic.application.use_cases.list_class_options import ListClassOptions
 from src.academic.application.use_cases.create_academic_year import CreateAcademicYear
 from src.academic.application.use_cases.list_academic_years import ListAcademicYears
 from src.academic.application.use_cases.change_academic_year_status import ChangeAcademicYearStatus
@@ -171,6 +180,9 @@ from src.tenancy.application.use_cases.manage_membership_lifecycle import (
 )
 from src.identity.application.use_cases.link_student_account import LinkStudentAccount
 from src.identity.application.use_cases.get_student_portal_profile import GetStudentPortalProfile
+from src.identity.application.use_cases.manage_student_account_invitation import ManageStudentAccountInvitation
+from src.identity.application.interfaces.student_account_invitation_repository import StudentAccountInvitationRepository
+from src.infrastructure.repositories.sqlite_student_account_invitation_repository import SQLiteStudentAccountInvitationRepository
 from src.infrastructure.repositories.sqlite_school_profile_repository import SQLiteSchoolProfileRepository
 from src.school.application.use_cases.get_school_profile import GetSchoolProfile
 from src.school.application.use_cases.update_school_profile import UpdateSchoolProfile
@@ -211,6 +223,14 @@ from src.infrastructure.persistence.database import SQLiteDatabase
 from src.infrastructure.repositories.sqlite_academic_class_repository import (
     SQLiteAcademicClassRepository,
 )
+from src.infrastructure.repositories.sqlite_academic_structure_repository import (
+    SQLiteAcademicStructureRepository,
+)
+from src.academic.application.use_cases.manage_academic_structure import (
+    ManageAcademicStructure,
+)
+from src.academic.application.use_cases.manage_academic_policies import ManageAcademicPolicies
+from src.infrastructure.repositories.sqlite_academic_policy_repository import SQLiteAcademicPolicyRepository
 from src.infrastructure.repositories.sqlite_academic_year_repository import SQLiteAcademicYearRepository
 from src.infrastructure.repositories.sqlite_student_assignment_repository import SQLiteStudentAssignmentRepository
 from src.infrastructure.repositories.sqlite_academic_option_repository import (
@@ -231,6 +251,9 @@ from src.infrastructure.repositories.sqlite_student_academic_record_repository i
 from src.infrastructure.repositories.sqlite_student_repository import (
     SQLiteStudentRepository,
 )
+from src.infrastructure.repositories.sqlite_student_import_preview_repository import (
+    SQLiteStudentImportPreviewRepository,
+)
 from src.infrastructure.repositories.sqlite_external_identity_repository import (
     SQLiteExternalIdentityRepository,
 )
@@ -240,9 +263,6 @@ from src.infrastructure.repositories.sqlite_subject_repository import (
 )
 from src.infrastructure.repositories.sqlite_user_repository import (
     SQLiteUserRepository,
-)
-from src.shared.application.events.in_memory_event_dispatcher import (
-    InMemoryEventDispatcher,
 )
 from src.tenancy.infrastructure.repositories.sqlite_membership_repository import SQLiteMembershipRepository
 from src.billing.application.service import BillingService
@@ -279,8 +299,19 @@ class ApplicationContainer:
             SQLiteRefreshTokenRepository(self._database)
         )
 
-        # No SubjectResultAdded business consumer is registered at present.
-        self._event_dispatcher = InMemoryEventDispatcher()
+        from src.infrastructure.events.sqlite_outbox_dispatcher import SQLiteOutboxDispatcher
+        from src.infrastructure.events.handlers.secretariat_auto_completion import SecretariatAutoCompletionHandler
+        from src.school_documents.domain.events.school_document_request_resolved import SchoolDocumentRequestResolved
+        self._integration_event_dispatcher = SQLiteOutboxDispatcher(self._database)
+        self._integration_event_dispatcher.register(
+            SchoolDocumentRequestResolved,
+            "secretariat.auto-completion",
+            SecretariatAutoCompletionHandler(),
+        )
+
+    def dispatch_integration_events(self, limit: int = 100) -> int:
+        """Dispatch a bounded batch; intended for a supervised worker/scheduler."""
+        return self._integration_event_dispatcher.dispatch_pending(limit)
 
     def _jwt_service(self) -> JwtService:
         return JwtService(
@@ -303,12 +334,24 @@ class ApplicationContainer:
     def _student_repository(self) -> SQLiteStudentRepository:
         return SQLiteStudentRepository(self._database)
 
+    def _student_import_preview_repository(self) -> SQLiteStudentImportPreviewRepository:
+        return SQLiteStudentImportPreviewRepository(self._database)
+
     def _academic_class_repository(
         self,
     ) -> SQLiteAcademicClassRepository:
         return SQLiteAcademicClassRepository(
             self._database
         )
+
+    def _academic_structure_repository(self) -> SQLiteAcademicStructureRepository:
+        return SQLiteAcademicStructureRepository(self._database)
+
+    def manage_academic_structure(self) -> ManageAcademicStructure:
+        return ManageAcademicStructure(self._academic_structure_repository())
+
+    def manage_academic_policies(self) -> ManageAcademicPolicies:
+        return ManageAcademicPolicies(SQLiteAcademicPolicyRepository(self._database))
 
     def _academic_option_repository(
         self,
@@ -380,21 +423,39 @@ class ApplicationContainer:
         return ListStudentAttendance(self._attendance_repository())
 
     def preview_student_import(self) -> PreviewStudentImport:
-        return PreviewStudentImport(self._student_repository())
+        return PreviewStudentImport(
+            self._student_repository(),
+            self._student_import_preview_repository(),
+        )
 
     def commit_student_import(self) -> CommitStudentImport:
-        return CommitStudentImport(self.create_student())
+        return CommitStudentImport(
+            self.create_student(),
+            self._student_import_preview_repository(),
+        )
 
     def prepare_deliberation(self) -> PrepareDeliberation:
         return PrepareDeliberation(self._student_academic_record_repository(), deliberations=SQLiteDeliberationRepository(self._database))
 
+    def get_student_deliberation(self) -> GetStudentDeliberation:
+        return GetStudentDeliberation(
+            self._student_academic_record_repository(),
+            SQLiteDeliberationRepository(self._database),
+        )
+
+    def annual_review_service(self) -> ManageAnnualReviews:
+        return ManageAnnualReviews(
+            SQLiteAnnualReviewRepository(self._database), self._academic_year_repository(),
+            self._academic_calendar_repository(), self._academic_period_repository(),
+            self._student_academic_record_repository(), self._student_assignment_repository(),
+        )
+
     def apply_student_promotion(self) -> ApplyStudentPromotion:
         return ApplyStudentPromotion(
             self._student_assignment_repository(),
-            SQLiteDeliberationRepository(self._database),
             self._academic_year_repository(),
             self._academic_class_repository(),
-            self._student_academic_record_repository(),
+            self.annual_review_service(),
         )
 
     def validate_deliberation(self) -> ValidateDeliberation:
@@ -464,6 +525,9 @@ class ApplicationContainer:
 
     def _teacher_assignment_repository(self) -> TeacherAssignmentRepository:
         return SQLiteTeacherAssignmentRepository(self._database)
+
+    def _assessment_repository(self) -> SQLiteAssessmentRepository:
+        return SQLiteAssessmentRepository(self._database)
 
     def assign_teacher(self) -> AssignTeacher:
         return AssignTeacher(
@@ -581,6 +645,15 @@ class ApplicationContainer:
             students=self._student_repository(),
             users=self._user_repository(),
             memberships=self._membership_repository(),
+        )
+
+    def _student_account_invitation_repository(self) -> StudentAccountInvitationRepository:
+        return SQLiteStudentAccountInvitationRepository(self._database)
+
+    def manage_student_account_invitation(self) -> ManageStudentAccountInvitation:
+        return ManageStudentAccountInvitation(
+            self._student_account_invitation_repository(),
+            self._student_repository(),
         )
 
     def get_student_portal_profile(self) -> GetStudentPortalProfile:
@@ -724,6 +797,27 @@ class ApplicationContainer:
     def list_academic_classes(self) -> ListAcademicClasses:
         return ListAcademicClasses(self._academic_class_repository())
 
+    def create_academic_class(self) -> CreateAcademicClass:
+        return CreateAcademicClass(self._academic_class_repository())
+
+    def create_academic_option(self) -> CreateAcademicOption:
+        return CreateAcademicOption(self._academic_option_repository())
+
+    def list_academic_options(self) -> ListAcademicOptions:
+        return ListAcademicOptions(self._academic_option_repository())
+
+    def assign_option_to_class(self) -> AssignOptionToClass:
+        return AssignOptionToClass(
+            self._academic_class_repository(),
+            self._academic_option_repository(),
+            self._class_option_repository(),
+        )
+
+    def list_class_options(self) -> ListClassOptions:
+        return ListClassOptions(
+            self._academic_class_repository(),
+            self._class_option_repository(),
+        )
     def create_academic_year(self) -> CreateAcademicYear:
         return CreateAcademicYear(self._academic_year_repository())
 
@@ -753,6 +847,7 @@ class ApplicationContainer:
         return ChangeStudentAssignmentStatus(
             assignments=self._student_assignment_repository(),
             years=self._academic_year_repository(),
+            classes=self._academic_class_repository(),
         )
 
     def add_subject_result(
@@ -760,12 +855,12 @@ class ApplicationContainer:
     ) -> AddSubjectResult:
         return AddSubjectResult(
             self._student_academic_record_repository(),
-            self._event_dispatcher,
             assignments=self._student_assignment_repository(),
             periods=self._academic_period_repository(),
             class_subjects=self._class_subject_repository(),
             subjects=self._subject_repository(),
             students=self._student_repository(),
+            teacher_assignments=self._teacher_assignment_repository(),
         )
 
     def create_academic_record(
@@ -776,6 +871,7 @@ class ApplicationContainer:
             assignments=self._student_assignment_repository(),
             periods=self._academic_period_repository(),
             students=self._student_repository(),
+            policies=SQLiteAcademicPolicyRepository(self._database),
         )
 
     def validate_academic_record(self) -> ValidateAcademicRecord:
@@ -1032,16 +1128,24 @@ class ApplicationContainer:
             self._student_repository(),
             self._academic_year_repository(),
             self._academic_class_repository(),
+            self._academic_option_repository(),
+            self._class_option_repository(),
         )
 
     def transfer_enrollment(self) -> TransferEnrollment:
         return TransferEnrollment(
             self._enrollment_repository(),
             self._academic_class_repository(),
+            self._student_assignment_repository(),
+            self._class_option_repository(),
+            self._academic_option_repository(),
         )
 
     def change_enrollment_status(self) -> ChangeEnrollmentStatus:
-        return ChangeEnrollmentStatus(self._enrollment_repository())
+        return ChangeEnrollmentStatus(
+            self._enrollment_repository(),
+            self._student_assignment_repository(),
+        )
 
     def list_student_enrollments(self) -> ListStudentEnrollments:
         return ListStudentEnrollments(self._enrollment_repository())

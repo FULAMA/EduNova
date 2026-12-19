@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { GoogleLoginButton } from './GoogleLoginButton'
 
@@ -16,9 +16,11 @@ describe('GoogleLoginButton', () => {
     host?.remove()
     root = undefined
     host = undefined
+    vi.unstubAllEnvs()
   })
 
   it('keeps a visible, honest fallback when Google is not configured', () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '')
     host = document.createElement('div')
     document.body.append(host)
     root = createRoot(host)

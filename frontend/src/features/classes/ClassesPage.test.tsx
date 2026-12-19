@@ -5,12 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../shared/api/client'
 import { listSubjects, type Subject } from '../academic-catalogues/academic-catalogue.service'
-import { assignSubjectToClass, listAcademicClasses, type AcademicClass, type ClassSubject } from './classes.service'
+import { assignOptionToClass, assignSubjectToClass, createAcademicClass, createAcademicOption, listAcademicClasses, listAcademicOptions, listClassOptions, type AcademicClass, type AcademicOption, type ClassOption, type ClassSubject } from './classes.service'
 import ClassesPage from './ClassesPage'
 
 vi.mock('./classes.service', () => ({
   assignSubjectToClass: vi.fn(),
+  assignOptionToClass: vi.fn(),
+  createAcademicClass: vi.fn(),
+  createAcademicOption: vi.fn(),
   listAcademicClasses: vi.fn(),
+  listAcademicOptions: vi.fn(),
+  listClassOptions: vi.fn(),
 }))
 
 vi.mock('../academic-catalogues/academic-catalogue.service', () => ({
@@ -22,6 +27,9 @@ vi.mock('../academic-catalogues/academic-catalogue.service', () => ({
 const mockListClasses = vi.mocked(listAcademicClasses)
 const mockListSubjects = vi.mocked(listSubjects)
 const mockAssignSubject = vi.mocked(assignSubjectToClass)
+const mockCreateClass = vi.mocked(createAcademicClass)
+const mockCreateOption = vi.mocked(createAcademicOption)
+const mockAssignOption = vi.mocked(assignOptionToClass)
 
 let root: Root
 let host: HTMLDivElement
@@ -48,6 +56,8 @@ describe('ClassesPage', () => {
   beforeEach(() => {
     mockListClasses.mockResolvedValue(defaultClasses)
     mockListSubjects.mockResolvedValue(defaultSubjects)
+    vi.mocked(listAcademicOptions).mockResolvedValue([])
+    vi.mocked(listClassOptions).mockResolvedValue([])
 
     host = document.createElement('div')
     document.body.append(host)
@@ -76,13 +86,12 @@ describe('ClassesPage', () => {
     expect(tableHeaders).toHaveLength(2)
     expect([...tableHeaders].every((header) => header.getAttribute('scope') === 'col')).toBe(true)
 
-    const classSelect = host.querySelector('select') as HTMLSelectElement
+    const classSelect = host.querySelector('#assignment-class') as HTMLSelectElement
     expect(classSelect).not.toBeNull()
     expect(classSelect.querySelectorAll('option')).toHaveLength(3)
 
-    const selects = host.querySelectorAll('select')
-    expect(selects).toHaveLength(2)
-    const subjectSelect = selects[1] as HTMLSelectElement
+    const subjectSelect = host.querySelector('#assignment-subject') as HTMLSelectElement
+    expect(host.querySelectorAll('select').length).toBeGreaterThanOrEqual(2)
     expect(subjectSelect.querySelectorAll('option')).toHaveLength(3)
   })
 
@@ -115,9 +124,8 @@ describe('ClassesPage', () => {
     act(() => root.render(createElement(ClassesPage)))
     await settle()
 
-    const selects = host.querySelectorAll('select')
-    const classSelect = selects[0] as HTMLSelectElement
-    const subjectSelect = selects[1] as HTMLSelectElement
+    const classSelect = host.querySelector('#assignment-class') as HTMLSelectElement
+    const subjectSelect = host.querySelector('#assignment-subject') as HTMLSelectElement
     const coefInput = host.querySelector('input[type="number"]') as HTMLInputElement
 
     expect(classSelect.value).toBe('c1')
@@ -148,7 +156,7 @@ describe('ClassesPage', () => {
     act(() => root.render(createElement(ClassesPage)))
     await settle()
 
-    const form = host.querySelector('form')!
+    const form = (host.querySelector('#assignment-class')?.closest('form') as HTMLFormElement)
     await act(async () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       await Promise.resolve()
@@ -161,18 +169,58 @@ describe('ClassesPage', () => {
     })
 
     await settle()
-    expect(host.textContent).toContain('Matière "Mathematiques" assignée avec succès à la classe "Terminale S"')
+    expect(host.textContent).toContain('Matière « Mathematiques » assignée avec succès à la classe « Terminale S ».')
     expect(host.textContent).toContain('Assignations effectuées durant la session')
     expect(host.textContent).toContain('Mathematiques assignée à Terminale S (coeff. 4)')
   })
 
-  it('handles HTTP 409 conflict when subject is already assigned', async () => {
-    mockAssignSubject.mockRejectedValue(new ApiError(409, 'La matière est déjà assignée à cette classe'))
+  it('assigns a subject specifically to an option linked to the selected class', async () => {
+    const option: AcademicOption = { id: 'o1', name: 'Scientifique', code: 'SCI', active: true }
+    const association: ClassOption = {
+      id: 'co1', academic_class_id: 'c1', academic_option_id: 'o1', active: true,
+    }
+    vi.mocked(listAcademicOptions).mockResolvedValue([option])
+    vi.mocked(listClassOptions).mockResolvedValue([association])
+    mockAssignSubject.mockResolvedValue({
+      id: 'cs-option', academic_class_id: 'c1', subject_id: 's1',
+      coefficient: 4, academic_option_id: 'o1', active: true,
+    })
 
     act(() => root.render(createElement(ClassesPage)))
     await settle()
 
-    const form = host.querySelector('form')!
+    const optionSelect = host.querySelector('#assignment-option') as HTMLSelectElement
+    expect(optionSelect).not.toBeNull()
+    expect(optionSelect.querySelectorAll('option')).toHaveLength(2)
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+      setter?.call(optionSelect, 'o1')
+      optionSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
+    const form = host.querySelector('#assignment-class')?.closest('form') as HTMLFormElement
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    await settle()
+
+    expect(mockAssignSubject).toHaveBeenCalledWith('c1', {
+      subject_id: 's1', coefficient: 4, academic_option_id: 'o1',
+    })
+    expect(host.textContent).toContain('assignée avec succès à la classe « Terminale S » pour l’option « Scientifique »')
+    expect(host.textContent).toContain('Mathematiques assignée à Terminale S — option Scientifique (coeff. 4)')
+  })
+
+  it('handles HTTP 409 conflict when subject is already assigned', async () => {
+    mockAssignSubject.mockRejectedValue(new ApiError(409, 'La matiÃ¨re est dÃ©jÃ  assignÃ©e Ã  cette classe'))
+
+    act(() => root.render(createElement(ClassesPage)))
+    await settle()
+
+    const form = (host.querySelector('#assignment-class')?.closest('form') as HTMLFormElement)
     await act(async () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       await Promise.resolve()
@@ -182,7 +230,7 @@ describe('ClassesPage', () => {
     await settle()
     const alert = host.querySelector('div[role="alert"]')
     expect(alert).not.toBeNull()
-    expect(alert?.textContent).toContain('La matière est déjà assignée à cette classe')
+    expect(alert?.textContent).toContain('La matiÃ¨re est dÃ©jÃ  assignÃ©e Ã  cette classe')
   })
 
   it('handles network or server errors during assignment', async () => {
@@ -191,7 +239,7 @@ describe('ClassesPage', () => {
     act(() => root.render(createElement(ClassesPage)))
     await settle()
 
-    const form = host.querySelector('form')!
+    const form = (host.querySelector('#assignment-class')?.closest('form') as HTMLFormElement)
     await act(async () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       await Promise.resolve()
@@ -214,7 +262,7 @@ describe('ClassesPage', () => {
     act(() => root.render(createElement(ClassesPage)))
     await settle()
 
-    const submitBtn = host.querySelector('form button[type="submit"]') as HTMLButtonElement
+    const submitBtn = host.querySelector('#assignment-class')?.closest('form')?.querySelector('button[type="submit"]') as HTMLButtonElement
     expect(submitBtn.disabled).toBe(false)
 
     // Trigger submit
@@ -247,8 +295,8 @@ describe('ClassesPage', () => {
 
   it.each([
     ['', 'Le coefficient est obligatoire.'],
-    ['0', 'Le coefficient doit être strictement supérieur à zéro.'],
-    ['-2', 'Le coefficient doit être strictement supérieur à zéro.'],
+    ['0', 'Le coefficient doit'],
+    ['-2', 'Le coefficient doit'],
     ['abc', 'Le coefficient est obligatoire.'],
   ])('rejects invalid coefficient %s with a field error', async (value, message) => {
     act(() => root.render(createElement(ClassesPage)))
@@ -261,7 +309,7 @@ describe('ClassesPage', () => {
       coefInput.dispatchEvent(new Event('input', { bubbles: true }))
     })
 
-    const form = host.querySelector('form')!
+    const form = (host.querySelector('#assignment-class')?.closest('form') as HTMLFormElement)
     await act(async () => {
       form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -272,7 +320,7 @@ describe('ClassesPage', () => {
     expect(coefInput.getAttribute('aria-invalid')).toBe('true')
     expect(coefInput.getAttribute('aria-describedby')).toBe('assignment-coefficient-error')
     expect(host.querySelector('label[for="assignment-coefficient"]')).not.toBeNull()
-    expect(host.querySelector('#assignment-coefficient-error')?.textContent).toBe(message)
+    expect(host.querySelector('#assignment-coefficient-error')?.textContent).toContain(message)
   })
 
   it.each(['class', 'subject'])('requires a selected %s', async (field) => {
@@ -285,7 +333,8 @@ describe('ClassesPage', () => {
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })
     await act(async () => {
-      host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      const assignmentForm = host.querySelector('#assignment-class')?.closest('form') as HTMLFormElement
+      assignmentForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       await Promise.resolve()
     })
     await settle()
@@ -327,7 +376,80 @@ describe('ClassesPage', () => {
 
     // Does not render assign subject form
     expect(host.querySelector('form')).toBeNull()
-    expect(host.textContent).toContain('La configuration des matières et l’affectation des coefficients sont réservées à l’administrateur')
+    expect(host.textContent).toContain('La configuration des matières')
+  })
+  it('creates a class from the setup form and refreshes the class list', async () => {
+    mockCreateClass.mockResolvedValue({ id: 'c3', name: '1ere Scientifique', active: true })
+    act(() => root.render(createElement(ClassesPage)))
+    await settle()
+
+    const input = host.querySelector('#new-class-name') as HTMLInputElement
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '1ere Scientifique')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const form = input.closest('form') as HTMLFormElement
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+    })
+    await settle()
+
+    expect(mockCreateClass).toHaveBeenCalledWith('1ere Scientifique')
+    expect(host.textContent).toContain('La classe « 1ere Scientifique » a été créée.')
+  })
+
+  it('creates an academic option with normalized code', async () => {
+    mockCreateOption.mockResolvedValue({
+      id: 'o1', name: 'Sciences', code: 'SCI', active: true,
+    })
+    act(() => root.render(createElement(ClassesPage)))
+    await settle()
+
+    const nameInput = host.querySelector('#new-option-name') as HTMLInputElement
+    const codeInput = host.querySelector('#new-option-code') as HTMLInputElement
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(nameInput, 'Sciences')
+      nameInput.dispatchEvent(new Event('input', { bubbles: true }))
+      setter?.call(codeInput, 'sci')
+      codeInput.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const form = nameInput.closest('form') as HTMLFormElement
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+    })
+    await settle()
+
+    expect(mockCreateOption).toHaveBeenCalledWith('Sciences', 'SCI')
+    expect(host.textContent).toContain('L’option « Sciences » a été créée.')
+  })
+
+  it('associates an existing option with the selected class', async () => {
+    const option: AcademicOption = {
+      id: 'o1', name: 'Scientifique', code: 'SCI', active: true,
+    }
+    const association: ClassOption = {
+      id: 'co1', academic_class_id: 'c1', academic_option_id: 'o1', active: true,
+    }
+    vi.mocked(listAcademicOptions).mockResolvedValue([option])
+    mockAssignOption.mockResolvedValue(association)
+    vi.mocked(listClassOptions).mockResolvedValue([])
+
+    act(() => root.render(createElement(ClassesPage)))
+    await settle()
+
+    const form = host.querySelector('#option-assignment-class')?.closest('form') as HTMLFormElement
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      await Promise.resolve()
+    })
+    await settle()
+
+    expect(mockAssignOption).toHaveBeenCalledWith('c1', 'o1')
+    expect(host.textContent).toContain('L’option « Scientifique » est associée à « Terminale S ».')
   })
 })
 

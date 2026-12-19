@@ -6,6 +6,7 @@ from src.academic.application.interfaces.student_academic_record_repository impo
 )
 from src.academic.application.exceptions import AcademicRecordConcurrencyError
 from src.academic.domain.entities.student_academic_record import StudentAcademicRecord
+from src.shared.domain.events.domain_event import DomainEvent
 from src.infrastructure.persistence.student_academic_record_mapper import (
     StudentAcademicRecordMapper,
 )
@@ -21,6 +22,7 @@ class InMemoryStudentAcademicRecordRepository(
             dict,
         ] = {}
         self._history: list[dict] = []
+        self.events: list[DomainEvent] = []
 
     def save(
         self,
@@ -30,6 +32,7 @@ class InMemoryStudentAcademicRecordRepository(
         operation: str = "SAVE",
         actor_id: UUID | None = None,
         reason: str | None = None,
+        events: tuple[DomainEvent, ...] = (),
     ) -> None:
         key = (
             record.tenant_id,
@@ -48,6 +51,7 @@ class InMemoryStudentAcademicRecordRepository(
 
         snapshot = StudentAcademicRecordMapper.to_dict(record)
         self._records[key] = snapshot
+        self.events.extend(events)
         self._history.append({
             "tenant_id": str(record.tenant_id),
             "student_id": str(record.student_id),

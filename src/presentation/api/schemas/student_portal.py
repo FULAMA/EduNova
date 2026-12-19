@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from src.academic.domain.entities.student_assignment import StudentAssignmentStatus
 from src.presentation.api.schemas.attendance import AttendanceResponse, AttendanceStatisticsResponse
@@ -9,6 +9,15 @@ from src.presentation.api.schemas.attendance import AttendanceResponse, Attendan
 
 class LinkStudentAccountInput(BaseModel):
     user_id: UUID
+    student_id: UUID
+
+
+class StudentAccountActivationRequest(BaseModel):
+    token: str = Field(min_length=40, max_length=256)
+
+
+class StudentAccountActivationResponse(BaseModel):
+    status: str
     student_id: UUID
 
 

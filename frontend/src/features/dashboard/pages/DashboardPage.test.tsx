@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../../shared/api/client'
-import { getCurrentUser, getSession } from '../../auth/services/auth.service'
+import { getCurrentUser, getSession, issueGoogleNonce } from '../../auth/services/auth.service'
 import { getDirectionDashboard } from '../services/dashboard.service'
 import type { DirectionDashboardData } from '../types/dashboard.types'
 import DashboardPage from './DashboardPage'
@@ -15,6 +15,7 @@ import DashboardPage from './DashboardPage'
 vi.mock('../../auth/services/auth.service', () => ({
   getCurrentUser: vi.fn(),
   getSession: vi.fn(),
+  issueGoogleNonce: vi.fn().mockResolvedValue('dashboard-test-nonce'),
   linkGoogleIdentity: vi.fn(),
 }))
 
@@ -24,6 +25,7 @@ vi.mock('../services/dashboard.service', () => ({
 
 const mockedGetCurrentUser = vi.mocked(getCurrentUser)
 const mockedGetSession = vi.mocked(getSession)
+const mockedIssueGoogleNonce = vi.mocked(issueGoogleNonce)
 const mockedGetDirectionDashboard = vi.mocked(getDirectionDashboard)
 
 let root: Root | undefined
@@ -91,6 +93,7 @@ const mockDashboardData: DirectionDashboardData = {
 
 describe('DashboardPage', () => {
   beforeEach(() => {
+    mockedIssueGoogleNonce.mockResolvedValue('dashboard-test-nonce')
     mockedGetSession.mockReturnValue({
       accessToken: 'access-token',
       refreshToken: 'refresh-token',
@@ -155,18 +158,18 @@ describe('DashboardPage', () => {
     const page = renderPage()
     await settle()
 
-    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('a.quick-link-card'))
+    act(() => page.querySelector<HTMLButtonElement>('.quick-actions__expand')?.click())
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('.quick-actions__item'))
     const hrefs = links.map((a) => a.getAttribute('href'))
 
-    // DIRECTION authorized modules
+    // The dashboard mirrors the central permission matrix for DIRECTION.
     expect(hrefs).toContain('/app/students')
     expect(hrefs).toContain('/app/classes')
     expect(hrefs).toContain('/app/finance')
-
-    // ADMIN exclusive modules MUST NOT be shown to DIRECTION
-    expect(hrefs).not.toContain('/app/enrollments')
+    expect(hrefs).toContain('/app/enrollments')
+    expect(hrefs).toContain('/app/attendance')
     expect(hrefs).not.toContain('/app/academic-catalogues')
-    expect(hrefs).not.toContain('/app/attendance')
+    expect(page.querySelector('.dashboard-page__account-settings')?.hasAttribute('open')).toBe(false)
   })
 
   it('renders ADMIN exclusive quick links when user is ADMIN', async () => {
@@ -181,7 +184,8 @@ describe('DashboardPage', () => {
     const page = renderPage()
     await settle()
 
-    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('a.quick-link-card'))
+    act(() => page.querySelector<HTMLButtonElement>('.quick-actions__expand')?.click())
+    const links = Array.from(page.querySelectorAll<HTMLAnchorElement>('.quick-actions__item'))
     const hrefs = links.map((a) => a.getAttribute('href'))
 
     expect(hrefs).toContain('/app/enrollments')
@@ -190,6 +194,7 @@ describe('DashboardPage', () => {
     expect(hrefs).toContain('/app/academic-catalogues')
     expect(hrefs).toContain('/app/attendance')
     expect(hrefs).toContain('/app/finance')
+    expect(page.querySelectorAll('.quick-link-card')).toHaveLength(0)
   })
 
   it('handles empty dashboard data without crashes and with clear empty states', async () => {
@@ -208,7 +213,7 @@ describe('DashboardPage', () => {
 
     expect(page.textContent).toContain('Élèves actifs')
     expect(page.textContent).toContain('0')
-    expect(page.textContent).toContain('Aucun frais ouvert enregistré pour le moment')
+    expect(page.textContent).toContain('Aucun frais enregistré pour le moment')
     expect(page.textContent).toContain('Aucune classe avec élèves actifs pour le moment.')
     expect(page.textContent).toContain('Aucune obligation financière enregistrée par classe.')
   })

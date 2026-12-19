@@ -1,23 +1,25 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../../../shared/api/client'
-import { addStudentSubjectResult, createStudentAcademicRecord, getStudent, getStudentAcademicHistory, getStudentAcademicRecord, getStudentDeliberation, listEligibleStudentPeriods, listEligibleStudentSubjects, listStudents, validateStudentAcademicRecord, validateStudentDeliberation } from '../../services/student.service'
+import { addStudentSubjectResult, createStudentAcademicRecord, getStudent, getStudentAcademicHistory, getStudentAcademicRecord, prepareStudentDeliberation, listEligibleStudentPeriods, listEligibleStudentSubjects, listStudents, updateStudent, validateStudentAcademicRecord, validateStudentDeliberation } from '../../services/student.service'
 import StudentsPage from '../StudentsPage/StudentsPage'
 import StudentDetailPage from './StudentDetailPage'
+import { personalDetailsDraft } from '../../types/student-personal-details'
 import type { AuthenticatedUser } from '../../../auth/services/auth.service'
 import { CurrentUserContext } from '../../../auth/components/current-user.context'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-vi.mock('../../services/student.service', () => ({ addStudentSubjectResult: vi.fn(), correctStudentAcademicRecord: vi.fn(), createStudentAcademicRecord: vi.fn(), getStudent: vi.fn(), getStudentAcademicHistory: vi.fn(), getStudentAcademicRecord: vi.fn(), getStudentDeliberation: vi.fn(), listEligibleStudentPeriods: vi.fn(), listEligibleStudentSubjects: vi.fn(), listStudents: vi.fn(), validateStudentAcademicRecord: vi.fn(), validateStudentDeliberation: vi.fn() }))
+vi.mock('../../services/student.service', () => ({ addStudentSubjectResult: vi.fn(), correctStudentAcademicRecord: vi.fn(), createStudentAcademicRecord: vi.fn(), getStudent: vi.fn(), getStudentAcademicHistory: vi.fn(), getStudentAcademicRecord: vi.fn(), prepareStudentDeliberation: vi.fn(), listEligibleStudentPeriods: vi.fn(), listEligibleStudentSubjects: vi.fn(), listStudents: vi.fn(), updateStudent: vi.fn(), validateStudentAcademicRecord: vi.fn(), validateStudentDeliberation: vi.fn() }))
 const mockGetStudent = vi.mocked(getStudent)
+const mockUpdateStudent = vi.mocked(updateStudent)
 const mockListStudents = vi.mocked(listStudents)
 const mockListPeriods = vi.mocked(listEligibleStudentPeriods)
 const mockGetRecord = vi.mocked(getStudentAcademicRecord)
-const mockGetDeliberation = vi.mocked(getStudentDeliberation)
+const mockPrepareDeliberation = vi.mocked(prepareStudentDeliberation)
 const mockGetHistory = vi.mocked(getStudentAcademicHistory)
 const mockListSubjects = vi.mocked(listEligibleStudentSubjects)
 const mockCreateRecord = vi.mocked(createStudentAcademicRecord)
@@ -56,7 +58,7 @@ describe('Student detail route', () => {
     mockListSubjects.mockResolvedValue([])
     mockCreateRecord.mockResolvedValue({})
     mockAddResult.mockResolvedValue({})
-    mockGetDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 12, failed_subjects: 0, decision: 'ADMITTED' })
+    mockPrepareDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 12, failed_subjects: 0, decision: 'ADMITTED', scope: 'PERIOD' })
     mockGetHistory.mockResolvedValue([])
   })
 
@@ -83,6 +85,45 @@ describe('Student detail route', () => {
     expect(page.textContent).toContain('Informations générales')
     expect(page.textContent).toContain('Non renseigné')
     expect(page.querySelector('a[href="/app/students"]')?.textContent).toContain('Retour aux élèves')
+  })
+
+  it('lets an authorized administrator edit the student identity and contact details', async () => {
+    mockGetStudent.mockResolvedValue({
+      id: 'student-1', firstName: 'Ada', lastName: 'Lovelace', email: 'old@example.test',
+      phone: null, studentNumber: 'OLD-1', status: 'active',
+      personalDetails: personalDetailsDraft({ post_name: 'Ancien', address: 'Rue A' }),
+    })
+    mockUpdateStudent.mockResolvedValue({
+      id: 'student-1', firstName: 'Ada', lastName: 'Byron', email: 'ada@example.test',
+      phone: '+243810000000', studentNumber: 'KIN-2026-0042', status: 'active',
+      personalDetails: personalDetailsDraft({ post_name: 'Mbuyi', address: 'Rue A' }),
+    })
+    const page = renderAt('/app/students/student-1')
+    await settle()
+
+    act(() => Array.from(page.querySelectorAll('button')).find((button) => button.textContent?.includes('Modifier le dossier'))?.click())
+    const lastName = page.querySelector('#student-last-name') as HTMLInputElement
+    const phone = page.querySelector('#student-phone') as HTMLInputElement
+    const registration = page.querySelector('#student-number') as HTMLInputElement
+    const postName = page.querySelector('#edit-student-post_name') as HTMLInputElement
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(lastName, 'Byron'); lastName.dispatchEvent(new Event('input', { bubbles: true }))
+      setter?.call(phone, '+243810000000'); phone.dispatchEvent(new Event('input', { bubbles: true }))
+      setter?.call(registration, 'KIN-2026-0042'); registration.dispatchEvent(new Event('input', { bubbles: true }))
+      setter?.call(postName, 'Mbuyi'); postName.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const form = phone.closest('form')!
+    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await Promise.resolve(); await Promise.resolve() })
+
+    expect(mockUpdateStudent).toHaveBeenCalledWith('student-1', {
+      firstName: 'Ada', lastName: 'Byron', email: 'old@example.test',
+      phone: '+243810000000', studentNumber: 'KIN-2026-0042',
+      personalDetails: { ...personalDetailsDraft({ address: 'Rue A' }), post_name: 'Mbuyi' },
+    })
+    expect(page.textContent).toContain('Ada Byron')
+    expect(page.textContent).toContain('KIN-2026-0042')
+    expect(page.textContent).toContain('Les informations administratives ont été enregistrées.')
   })
 
   it('shows an explicit empty state when no academic records exist', async () => {
@@ -160,7 +201,7 @@ describe('Student detail route', () => {
     mockGetStudent.mockResolvedValue({ id: 'student-1', firstName: 'Ada', lastName: 'Lovelace', email: null, status: 'active' })
     mockListPeriods.mockResolvedValue([{ id: 'period-1', academic_year_id: 'year-1', academic_year_label: '2026-2027', name: 'Trimestre 1' }])
     mockGetRecord.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', general_average: 16, failed_subjects: 0, credits_obtained: 24, total_credits: 24, status: 'VALIDATED', version: 3, subject_results: [] })
-    mockGetDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 2, average: 16, failed_subjects: 0, decision: 'ADMITTED' })
+    mockPrepareDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 2, average: 16, failed_subjects: 0, decision: 'ADMITTED', scope: 'PERIOD' })
 
     const page = renderAt('/app/students/student-1')
     await settle()
@@ -173,7 +214,7 @@ describe('Student detail route', () => {
     mockListPeriods.mockResolvedValue([{ id: 'period-1', academic_year_id: 'year-1', academic_year_label: '2026-2027', name: 'Trimestre 1' }])
     mockGetRecord.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', general_average: 14, failed_subjects: 0, credits_obtained: 0, total_credits: 24, status: 'DRAFT', version: 1, subject_results: [] })
     mockValidateRecord.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', general_average: 14, failed_subjects: 0, credits_obtained: 0, total_credits: 24, status: 'VALIDATED', version: 2, subject_results: [] })
-    mockGetDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 2, average: 14, failed_subjects: 0, decision: 'ADMITTED' })
+    mockPrepareDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 2, average: 14, failed_subjects: 0, decision: 'ADMITTED', scope: 'PERIOD' })
     mockGetHistory.mockResolvedValue([{ version: 2, status: 'VALIDATED', operation: 'VALIDATED', recorded_at: '2026-10-20T00:00:00Z', actor_id: 'admin-1', reason: null, snapshot: {} }])
 
     const page = renderAt('/app/students/student-1')
@@ -192,7 +233,7 @@ describe('Student detail route', () => {
     mockGetStudent.mockResolvedValue({ id: 'student-1', firstName: 'Ada', lastName: 'Lovelace', email: null, status: 'active' })
     mockListPeriods.mockResolvedValue([{ id: 'period-1', academic_year_id: 'year-1', academic_year_label: '2026-2027', name: 'Trimestre 1' }])
     mockGetRecord.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', general_average: 14, failed_subjects: 0, credits_obtained: 0, total_credits: 24, status: 'VALIDATED', version: 1, subject_results: [] })
-    mockGetDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 14, failed_subjects: 0, decision: 'ADMITTED', deliberation_status: 'PREPARED' })
+    mockPrepareDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 14, failed_subjects: 0, decision: 'ADMITTED', scope: 'PERIOD', deliberation_status: 'PREPARED' })
 
     const page = renderAt('/app/students/student-1')
     await settle()
@@ -204,8 +245,8 @@ describe('Student detail route', () => {
     mockGetStudent.mockResolvedValue({ id: 'student-1', firstName: 'Ada', lastName: 'Lovelace', email: null, status: 'active' })
     mockListPeriods.mockResolvedValue([{ id: 'period-1', academic_year_id: 'year-1', academic_year_label: '2026-2027', name: 'Trimestre 1' }])
     mockGetRecord.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', general_average: 14, failed_subjects: 0, credits_obtained: 0, total_credits: 24, status: 'VALIDATED', version: 1, subject_results: [] })
-    mockGetDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 14, failed_subjects: 0, decision: 'ADMITTED', deliberation_id: 'delib-1', deliberation_status: 'PREPARED', deliberation_version: 1 })
-    mockValidateDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 14, failed_subjects: 0, decision: 'ADMITTED', deliberation_id: 'delib-1', deliberation_status: 'VALIDATED', deliberation_version: 2 })
+    mockPrepareDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 14, failed_subjects: 0, decision: 'ADMITTED', scope: 'PERIOD', deliberation_id: 'delib-1', deliberation_status: 'PREPARED', deliberation_version: 1 })
+    mockValidateDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 14, failed_subjects: 0, decision: 'ADMITTED', scope: 'PERIOD', deliberation_id: 'delib-1', deliberation_status: 'VALIDATED', deliberation_version: 2 })
 
     const page = renderAt('/app/students/student-1')
     await settle()

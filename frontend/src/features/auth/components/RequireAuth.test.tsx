@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../../shared/api/client'
-import { clearSession, getCurrentUser, getSession } from '../services/auth.service'
+import { clearSession, getCachedUser, getCurrentUser, getSession } from '../services/auth.service'
 import { RequireAuth } from './RequireAuth'
 import { useCurrentUser } from './useCurrentUser'
 
@@ -13,6 +13,8 @@ vi.mock('../services/auth.service', () => ({
   clearSession: vi.fn(),
   getCurrentUser: vi.fn(),
   getSession: vi.fn(),
+  saveCachedUser: vi.fn(),
+  getCachedUser: vi.fn(() => null),
   SESSION_EXPIRED_EVENT: 'edunova:session-expired',
 }))
 
@@ -78,6 +80,8 @@ async function settle() {
 beforeEach(() => {
   mockedGetSession.mockReturnValue(session)
   mockedGetCurrentUser.mockResolvedValue(currentUser)
+  vi.mocked(getCachedUser).mockReturnValue(null)
+  Object.defineProperty(navigator, 'onLine', { configurable: true, value: true })
 })
 
 afterEach(() => {
@@ -112,6 +116,17 @@ describe('RequireAuth account context', () => {
 
     expect(page.textContent).toContain('marie@example.test — ADMIN')
     expect(mockedGetCurrentUser).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses the last verified user context when the device is offline', async () => {
+    mockedGetCurrentUser.mockRejectedValue(new TypeError('offline'))
+    vi.mocked(getCachedUser).mockReturnValue({ ...currentUser, tenantId: session.tenantId })
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    const page = renderProtected()
+    await settle()
+
+    expect(page.textContent).toContain('marie@example.test — ADMIN')
+    expect(mockedClearSession).not.toHaveBeenCalled()
   })
 
   it('clears and redirects when the server confirms the session is expired', async () => {

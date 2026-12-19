@@ -11,3 +11,5 @@ class AddSubjectResultRequest:
     average: float
     # Kept for source compatibility with internal callers; the use case ignores it.
     coefficient: float | None = None
+    actor_id: UUID | None = None
+    teacher_user_id: UUID | None = None

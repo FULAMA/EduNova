@@ -13,8 +13,16 @@ from src.identity.application.interfaces.parent_student_link_repository import (
 )
 from src.identity.application.use_cases.link_parent_student import LinkParentStudent
 from src.identity.application.use_cases.list_parent_children import ListParentChildren
+from src.infrastructure.repositories.sqlite_guardian_account_invitation_repository import (
+    SQLiteGuardianAccountInvitationRepository,
+)
+from src.presentation.api.schemas.guardian_account_invitation import (
+    GuardianAccountInvitationAcceptRequest,
+    GuardianAccountLinkResponse,
+)
 from src.billing.application.service import BillingService
 from src.presentation.api.dependencies import (
+    get_container,
     get_billing_service,
     get_list_student_attendance_use_case,
     get_link_parent_student_use_case,
@@ -245,3 +253,27 @@ def get_child_billing_summary(
             for balance in balances
         ]
     )
+
+
+@router.post(
+    "/parent-portal/guardian-invitations/accept",
+    response_model=GuardianAccountLinkResponse,
+    dependencies=_parent_only,
+)
+def accept_guardian_account_invitation(
+    data: GuardianAccountInvitationAcceptRequest,
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    container=Depends(get_container),
+):
+    repository = SQLiteGuardianAccountInvitationRepository(container._database)
+    try:
+        result = repository.consume(tenant.tenant_id, data.token, current_user.id)
+        return GuardianAccountLinkResponse(
+            student_id=result["student_id"],
+            relationship_type=result["relationship_type"],
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -44,6 +44,7 @@ class LoginUserResponse:
     tenant_selection_required: bool = False
     tenant_selection_token: str | None = None
     available_tenants: tuple[TenantOptionDto, ...] = ()
+    tenant_id: UUID | None = None
 
 
 class LoginUser:
@@ -89,6 +90,10 @@ class LoginUser:
         email = request.email
         password = request.password
         tenant_id = request.tenant_id
+        tenant_identifier = (request.tenant_identifier or "").strip().lower()
+
+        if tenant_id is not None and tenant_identifier:
+            raise ValueError("Un seul identifiant d etablissement peut etre fourni.")
 
         if not email.strip():
             raise ValueError(
@@ -125,7 +130,16 @@ class LoginUser:
             )
 
         # -------------------------------------------------------------
-        # Mode 1: Client explicitly supplied tenant_id (backward compat)
+        # Mode 1: Resolve an establishment locator, then authorize by UUID
+        # -------------------------------------------------------------
+        if tenant_identifier:
+            located_tenant = self._tenant_repository.find_by_slug(tenant_identifier)
+            if located_tenant is None:
+                raise ValueError("Acces tenant refuse.")
+            tenant_id = located_tenant.id
+
+        # -------------------------------------------------------------
+        # Mode 2: Explicit tenant UUID (backward compatibility)
         # -------------------------------------------------------------
         if tenant_id is not None:
             tenant = self._tenant_repository.find_by_id(tenant_id)
@@ -155,6 +169,7 @@ class LoginUser:
                     access_token=None,
                     refresh_token=None,
                     email=user.email,
+                    tenant_id=tenant_id,
                 )
 
             access_token = self._jwt_service.create_access_token(
@@ -175,6 +190,7 @@ class LoginUser:
                 access_token=access_token,
                 refresh_token=refresh_token,
                 email=user.email,
+                tenant_id=tenant_id,
             )
 
         # -------------------------------------------------------------
@@ -195,6 +211,7 @@ class LoginUser:
         if len(active_options) == 1:
             # Mono-tenant: auto-select the unique active establishment
             membership, tenant = active_options[0]
+            tenant_id = tenant.id
 
             if user.two_factor_enabled:
                 two_factor_token = (
@@ -211,6 +228,7 @@ class LoginUser:
                     access_token=None,
                     refresh_token=None,
                     email=user.email,
+                    tenant_id=tenant_id,
                 )
 
             access_token = self._jwt_service.create_access_token(
@@ -231,6 +249,7 @@ class LoginUser:
                 access_token=access_token,
                 refresh_token=refresh_token,
                 email=user.email,
+                tenant_id=tenant_id,
             )
 
         # Multi-tenant: require establishment selection via temporary token

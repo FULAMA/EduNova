@@ -30,8 +30,9 @@ export type Deliberation = {
   average: number
   failed_subjects: number
   decision: 'ADMITTED' | 'CONDITIONAL' | 'FAILED'
+  scope: 'PERIOD' | 'SEMESTER' | 'ANNUAL'
   deliberation_id?: string
-  deliberation_status?: 'PREPARED' | 'VALIDATED' | 'SUPERSEDED'
+  deliberation_status?: 'PREPARED' | 'VALIDATED' | 'REJECTED' | 'ISSUED' | 'SUPERSEDED'
   deliberation_version?: number
 }
 

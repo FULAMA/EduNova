@@ -2,6 +2,7 @@ from abc import ABC, abstractmethod
 from uuid import UUID
 
 from src.academic.domain.entities.student_academic_record import StudentAcademicRecord
+from src.shared.domain.events.domain_event import DomainEvent
 
 
 class StudentAcademicRecordRepository(ABC):
@@ -23,8 +24,9 @@ class StudentAcademicRecordRepository(ABC):
         operation: str = "SAVE",
         actor_id: UUID | None = None,
         reason: str | None = None,
+        events: tuple[DomainEvent, ...] = (),
     ) -> None:
-        """Insert a new record, or update one using its expected version."""
+        """Persist the aggregate and its integration events atomically."""
         raise NotImplementedError
 
     @abstractmethod

@@ -42,7 +42,8 @@ class SQLiteDeliberationRepository(DeliberationRepository):
                 last_error = exc
             if attempt < _SAVE_MAX_ATTEMPTS:
                 time.sleep(_SAVE_RETRY_DELAY_SECONDS * attempt)
-        assert last_error is not None
+        if last_error is None:
+            raise RuntimeError("Deliberation persistence retries ended without an error.")
         raise last_error
 
     def _insert(self, deliberation: Deliberation) -> Deliberation:
@@ -51,6 +52,7 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             student_id=deliberation.student_id, average=deliberation.average,
             failed_subjects=deliberation.failed_subjects, decision=deliberation.decision,
             tenant_id=deliberation.tenant_id, academic_period_id=deliberation.academic_period_id,
+            scope=deliberation.scope,
             record_version=deliberation.record_version, id=deliberation.id or uuid4(),
             status=deliberation.status, version=deliberation.version,
             created_by=deliberation.created_by, created_at=now,
@@ -59,14 +61,19 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             rejection_reason=deliberation.rejection_reason,
             report_card_id=deliberation.report_card_id,
             previous_version_id=deliberation.previous_version_id,
+            grading_scale=deliberation.grading_scale,
+            policy_profile_id=deliberation.policy_profile_id,
+            policy_version=deliberation.policy_version,
+            policy_snapshot_json=deliberation.policy_snapshot_json,
         )
         with self._database.connect() as connection:
             connection.execute("""INSERT INTO academic_deliberations
                 (id, tenant_id, student_id, academic_period_id, record_version, average,
                  failed_subjects, decision, status, version, created_by, created_at,
                  validated_by, validated_at, lifecycle_status, rejected_by,
-                 rejected_at, rejection_reason, report_card_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
+                 rejected_at, rejection_reason, report_card_id, grading_scale,
+                 policy_profile_id, policy_version, policy_snapshot_json, scope)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""", (
                     str(saved.id), str(saved.tenant_id), str(saved.student_id),
                     str(saved.academic_period_id), saved.record_version, saved.average,
                     saved.failed_subjects, saved.decision.value, saved.status.value, saved.version,
@@ -78,6 +85,11 @@ class SQLiteDeliberationRepository(DeliberationRepository):
                     saved.rejected_at.isoformat() if saved.rejected_at else None,
                     saved.rejection_reason,
                     str(saved.report_card_id) if saved.report_card_id else None,
+                    saved.grading_scale,
+                    str(saved.policy_profile_id) if saved.policy_profile_id else None,
+                    saved.policy_version,
+                    saved.policy_snapshot_json,
+                    saved.scope.value,
                 ))
             if saved.lifecycle_event is not None:
                 SQLiteLifecycleAuditRepository.save_event(
@@ -126,6 +138,14 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             or existing.record_version != deliberation.record_version
         ):
             return None
+        if existing.scope is not deliberation.scope:
+            raise ValueError("Une délibération de portée différente existe déjà pour cette version du dossier.")
+        if (
+            existing.policy_profile_id != deliberation.policy_profile_id
+            or existing.policy_version != deliberation.policy_version
+            or existing.policy_snapshot_json != deliberation.policy_snapshot_json
+        ):
+            raise ValueError("La politique de la délibération existante ne correspond pas à la nouvelle demande.")
         return existing
 
     def find_by_id(self, deliberation_id, tenant_id):
@@ -166,6 +186,7 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             decision=DeliberationDecision(row["decision"]),
             tenant_id=UUID(row["tenant_id"]),
             academic_period_id=UUID(row["academic_period_id"]),
+            scope=row["scope"] if "scope" in row.keys() else "PERIOD",
             record_version=row["record_version"], id=UUID(row["id"]),
             status=DeliberationStatus(
                 row["lifecycle_status"]
@@ -183,6 +204,10 @@ class SQLiteDeliberationRepository(DeliberationRepository):
             rejected_at=datetime.fromisoformat(row["rejected_at"]) if row["rejected_at"] else None,
             rejection_reason=row["rejection_reason"] if "rejection_reason" in row.keys() else None,
             report_card_id=UUID(row["report_card_id"]) if row["report_card_id"] else None,
+            grading_scale=row["grading_scale"] if "grading_scale" in row.keys() else 20.0,
+            policy_profile_id=UUID(row["policy_profile_id"]) if "policy_profile_id" in row.keys() and row["policy_profile_id"] else None,
+            policy_version=row["policy_version"] if "policy_version" in row.keys() else None,
+            policy_snapshot_json=row["policy_snapshot_json"] if "policy_snapshot_json" in row.keys() else None,
         )
 
     def validate(

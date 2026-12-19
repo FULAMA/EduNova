@@ -1,5 +1,6 @@
+import json
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from src.identity.application.interfaces.parent_student_link_repository import (
     ParentStudentLinkRepository,
@@ -16,7 +17,41 @@ class SQLiteParentStudentLinkRepository(ParentStudentLinkRepository):
         self._database = database
 
     def save(self, link: ParentStudentLink) -> None:
+        now = link.created_at.isoformat()
         with self._database.connect() as connection:
+            tenant_id = str(link.tenant_id)
+            parent_user_id = str(link.parent_user_id)
+            student_id = str(link.student_id)
+            actor_user_id = str(link.created_by)
+            existing = connection.execute(
+                """
+                SELECT relationship_type, status, guardian_relationship_id,
+                       created_by, created_at
+                FROM parent_student_links
+                WHERE tenant_id = ? AND parent_user_id = ? AND student_id = ?
+                """,
+                (tenant_id, parent_user_id, student_id),
+            ).fetchone()
+
+            action = "CREATED" if existing is None else "ADMIN_REAPPROVED"
+            before_state = (
+                {
+                    "relationship_type": existing["relationship_type"],
+                    "status": existing["status"],
+                    "guardian_relationship_id": existing["guardian_relationship_id"],
+                    "created_by": existing["created_by"],
+                    "created_at": existing["created_at"],
+                }
+                if existing is not None else None
+            )
+            after_state = {
+                "relationship_type": link.relationship_type.value,
+                "status": "ACTIVE",
+                "guardian_relationship_id": None,
+                "created_by": actor_user_id,
+                "created_at": now,
+            }
+
             connection.execute(
                 """
                 INSERT INTO parent_student_links (
@@ -25,15 +60,36 @@ class SQLiteParentStudentLinkRepository(ParentStudentLinkRepository):
                 ON CONFLICT (tenant_id, parent_user_id, student_id) DO UPDATE SET
                     relationship_type = excluded.relationship_type,
                     created_by = excluded.created_by,
-                    created_at = excluded.created_at
+                    created_at = excluded.created_at,
+                    status = 'ACTIVE',
+                    guardian_relationship_id = NULL
                 """,
                 (
-                    str(link.tenant_id),
-                    str(link.parent_user_id),
-                    str(link.student_id),
+                    tenant_id,
+                    parent_user_id,
+                    student_id,
                     link.relationship_type.value,
-                    str(link.created_by),
-                    link.created_at.isoformat(),
+                    actor_user_id,
+                    now,
+                ),
+            )
+            connection.execute(
+                """
+                INSERT INTO parent_student_link_audit (
+                    id, tenant_id, parent_user_id, student_id, actor_user_id,
+                    action, before_state, after_state, occurred_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(uuid4()),
+                    tenant_id,
+                    parent_user_id,
+                    student_id,
+                    actor_user_id,
+                    action,
+                    json.dumps(before_state, ensure_ascii=False) if before_state is not None else None,
+                    json.dumps(after_state, ensure_ascii=False),
+                    now,
                 ),
             )
 
@@ -43,7 +99,7 @@ class SQLiteParentStudentLinkRepository(ParentStudentLinkRepository):
                 """
                 SELECT tenant_id, parent_user_id, student_id, relationship_type, created_by, created_at
                 FROM parent_student_links
-                WHERE tenant_id = ? AND parent_user_id = ?
+                WHERE tenant_id = ? AND parent_user_id = ? AND status = 'ACTIVE'
                 ORDER BY created_at
                 """,
                 (str(tenant_id), str(parent_user_id)),
@@ -56,7 +112,7 @@ class SQLiteParentStudentLinkRepository(ParentStudentLinkRepository):
                 """
                 SELECT tenant_id, parent_user_id, student_id, relationship_type, created_by, created_at
                 FROM parent_student_links
-                WHERE tenant_id = ? AND student_id = ?
+                WHERE tenant_id = ? AND student_id = ? AND status = 'ACTIVE'
                 ORDER BY created_at
                 """,
                 (str(tenant_id), str(student_id)),
@@ -69,6 +125,7 @@ class SQLiteParentStudentLinkRepository(ParentStudentLinkRepository):
                 """
                 SELECT 1 FROM parent_student_links
                 WHERE tenant_id = ? AND parent_user_id = ? AND student_id = ?
+                  AND status = 'ACTIVE'
                 """,
                 (str(tenant_id), str(parent_user_id), str(student_id)),
             ).fetchone()

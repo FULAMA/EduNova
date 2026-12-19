@@ -45,6 +45,12 @@ def test_student_is_failed_with_low_average_and_too_many_failed_subjects():
     assert result.decision == DeliberationDecision.FAILED
 
 
+def test_passing_average_does_not_override_too_many_failed_subjects():
+    engine = DeliberationEngine(AcademicPolicy(max_failed_subjects=2))
+    result = engine.deliberate(student_id=uuid4(), average=14, failed_subjects=3)
+    assert result.decision == DeliberationDecision.FAILED
+
+
 def test_student_can_be_conditional():
 
     student_id = uuid4()

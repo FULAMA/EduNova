@@ -1,0 +1,37 @@
+/* Shared surfaces and typography for the application. */
+:root {
+  --color-background: #f5f5f2;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #edeee9;
+  --color-border: #dedfd8;
+  --color-text: #252b29;
+  --color-text-muted: #626963;
+  --color-primary: #284d43;
+  --color-primary-hover: #203e36;
+  --color-primary-soft: #e5ede7;
+  --color-accent: #507866;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 3px rgba(30, 38, 32, .06);
+  --shadow-md: 0 8px 22px rgba(30, 38, 32, .08);
+}
+
+.sidebar { background: var(--school-sidebar-bg, #263b34); border-right-color: rgba(255, 255, 255, .09); }
+.sidebar__mark, .sidebar__footer-mark { border-radius: 9px; }
+.sidebar__item { border-radius: 9px; }
+.sidebar__section-label { letter-spacing: .065em; }
+.sidebar__item:focus-visible, .sidebar__section-label:focus-visible, .sidebar__close:focus-visible {
+  outline-color: var(--school-sidebar-highlight, #b8d6b8);
+}
+.quick-link-card { background: var(--color-surface); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); min-height: 132px; transition: border-color 140ms ease, background-color 140ms ease; }
+.quick-link-card::after { display: none; }
+.quick-link-card:hover, .quick-link-card:focus-visible { transform: none; border-color: var(--color-accent); box-shadow: var(--shadow-sm); background: var(--color-primary-soft); }
+.quick-link-card__badge { background: var(--color-primary-soft); color: var(--color-primary); border-radius: 6px; letter-spacing: .04em; }
+.dashboard-page__section-title { font-weight: 750; letter-spacing: -.035em; }
+.dashboard-page__eyebrow { letter-spacing: .06em; }
+.dashboard-page__panel, .dashboard-page__account { box-shadow: var(--shadow-sm); }
+
+@media (prefers-reduced-motion: reduce) {
+  .quick-link-card { transition: none; }
+}

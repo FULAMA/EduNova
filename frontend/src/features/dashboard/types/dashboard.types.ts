@@ -19,15 +19,29 @@ export type ClassHeadcount = {
 }
 
 export type ClassFinancialSituation = {
-  class_id: string
+  class_id: string | null
   class_name: string
   expected: CurrencyAmount[]
   paid: CurrencyAmount[]
   remaining: CurrencyAmount[]
 }
 
+export type DashboardInsights = {
+  as_of_date: string
+  unassigned_students: number | null
+  multiple_class_students: number | null
+  overdue_charges: number | null
+  overdue_amounts: CurrencyAmount[]
+  reference_year_status?: string | null
+  reference_year_in_progress?: boolean | null
+}
+
 export type DirectionDashboardData = {
-  active_students: number
+  active_students: number | null
+  academic_available?: boolean
+  finance_available?: boolean
+  academic_year_label?: string | null
+  insights?: DashboardInsights | null
   headcount_by_class: ClassHeadcount[]
   expected_amounts: CurrencyAmount[]
   paid_amounts: CurrencyAmount[]
@@ -37,6 +51,7 @@ export type DirectionDashboardData = {
 }
 
 export type DashboardMetric = {
+  icon?: 'students' | 'classes' | 'finance' | 'chart'
   label: string
   value: string
   description: string

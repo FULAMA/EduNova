@@ -63,7 +63,9 @@ class FakeAcademicRecordRepository(StudentAcademicRecordRepository):
     def __init__(self):
         self.records = {}
 
-    def save(self, record, *, expected_version=None, operation="SAVE"):
+    def save(self, record, *, expected_version=None, operation="SAVE", actor_id=None, reason=None, events=()):
+        del actor_id, reason
+        self.events = getattr(self, "events", []) + list(events)
         key = (
             record.tenant_id,
             record.student_id,

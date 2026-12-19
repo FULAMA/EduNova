@@ -6,6 +6,7 @@ from src.academic.application.dto.student_summary import (
 )
 from src.academic.application.interfaces.student_repository import StudentRepository
 from src.academic.domain.entities.student import Student
+from src.academic.domain.entities.student_personal_details import StudentPersonalDetails
 
 
 def _optional_text(value: str | None) -> str | None:
@@ -27,6 +28,7 @@ class CreateStudent:
         email: str | None = None,
         phone: str | None = None,
         registration_number: str | None = None,
+        personal_details: StudentPersonalDetails | None = None,
     ) -> StudentSummary:
         clean_first_name = first_name.strip()
         clean_last_name = last_name.strip()
@@ -52,6 +54,7 @@ class CreateStudent:
             email=_optional_text(email),
             phone=_optional_text(phone),
             registration_number=clean_reg,
+            personal_details=personal_details or StudentPersonalDetails(),
         )
         self._repository.save(student)
         return StudentSummary(
@@ -61,6 +64,9 @@ class CreateStudent:
             email=student.email,
             active=student.active,
             registration_number=student.registration_number,
+            status=student.status.value if student.status else "ENROLLED",
+            phone=student.phone,
+            personal_details=student.personal_details,
             potential_duplicates=tuple(
                 StudentDuplicateCandidate(
                     id=candidate.id,

@@ -9,6 +9,8 @@ import {
   getCurrentUser,
   getSession,
   SESSION_EXPIRED_EVENT,
+  saveCachedUser,
+  getCachedUser,
 } from '../services/auth.service'
 
 type RequireAuthProps = {
@@ -37,17 +39,23 @@ export function RequireAuth({ children }: RequireAuthProps) {
     }
 
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+    const handleOnline = () => {
+      if (!cancelled) setRetryCount((count) => count + 1)
+    }
+    window.addEventListener('online', handleOnline)
 
     if (!session) {
       return () => {
         cancelled = true
         window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+        window.removeEventListener('online', handleOnline)
       }
     }
 
     getCurrentUser(session.accessToken)
       .then((currentUser) => {
         if (!cancelled) {
+          saveCachedUser(currentUser, session.tenantId)
           setUser(currentUser)
           setStatus('authenticated')
         }
@@ -60,7 +68,17 @@ export function RequireAuth({ children }: RequireAuthProps) {
             setUser(null)
             setStatus('unauthenticated')
           } else {
-            setStatus('error')
+            const canUseOfflineSession = !navigator.onLine || reason instanceof TypeError
+              || (reason instanceof ApiError && reason.status >= 500)
+            const cachedUser = canUseOfflineSession
+              ? getCachedUser(session.tenantId, session.email)
+              : null
+            if (cachedUser) {
+              setUser(cachedUser)
+              setStatus('authenticated')
+            } else {
+              setStatus('error')
+            }
           }
         }
       })
@@ -68,6 +86,7 @@ export function RequireAuth({ children }: RequireAuthProps) {
     return () => {
       cancelled = true
       window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired)
+      window.removeEventListener('online', handleOnline)
     }
   }, [session, retryCount])
 

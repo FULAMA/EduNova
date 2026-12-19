@@ -1,9 +1,14 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
 from src.infrastructure.persistence.database import SQLiteDatabase
 from src.presentation.api.container import ApplicationContainer
-from src.presentation.api.app import create_app
+
+# Importing the ASGI module creates its module-level app. Never let test collection
+# resolve that default app against a developer's persistent project database.
+os.environ["EDUNOVA_DATABASE_PATH"] = ":memory:"
 
 @pytest.fixture(scope="session")
 def template_database():
@@ -33,5 +38,7 @@ def application_container(memory_database):
 
 @pytest.fixture(scope="function")
 def api_client(application_container):
+    from src.presentation.api.app import create_app
+
     app = create_app(container=application_container)
     return TestClient(app)

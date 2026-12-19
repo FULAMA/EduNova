@@ -4,6 +4,8 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from src.academic.application.use_cases.create_subject import CreateSubject
+from src.academic.application.use_cases.create_academic_option import CreateAcademicOption
+from src.academic.application.use_cases.list_academic_options import ListAcademicOptions
 from src.academic.application.use_cases.create_academic_period import CreateAcademicPeriod
 from src.academic.application.use_cases.change_academic_period_status import ChangeAcademicPeriodStatus
 from src.academic.application.use_cases.list_academic_periods import ListAcademicPeriods
@@ -11,6 +13,8 @@ from src.academic.application.use_cases.list_subjects import ListSubjects
 from src.academic.application.use_cases.update_subject import UpdateSubject
 from src.presentation.api.dependencies import (
     get_create_subject_use_case,
+    get_create_academic_option_use_case,
+    get_list_academic_options_use_case,
     get_list_academic_periods_use_case,
     get_list_subjects_use_case,
     get_update_subject_use_case,
@@ -27,7 +31,10 @@ from src.presentation.api.schemas.subject import (
     AcademicPeriodInput,
 )
 from src.shared.application.context.tenant_context import TenantContext
-
+from src.presentation.api.schemas.academic_option import (
+    AcademicOptionInput,
+    AcademicOptionResponse,
+)
 router = APIRouter(prefix="/academic-catalogues", tags=["Academic Catalogues"])
 
 
@@ -71,7 +78,7 @@ def update_subject(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-@router.get("/periods", response_model=list[AcademicPeriodResponse], response_model_exclude_none=True, dependencies=[Depends(require_role("ADMIN"))])
+@router.get("/periods", response_model=list[AcademicPeriodResponse], response_model_exclude_none=True, dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def list_periods(
     use_case: ListAcademicPeriods = Depends(get_list_academic_periods_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
@@ -159,3 +166,53 @@ def close_period(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+@router.get(
+    "/options",
+    response_model=list[AcademicOptionResponse],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def list_academic_options(
+    use_case: ListAcademicOptions = Depends(get_list_academic_options_use_case),
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> list[AcademicOptionResponse]:
+    return [
+        AcademicOptionResponse(
+            id=item.id,
+            name=item.name,
+            code=item.code,
+            active=item.active,
+        )
+        for item in use_case.execute(tenant.tenant_id)
+    ]
+
+
+@router.post(
+    "/options",
+    response_model=AcademicOptionResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_role("ADMIN"))],
+)
+def create_academic_option(
+    data: AcademicOptionInput,
+    use_case: CreateAcademicOption = Depends(get_create_academic_option_use_case),
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> AcademicOptionResponse:
+    try:
+        item = use_case.execute(tenant.tenant_id, data.name, data.code)
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Ce code d'option existe déjà dans l'établissement.",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+    return AcademicOptionResponse(
+        id=item.id,
+        name=item.name,
+        code=item.code,
+        active=item.active,
+    )

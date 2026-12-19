@@ -17,11 +17,6 @@ class Assessment:
 
     def __post_init__(self):
         if not self.title.strip():
-            raise ValueError(
-                "Le titre de l'Ã©valuation ne peut pas Ãªtre vide."
-            )
-
+            raise ValueError("Le titre de l'évaluation ne peut pas être vide.")
         if not math.isfinite(self.maximum_score) or self.maximum_score <= 0:
-            raise ValueError(
-                "Le maximum de l'Ã©valuation doit Ãªtre supÃ©rieur Ã  zÃ©ro."
-            )
+            raise ValueError("Le maximum de l'évaluation doit être supérieur à zéro.")

@@ -33,6 +33,11 @@ class Tenant:
         repr=False,
     )
 
+    @property
+    def tenant_uid(self) -> UUID:
+        """Stable establishment identity; canonical storage field is tenants.id."""
+        return self.id
+
     def __post_init__(self):
         if self.status is None:
             object.__setattr__(

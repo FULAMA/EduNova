@@ -11,6 +11,7 @@ from src.presentation.api.schemas.dashboard import (
     ClassHeadcount,
     CurrencyAmount,
     DirectionDashboardResponse,
+    DashboardInsights,
     RecoveryRate,
 )
 from src.shared.application.context.tenant_context import TenantContext
@@ -28,9 +29,24 @@ def get_direction_dashboard(
     use_case: GetDirectionDashboard = Depends(get_direction_dashboard_use_case),
     tenant: TenantContext = Depends(get_tenant_context),
 ) -> DirectionDashboardResponse:
-    view = use_case.execute(tenant.tenant_id)
+    view = use_case.execute(tenant.tenant_id, allow_partial=True)
     return DirectionDashboardResponse(
         active_students=view.active_students,
+        academic_available=view.academic_available,
+        finance_available=view.finance_available,
+        academic_year_label=view.academic_year_label,
+        insights=DashboardInsights(
+            as_of_date=view.insights.as_of_date,
+            unassigned_students=view.insights.unassigned_students,
+            multiple_class_students=view.insights.multiple_class_students,
+            overdue_charges=view.insights.overdue_charges,
+            reference_year_status=view.insights.reference_year_status,
+            reference_year_in_progress=view.insights.reference_year_in_progress,
+            overdue_amounts=[
+                CurrencyAmount(currency=Currency(item.currency), amount=item.amount)
+                for item in view.insights.overdue_amounts
+            ],
+        ) if view.insights is not None else None,
         headcount_by_class=[
             ClassHeadcount(
                 class_id=item.class_id,

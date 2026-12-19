@@ -17,20 +17,17 @@ class DeliberationEngine:
         failed_subjects: int,
     ) -> Deliberation:
 
-        if self.policy.has_passing_average(average):
-            decision = DeliberationDecision.ADMITTED
-
-        elif self.policy.can_pass_with_failed_subjects(
-            failed_subjects
-        ):
-            decision = DeliberationDecision.CONDITIONAL
-
-        else:
+        if failed_subjects > self.policy.max_failed_subjects:
             decision = DeliberationDecision.FAILED
+        elif self.policy.has_passing_average(average):
+            decision = DeliberationDecision.ADMITTED
+        else:
+            decision = DeliberationDecision.CONDITIONAL
 
         return Deliberation(
             student_id=student_id,
             average=average,
             failed_subjects=failed_subjects,
             decision=decision,
+            grading_scale=self.policy.grading_scale,
         )

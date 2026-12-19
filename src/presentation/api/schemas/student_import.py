@@ -1,24 +1,16 @@
-from pydantic import BaseModel, ConfigDict
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class StudentImportPreviewInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    csv_content: str
-
-
-class StudentImportRowInput(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    line: int
-    first_name: str
-    last_name: str
-    email: str | None = None
-    phone: str | None = None
-    registration_number: str | None = None
+    csv_content: str = Field(min_length=1, max_length=2_000_000)
 
 
 class StudentImportCommitInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    rows: list[StudentImportRowInput]
+    preview_id: UUID
 
 
 class StudentImportPotentialDuplicate(BaseModel):
@@ -42,6 +34,7 @@ class StudentImportErrorRow(BaseModel):
 
 
 class StudentImportPreviewResponse(BaseModel):
+    preview_id: str
     total_lines: int
     valid_count: int
     error_count: int

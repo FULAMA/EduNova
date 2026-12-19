@@ -6,6 +6,9 @@ from src.academic.domain.entities.academic_option import AcademicOption
 
 class AcademicOptionRepository(ABC):
 
+    def list_by_tenant(self, tenant_id: UUID) -> tuple[AcademicOption, ...]:
+        raise NotImplementedError
+
     @abstractmethod
     def save(
         self,

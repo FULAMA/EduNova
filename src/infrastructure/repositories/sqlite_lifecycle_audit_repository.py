@@ -40,18 +40,15 @@ class SQLiteLifecycleAuditRepository:
         self,
         aggregate_type: str,
         aggregate_id: UUID,
-        tenant_id: UUID | None = None,
+        tenant_id: UUID,
     ) -> tuple[LifecycleAuditEvent, ...]:
         query = """
             SELECT event_id, aggregate_type, aggregate_id, tenant_id,
                    from_status, to_status, actor_id, actor_role, reason, occurred_at
             FROM lifecycle_audit_events
-            WHERE aggregate_type = ? AND aggregate_id = ?
+            WHERE tenant_id = ? AND aggregate_type = ? AND aggregate_id = ?
         """
-        params: list[str] = [aggregate_type, str(aggregate_id)]
-        if tenant_id is not None:
-            query += " AND tenant_id = ?"
-            params.append(str(tenant_id))
+        params: list[str] = [str(tenant_id), aggregate_type, str(aggregate_id)]
         query += " ORDER BY occurred_at, event_id"
 
         with self._database.connect() as connection:

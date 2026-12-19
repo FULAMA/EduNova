@@ -30,6 +30,7 @@ class DeliberationResponse(BaseModel):
     average: float
     failed_subjects: int
     decision: str
+    scope: str = "PERIOD"
     deliberation_id: UUID | None = None
     deliberation_status: str = "PREPARED"
     deliberation_version: int = 1

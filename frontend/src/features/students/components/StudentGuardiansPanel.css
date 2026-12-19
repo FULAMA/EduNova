@@ -1,0 +1,45 @@
+.student-guardians {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border-subtle, #d9e0e5);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+.student-guardians__header, .student-guardians__item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.student-guardians__header h2, .student-guardians__form h3 { margin: 0; }
+.student-guardians__header p, .student-guardians__empty, .student-guardians__hint { margin: .25rem 0 0; color: var(--text-muted, #5c6870); }
+.student-guardians__list { display: grid; gap: .65rem; }
+.student-guardians__item { align-items: center; padding: .85rem; border: 1px solid var(--border-subtle, #e0e5e8); border-radius: 8px; }
+.student-guardians__identity { display: grid; gap: .2rem; min-width: 12rem; }
+.student-guardians__identity small { color: var(--text-muted, #5c6870); overflow-wrap: anywhere; }
+.student-guardians__flags { display: flex; flex-wrap: wrap; gap: .35rem; }
+.student-guardians__flags span, .student-guardians__header > span { font-size: .8rem; padding: .2rem .45rem; border-radius: 5px; background: var(--surface-muted, #eef2f4); }
+.student-guardians__ended { color: #7b3d30; }
+.student-guardians__item button, .student-guardians__form button { border: 1px solid var(--border-strong, #aab5bc); border-radius: 7px; padding: .5rem .75rem; background: var(--surface, #fff); cursor: pointer; }
+.student-guardians__form { display: grid; gap: .85rem; padding-top: 1rem; border-top: 1px solid var(--border-subtle, #e0e5e8); }
+.student-guardians__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.student-guardians__fields label { display: grid; gap: .35rem; font-size: .9rem; }
+.student-guardians__fields input, .student-guardians__fields select { width: 100%; min-height: 2.5rem; padding: .45rem .6rem; border: 1px solid var(--border-strong, #aab5bc); border-radius: 6px; background: var(--surface, #fff); color: inherit; }
+.student-guardians__checks { display: flex; flex-wrap: wrap; gap: 1rem; }
+.student-guardians__checks label { display: flex; align-items: center; gap: .4rem; }
+.student-guardians__hint { font-size: .85rem; }
+.student-guardians__message { color: #a12622; }
+.student-guardians__notice { color: #17613b; }
+@media (max-width: 700px) {
+  .student-guardians__fields { grid-template-columns: 1fr; }
+  .student-guardians__item { align-items: stretch; flex-direction: column; }
+}
+
+.student-guardians__edit { display: grid; flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
+.student-guardians__edit label { display: grid; gap: .3rem; font-size: .85rem; }
+.student-guardians__edit input { width: 100%; min-height: 2.4rem; padding: .4rem .55rem; border: 1px solid var(--border-strong, #aab5bc); border-radius: 6px; background: var(--surface, #fff); color: inherit; }
+.student-guardians__actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+@media (max-width: 700px) {
+  .student-guardians__edit { grid-template-columns: 1fr; }
+}

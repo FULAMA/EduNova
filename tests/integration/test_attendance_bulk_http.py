@@ -123,7 +123,83 @@ def test_admin_records_whole_class_at_once():
     statuses = {entry["student_id"]: entry["status"] for entry in roster}
     assert statuses[str(student_ids[0])] == "PRESENT"
     assert statuses[str(student_ids[1])] == "ABSENT"
-    assert roster[0]["justified"] is (roster[0]["student_id"] == str(student_ids[1])) or True
+    by_student = {entry["student_id"]: entry for entry in roster}
+    assert by_student[str(student_ids[0])]["justified"] is False
+    assert by_student[str(student_ids[1])]["justified"] is True
+
+
+def test_bulk_conflict_rolls_back_every_new_record():
+    client, container, admin = _client_for("ADMIN")
+    year_id, period_id, class_id, student_ids = _seed_classroom(container, admin.id)
+
+    existing = client.post("/attendance", json={
+        "student_id": str(student_ids[1]),
+        "academic_class_id": str(class_id),
+        "academic_year_id": str(year_id),
+        "academic_period_id": str(period_id),
+        "attendance_date": "2026-10-05",
+        "status": "PRESENT",
+    })
+    assert existing.status_code == 201, existing.text
+
+    response = client.post("/attendance/bulk", json={
+        "academic_class_id": str(class_id),
+        "academic_year_id": str(year_id),
+        "academic_period_id": str(period_id),
+        "attendance_date": "2026-10-05",
+        "entries": [
+            {"student_id": str(student_ids[0]), "status": "ABSENT"},
+            {"student_id": str(student_ids[1]), "status": "ABSENT"},
+        ],
+    })
+    assert response.status_code == 409
+
+    roster = client.get(
+        f"/attendance/roster?academic_class_id={class_id}"
+        f"&academic_period_id={period_id}&attendance_date=2026-10-05"
+    )
+    by_student = {entry["student_id"]: entry for entry in roster.json()}
+    assert by_student[str(student_ids[0])]["status"] is None
+    assert by_student[str(student_ids[1])]["status"] == "PRESENT"
+
+
+def test_direction_office_member_can_roster_and_bulk_record():
+    admin_client, container, admin = _client_for("ADMIN")
+    year_id, period_id, class_id, student_ids = _seed_classroom(container, admin.id)
+    office_client, _, _ = _client_for("DIRECTION", container)
+
+    roster = office_client.get(
+        f"/attendance/roster?academic_class_id={class_id}"
+        f"&academic_period_id={period_id}&attendance_date=2026-10-05"
+    )
+    assert roster.status_code == 200
+    assert len(roster.json()) == 2
+    assert office_client.get('/academic-catalogues/periods').status_code == 200
+
+    response = office_client.post("/attendance/bulk", json={
+        "academic_class_id": str(class_id),
+        "academic_year_id": str(year_id),
+        "academic_period_id": str(period_id),
+        "attendance_date": "2026-10-05",
+        "entries": [
+            {"student_id": str(student_ids[0]), "status": "PRESENT"},
+            {"student_id": str(student_ids[1]), "status": "ABSENT", "justified": True},
+        ],
+    })
+    assert response.status_code == 201, response.text
+    assert all(item["recorded_by"] for item in response.json())
+
+    # DIRECTION peut aussi consulter les relevés et corriger avec contrôle de version.
+    record_id = response.json()[1]["id"]
+    records = office_client.get(
+        f"/attendance/students/{student_ids[1]}/records?academic_period_id={period_id}"
+    )
+    assert records.status_code == 200
+    corrected = office_client.put(f"/attendance/{record_id}", json={
+        "status": "ABSENT", "justified": False, "expected_version": 1,
+    })
+    assert corrected.status_code == 200
+    assert corrected.json()["version"] == 2
 
 
 def test_assigned_teacher_can_roster_and_bulk_record():
@@ -223,6 +299,34 @@ def test_student_without_active_assignment_rejected():
     assert resp.status_code == 400
 
 
+def test_suspended_student_cannot_be_pointed_even_with_stale_active_assignment():
+    client, container, admin = _client_for("ADMIN")
+    year_id, period_id, class_id, student_ids = _seed_classroom(container, admin.id)
+    with container._database.connect() as connection:
+        connection.execute(
+            "UPDATE students SET active = 0 WHERE tenant_id = ? AND id = ?",
+            (str(TEST_TENANT_ID), str(student_ids[1])),
+        )
+
+    response = client.post("/attendance/bulk", json={
+        "academic_class_id": str(class_id),
+        "academic_year_id": str(year_id),
+        "academic_period_id": str(period_id),
+        "attendance_date": "2026-10-05",
+        "entries": [
+            {"student_id": str(student_ids[0]), "status": "PRESENT"},
+            {"student_id": str(student_ids[1]), "status": "ABSENT"},
+        ],
+    })
+    assert response.status_code == 400
+    with container._database.connect() as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM attendance_records WHERE tenant_id = ?",
+            (str(TEST_TENANT_ID),),
+        ).fetchone()[0]
+    assert count == 0
+
+
 def test_parent_and_student_cannot_access_roster_or_bulk():
     client, container, admin = _client_for("ADMIN")
     year_id, period_id, class_id, student_ids = _seed_classroom(container, admin.id)
@@ -239,3 +343,43 @@ def test_parent_and_student_cannot_access_roster_or_bulk():
         "attendance_date": "2026-10-05",
         "entries": [{"student_id": str(student_ids[0]), "status": "PRESENT"}],
     }).status_code == 403
+
+
+def test_roster_authorization_uses_active_tenant_membership_role():
+    admin_client, container, admin = _client_for("ADMIN")
+    year_id, period_id, class_id, _ = _seed_classroom(container, admin.id)
+    office_client, _, office = _client_for("DIRECTION", container)
+
+    # The global user role must never override the active tenant membership role.
+    with container._database.connect() as connection:
+        connection.execute(
+            "UPDATE memberships SET role='PARENT' WHERE user_id=? AND tenant_id=?",
+            (str(office.id), str(TEST_TENANT_ID)),
+        )
+
+    response = office_client.get(
+        f"/attendance/roster?academic_class_id={class_id}"
+        f"&academic_period_id={period_id}&attendance_date=2026-10-05"
+    )
+    assert response.status_code == 403
+
+
+def test_canonical_prof_role_can_roster_and_bulk_record():
+    client, container, admin = _client_for("ADMIN")
+    year_id, period_id, class_id, student_ids = _seed_classroom(container, admin.id)
+    prof_client, _, prof = _client_for("PROF", container)
+    _assign_teacher(container, prof.id, class_id, year_id, admin.id)
+
+    roster = prof_client.get(
+        f"/attendance/roster?academic_class_id={class_id}"
+        f"&academic_period_id={period_id}&attendance_date=2026-10-05"
+    )
+    assert roster.status_code == 200
+    response = prof_client.post("/attendance/bulk", json={
+        "academic_class_id": str(class_id),
+        "academic_year_id": str(year_id),
+        "academic_period_id": str(period_id),
+        "attendance_date": "2026-10-05",
+        "entries": [{"student_id": str(student_ids[0]), "status": "PRESENT"}],
+    })
+    assert response.status_code == 201, response.text

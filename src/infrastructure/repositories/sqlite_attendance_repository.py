@@ -110,12 +110,47 @@ class SQLiteAttendanceRepository(AttendanceRepository):
                 str(academic_period_id))).fetchall()
         return tuple(self._to_entity(row) for row in rows)
 
+    def intelligence_summary(self, tenant_id: UUID) -> dict[str, object]:
+        """Tenant-scoped attendance counters only; no student-level records are returned."""
+        with self._database.connect() as connection:
+            rows = connection.execute(
+                """SELECT status, justified, COUNT(*) AS total
+                   FROM attendance_records WHERE tenant_id=?
+                   GROUP BY status, justified""",
+                (str(tenant_id),),
+            ).fetchall()
+            recent_rows = connection.execute(
+                """SELECT status, justified, COUNT(*) AS total
+                   FROM attendance_records
+                   WHERE tenant_id=? AND attendance_date >= date('now', '-30 days')
+                   GROUP BY status, justified""",
+                (str(tenant_id),),
+            ).fetchall()
+        def aggregate(source):
+            counts = {"PRESENT": 0, "ABSENT": 0, "LATE": 0,
+                      "justified_absences": 0, "unjustified_absences": 0}
+            for row in source:
+                status = str(row["status"])
+                total = int(row["total"])
+                counts[status] += total
+                if status == "ABSENT":
+                    counts["justified_absences" if bool(row["justified"]) else "unjustified_absences"] += total
+            sessions = counts["PRESENT"] + counts["ABSENT"] + counts["LATE"]
+            counts["total_sessions"] = sessions
+            counts["attendance_rate_percent"] = round(counts["PRESENT"] / sessions * 100, 2) if sessions else None
+            return counts
+        return {"all_time": aggregate(rows), "last_30_days": aggregate(recent_rows)}
+
     def has_active_assignment(self, tenant_id: UUID, student_id: UUID,
                                academic_class_id: UUID, academic_year_id: UUID) -> bool:
         with self._database.connect() as connection:
-            row = connection.execute("""SELECT 1 FROM student_assignments
-                WHERE tenant_id=? AND student_id=? AND academic_class_id=?
-                  AND academic_year_id=? AND status='ACTIVE' LIMIT 1""",
+            row = connection.execute("""SELECT 1
+                FROM student_assignments a
+                JOIN students s
+                  ON s.id = a.student_id AND s.tenant_id = a.tenant_id
+                WHERE a.tenant_id=? AND a.student_id=? AND a.academic_class_id=?
+                  AND a.academic_year_id=? AND a.status='ACTIVE' AND s.active=1
+                LIMIT 1""",
                 (str(tenant_id), str(student_id), str(academic_class_id),
                  str(academic_year_id))).fetchone()
         return row is not None

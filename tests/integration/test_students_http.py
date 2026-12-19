@@ -50,6 +50,47 @@ def insert_student(container: ApplicationContainer, tenant_id=TEST_TENANT_ID):
                 1,
             ),
         )
+        if tenant_id == TEST_TENANT_ID:
+            year = connection.execute(
+                "SELECT id FROM academic_years WHERE tenant_id = ? AND status = 'ACTIVE'",
+                (str(tenant_id),),
+            ).fetchone()
+            if year is None:
+                academic_year_id = uuid4()
+                connection.execute(
+                    """
+                    INSERT INTO academic_years (
+                        id, tenant_id, label, start_date, end_date, status
+                    ) VALUES (?, ?, '2026-2027', '2026-09-01', '2027-07-31', 'ACTIVE')
+                    """,
+                    (str(academic_year_id), str(tenant_id)),
+                )
+            else:
+                academic_year_id = year["id"]
+            academic_class = connection.execute(
+                "SELECT id FROM academic_classes WHERE tenant_id = ? LIMIT 1",
+                (str(tenant_id),),
+            ).fetchone()
+            if academic_class is None:
+                academic_class_id = uuid4()
+                connection.execute(
+                    "INSERT INTO academic_classes (id, tenant_id, name) VALUES (?, ?, '6e primaire')",
+                    (str(academic_class_id), str(tenant_id)),
+                )
+            else:
+                academic_class_id = academic_class["id"]
+            connection.execute(
+                """
+                INSERT INTO enrollments (
+                    id, tenant_id, student_id, academic_year_id, academic_class_id,
+                    enrollment_date, end_date, status
+                ) VALUES (?, ?, ?, ?, ?, '2026-09-01', NULL, 'ACTIVE')
+                """,
+                (
+                    str(uuid4()), str(tenant_id), str(student_id),
+                    str(academic_year_id), str(academic_class_id),
+                ),
+            )
     return student_id
 
 
@@ -67,8 +108,9 @@ def test_admin_lists_only_students_from_active_tenant():
             "first_name": "Ada",
             "last_name": "Lovelace",
             "email": "ada@example.test",
-        "registration_number": None,
+            "registration_number": None,
             "active": True,
+            "status": "ENROLLED",
         }
     ]
 
@@ -161,6 +203,7 @@ def test_admin_gets_student_detail_from_active_tenant():
         "email": "ada@example.test",
         "registration_number": None,
         "active": True,
+        "status": "ENROLLED",
     }
 
 
@@ -278,6 +321,7 @@ def test_created_student_stays_in_creator_tenant():
     assert created.status_code == 201
     created_payload = created.json()
     assert created_payload.pop("potential_duplicates") == []
+    created_payload.pop("phone")
     assert listed.json() == [created_payload]
 
 
@@ -325,3 +369,194 @@ def test_create_student_warns_about_same_tenant_potential_duplicates():
             "registration_number": None,
         }
     ]
+
+
+def test_admin_can_issue_inspect_and_revoke_single_use_student_invitation():
+    client, container, admin = create_client()
+    student_id = insert_student(container)
+
+    initial = client.get(f"/students/{student_id}/account")
+    assert initial.status_code == 200
+    assert initial.json() == {
+        "status": "NONE",
+        "login_identifier": None,
+        "expires_at": None,
+    }
+
+    issued = client.post(f"/students/{student_id}/account/invitations")
+    assert issued.status_code == 201
+    payload = issued.json()
+    assert len(payload["token"]) >= 40
+    assert payload["expires_at"]
+
+    with container._database.connect() as connection:
+        row = connection.execute(
+            "SELECT token_hash, status, created_by, enrollment_id FROM student_account_invitations WHERE student_id = ?",
+            (str(student_id),),
+        ).fetchone()
+    import hashlib
+    assert row["token_hash"] == hashlib.sha256(payload["token"].encode()).hexdigest()
+    assert row["token_hash"] != payload["token"]
+    assert row["status"] == "PENDING"
+    assert row["created_by"] == str(admin.id)
+    assert row["enrollment_id"]
+
+    pending = client.get(f"/students/{student_id}/account")
+    assert pending.status_code == 200
+    assert pending.json()["status"] == "PENDING"
+
+    revoked = client.delete(f"/students/{student_id}/account/invitations")
+    assert revoked.status_code == 204
+    status_after_revoke = client.get(f"/students/{student_id}/account")
+    assert status_after_revoke.json()["status"] == "REVOKED"
+
+
+def test_student_invitation_endpoints_are_admin_only_and_tenant_scoped():
+    teacher_client, container, _ = create_client(role="TEACHER")
+    student_id = insert_student(container)
+    assert teacher_client.get(f"/students/{student_id}/account").status_code == 403
+    assert teacher_client.post(f"/students/{student_id}/account/invitations").status_code == 403
+
+    admin_client, _, _ = create_client(role="ADMIN")
+    other_tenant_student_id = insert_student(container, uuid4())
+    assert admin_client.post(
+        f"/students/{other_tenant_student_id}/account/invitations"
+    ).status_code == 409
+
+
+def test_student_invitation_cannot_be_issued_for_inactive_student():
+    client, container, _ = create_client()
+    student_id = insert_student(container)
+    with container._database.connect() as connection:
+        connection.execute(
+            "UPDATE students SET active = 0 WHERE tenant_id = ? AND id = ?",
+            (str(TEST_TENANT_ID), str(student_id)),
+        )
+
+    response = client.post(f"/students/{student_id}/account/invitations")
+
+    assert response.status_code == 409
+
+
+def test_reissuing_invitation_revokes_previous_token_hash():
+    client, container, _ = create_client()
+    student_id = insert_student(container)
+
+    first = client.post(f"/students/{student_id}/account/invitations")
+    second = client.post(f"/students/{student_id}/account/invitations")
+
+    assert first.status_code == second.status_code == 201
+    assert first.json()["token"] != second.json()["token"]
+    with container._database.connect() as connection:
+        rows = connection.execute(
+            "SELECT token_hash, status FROM student_account_invitations "
+            "WHERE tenant_id = ? AND student_id = ? ORDER BY created_at",
+            (str(TEST_TENANT_ID), str(student_id)),
+        ).fetchall()
+    assert [row["status"] for row in rows] == ["REVOKED", "PENDING"]
+
+
+def test_student_account_status_reflects_verified_active_link():
+    client, container, admin = create_client()
+    student_id = insert_student(container)
+    student_user = User(uuid4(), "linked-student@example.test", "hash", "STUDENT")
+    container._user_repository().save(student_user)
+    seed_membership(container, student_user.id, role="STUDENT")
+
+    linked = client.post("/student-links", json={
+        "user_id": str(student_user.id),
+        "student_id": str(student_id),
+    })
+    assert linked.status_code == 201
+
+    response = client.get(f"/students/{student_id}/account")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ACTIVE",
+        "login_identifier": "linked-student@example.test",
+        "expires_at": None,
+    }
+
+
+def test_student_can_atomically_consume_invitation_and_link_existing_school_account():
+    admin_client, container, admin = create_client()
+    student_id = insert_student(container)
+    student_user = User(uuid4(), "student-activation@example.test", "hashed-password", "STUDENT")
+    container._user_repository().save(student_user)
+    seed_membership(container, student_user.id, role="STUDENT")
+    student_token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
+        user_id=student_user.id, role="STUDENT", tenant_id=TEST_TENANT_ID,
+    )
+    student_client = TestClient(create_app(container))
+    student_client.headers["Authorization"] = f"Bearer {student_token}"
+
+    invitation = admin_client.post(
+        f"/students/{student_id}/account/invitations"
+    )
+    assert invitation.status_code == 201, invitation.text
+    token = invitation.json()["token"]
+
+    activated = student_client.post(
+        "/student-account/activate", json={"token": token}
+    )
+    assert activated.status_code == 200, activated.text
+    assert activated.json() == {"status": "ACTIVATED", "student_id": str(student_id)}
+
+    with container._database.connect() as connection:
+        link = connection.execute(
+            "SELECT user_id, student_id, created_by FROM student_user_links WHERE tenant_id = ? AND student_id = ?",
+            (str(TEST_TENANT_ID), str(student_id)),
+        ).fetchone()
+        invitation_status = connection.execute(
+            "SELECT status FROM student_account_invitations WHERE tenant_id = ? AND student_id = ?",
+            (str(TEST_TENANT_ID), str(student_id)),
+        ).fetchone()
+    assert link["user_id"] == str(student_user.id)
+    assert link["student_id"] == str(student_id)
+    assert link["created_by"] == str(student_user.id)
+    assert invitation_status["status"] == "CONSUMED"
+
+    replay = student_client.post("/student-account/activate", json={"token": token})
+    assert replay.status_code == 409
+
+    with container._database.connect() as connection:
+        connection.execute(
+            "UPDATE enrollments SET status = 'TRANSFERRED', end_date = '2026-12-17' WHERE tenant_id = ? AND student_id = ?",
+            (str(TEST_TENANT_ID), str(student_id)),
+        )
+    existing_session = student_client.get("/me/student")
+    assert existing_session.status_code == 403
+
+
+def test_student_activation_rechecks_enrollment_after_invitation_issue():
+    admin_client, container, _ = create_client()
+    student_id = insert_student(container)
+    student_user = User(uuid4(), "student-transfer@example.test", "hashed-password", "STUDENT")
+    container._user_repository().save(student_user)
+    seed_membership(container, student_user.id, role="STUDENT")
+    student_token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
+        user_id=student_user.id, role="STUDENT", tenant_id=TEST_TENANT_ID,
+    )
+    student_client = TestClient(create_app(container))
+    student_client.headers["Authorization"] = f"Bearer {student_token}"
+
+    invitation = admin_client.post(
+        f"/students/{student_id}/account/invitations"
+    )
+    assert invitation.status_code == 201, invitation.text
+    with container._database.connect() as connection:
+        connection.execute(
+            "UPDATE enrollments SET status = 'TRANSFERRED', end_date = '2026-12-17' WHERE tenant_id = ? AND student_id = ?",
+            (str(TEST_TENANT_ID), str(student_id)),
+        )
+
+    response = student_client.post(
+        "/student-account/activate", json={"token": invitation.json()["token"]}
+    )
+    assert response.status_code == 409
+    with container._database.connect() as connection:
+        links = connection.execute(
+            "SELECT COUNT(*) FROM student_user_links WHERE tenant_id = ? AND student_id = ?",
+            (str(TEST_TENANT_ID), str(student_id)),
+        ).fetchone()[0]
+    assert links == 0

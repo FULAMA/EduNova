@@ -160,3 +160,35 @@ def test_repository_correction_is_versioned_and_keeps_original_author() -> None:
 
         with pytest.raises(ValueError, match="modifi"):
             repository.correct(corrected, expected_version=1, changed_by=correction_actor)
+
+
+def test_intelligence_summary_returns_aggregate_counts_and_isolates_tenants() -> None:
+    with TemporaryDirectory(prefix="edunova-attendance-summary-") as directory:
+        path = Path(directory) / "attendance.db"
+        create_schema(path)
+        student_id, class_id, year_id, period_id, _, actor_id = seed_assignment(path, TENANT_ID)
+        other_student, other_class, other_year, other_period, _, other_actor = seed_assignment(path, OTHER_TENANT_ID)
+        repository = SQLiteAttendanceRepository(ClosingSQLiteDatabase(path))
+        for day, status, justified in (
+            (date(2026, 12, 1), AttendanceStatus.PRESENT, False),
+            (date(2026, 12, 2), AttendanceStatus.ABSENT, True),
+            (date(2026, 12, 3), AttendanceStatus.ABSENT, False),
+            (date(2026, 12, 4), AttendanceStatus.LATE, False),
+        ):
+            repository.record(Attendance(
+                uuid4(), TENANT_ID, student_id, class_id, year_id, period_id,
+                day, status, justified=justified, recorded_by=actor_id,
+            ))
+        repository.record(Attendance(
+            uuid4(), OTHER_TENANT_ID, other_student, other_class, other_year, other_period,
+            date(2026, 12, 1), AttendanceStatus.ABSENT, justified=False, recorded_by=other_actor,
+        ))
+
+        summary = repository.intelligence_summary(TENANT_ID)
+        assert summary["all_time"] == {
+            "PRESENT": 1, "ABSENT": 2, "LATE": 1,
+            "justified_absences": 1, "unjustified_absences": 1,
+            "total_sessions": 4, "attendance_rate_percent": 25.0,
+        }
+        assert summary["last_30_days"]["total_sessions"] == 4
+        assert repository.intelligence_summary(OTHER_TENANT_ID)["all_time"]["total_sessions"] == 1

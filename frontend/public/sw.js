@@ -1,5 +1,5 @@
-const CACHE_NAME = 'edunova-static-v2'
 const CACHE_PREFIX = 'edunova-static-'
+const CACHE_NAME = `${CACHE_PREFIX}v3`
 const APP_SHELL = '/index.html'
 const STATIC_ASSETS = [
   '/',
@@ -35,6 +35,16 @@ self.addEventListener('activate', (event) => {
     )),
   )
   self.clients.claim()
+})
+
+self.addEventListener('sync', (event) => {
+  if (event.tag !== 'edunova-attendance-sync') return
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const client of clients) {
+      client.postMessage({ type: 'EDUNOVA_SYNC_ATTENDANCE' })
+    }
+  })())
 })
 
 self.addEventListener('fetch', (event) => {
