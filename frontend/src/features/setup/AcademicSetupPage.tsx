@@ -37,6 +37,7 @@ export default function AcademicSetupPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [policyOpened, setPolicyOpened] = useState(false)
+  const [structureEditorOpened, setStructureEditorOpened] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -53,64 +54,75 @@ export default function AcademicSetupPage() {
       ])
 
       const activeYear = years.find((year) => year.status === 'ACTIVE')
+      const draftYear = years.find((year) => year.status === 'DRAFT')
       const activeCalendars = calendars.filter((calendar) => calendar.is_active)
+      const activeStructure = structures.find((structure) => structure.status === 'ACTIVE')
+      const draftStructure = structures.find((structure) => structure.status === 'DRAFT')
       const hasPeriodForActiveYear = Boolean(activeYear && periods.some((period) =>
         period.academic_year_id === activeYear.id
         && activeCalendars.some((calendar) => calendar.id === period.academic_calendar_id),
       ))
       const requiredSteps: SetupStep[] = [
         {
+          id: 'structure',
+          title: 'Structure scolaire',
+          description: activeStructure
+            ? 'Une structure est déjà active pour votre école.'
+            : draftStructure
+              ? 'La structure est créée. Vérifiez-la puis activez-la.'
+              : 'Commencez avec le modèle RDC, déjà prêt. Vous pourrez le personnaliser ensuite.',
+          done: Boolean(activeStructure),
+          to: activeStructure ? '#academic-structure-settings' : '#academic-structure',
+          action: activeStructure ? 'Modifier la structure' : draftStructure ? 'Activer la structure' : 'Créer la structure',
+        },
+        {
           id: 'year',
-          title: 'Année scolaire active',
-          description: 'Créez l’année de référence puis activez-la explicitement.',
+          title: 'Année scolaire',
+          description: activeYear
+            ? 'L’année active est utilisée pour les inscriptions et le suivi des élèves.'
+            : draftYear
+              ? 'L’année est créée. Activez-la pour commencer les inscriptions.'
+              : 'Créez une année, puis activez-la pour commencer les inscriptions.',
           done: Boolean(activeYear),
-          to: '/app/academic-catalogues',
-          action: 'Gérer les années',
+          to: '/app/academic-catalogues#years-title',
+          action: draftYear ? 'Activer l’année scolaire' : 'Ajouter l’année scolaire',
         },
         {
           id: 'calendar',
           title: 'Calendrier académique',
-          description: 'Définissez au moins un calendrier actif pour organiser les périodes.',
+          description: 'Créez le calendrier qui servira à organiser les périodes.',
           done: activeCalendars.length > 0,
-          to: '/app/academic-catalogues',
-          action: 'Gérer les calendriers',
+          to: '/app/academic-catalogues#calendars-title',
+          action: 'Ajouter un calendrier',
         },
         {
           id: 'period',
-          title: 'Périodes de l’année active',
-          description: 'Rattachez au moins une période à l’année active et à un calendrier actif.',
+          title: 'Périodes scolaires',
+          description: 'Ajoutez au moins une période à l’année et au calendrier choisis.',
           done: hasPeriodForActiveYear,
-          to: '/app/academic-catalogues',
-          action: 'Gérer les périodes',
-        },
-        {
-          id: 'structure',
-          title: 'Structure scolaire',
-          description: 'Activez une structure adaptée à votre établissement, à partir du modèle RDC ou de votre propre organisation.',
-          done: structures.some((structure) => structure.status === 'ACTIVE'),
-          to: '/app/setup',
-          action: 'Configurer la structure',
+          to: '/app/academic-catalogues#periods-title',
+          action: 'Ajouter une période',
         },
         {
           id: 'classes',
-          title: 'Classes de l’établissement',
-          description: 'Créez les classes utilisées pour les affectations annuelles des élèves.',
+          title: 'Classes',
+          description: 'Ajoutez les classes dans lesquelles inscrire les élèves.',
           done: classes.some((academicClass) => academicClass.active),
           to: '/app/classes',
-          action: 'Gérer les classes',
+          action: 'Ajouter une classe',
         },
         {
           id: 'subjects',
-          title: 'Catalogue des matières',
-          description: 'Enregistrez les matières et leurs coefficients de référence.',
+          title: 'Matières',
+          description: 'Ajoutez les matières utilisées pour les résultats scolaires.',
           done: subjects.some((subject) => subject.active),
-          to: '/app/academic-catalogues',
-          action: 'Gérer les matières',
+          to: '/app/academic-catalogues#subjects-title',
+          action: 'Ajouter une matière',
         },
         {
           id: 'options',
           title: 'Options et filières',
-          description: 'À configurer si votre établissement organise des options ou filières.',
+          description: 'À ajouter seulement si votre établissement utilise des options ou des filières.',
           done: options.some((option) => option.active),
           optional: true,
           to: '/app/classes',
@@ -131,6 +143,9 @@ export default function AcademicSetupPage() {
 
   const requiredSteps = steps.filter((step) => !step.optional)
   const completedRequiredSteps = requiredSteps.filter((step) => step.done).length
+  const nextStep = requiredSteps.find((step) => !step.done)
+  const nextStepNumber = nextStep ? requiredSteps.indexOf(nextStep) + 1 : requiredSteps.length
+  const structureStep = requiredSteps.find((step) => step.id === 'structure')
   const progress = requiredSteps.length === 0
     ? 0
     : Math.round((completedRequiredSteps / requiredSteps.length) * 100)
@@ -140,20 +155,10 @@ export default function AcademicSetupPage() {
     <main className="academic-setup">
       <header className="academic-setup__header">
         <p className="academic-setup__eyebrow">Mise en service</p>
-        <h1>Préparer votre établissement</h1>
-        <p>Suivez ces étapes pour rendre la configuration académique opérationnelle. Votre progression est calculée à partir des données enregistrées.</p>
-        <Link className="academic-setup__branding-link" to="/app/branding">Personnaliser le nom, le logo et les couleurs</Link>
+        <h1>Mettre votre école en service</h1>
+        <p>Commencez par la prochaine action. Les réglages facultatifs peuvent attendre.</p>
+        <Link className="academic-setup__branding-link" to="/app/branding">Personnaliser le nom et le logo</Link>
       </header>
-
-      <AcademicStructureSection />
-      <details
-        className="academic-setup__disclosure"
-        onToggle={(event) => { if (event.currentTarget.open) setPolicyOpened(true) }}
-      >
-        <summary>Personnaliser les règles de notation <span>Facultatif</span></summary>
-        <p>À ouvrir si vos règles de notation diffèrent de celles utilisées actuellement dans votre établissement.</p>
-        {policyOpened ? <AcademicPolicySection /> : null}
-      </details>
 
       {error ? (
         <div className="academic-setup__alert" role="alert">
@@ -169,15 +174,15 @@ export default function AcademicSetupPage() {
           <section className="academic-setup__progress" aria-label="Progression de la configuration">
             <div className="academic-setup__progress-heading">
               <div>
-                <h2>{isReady ? 'Configuration académique prête' : 'Configuration à compléter'}</h2>
-                <p>{completedRequiredSteps} étape(s) obligatoire(s) sur {requiredSteps.length} terminée(s).</p>
+                <h2>{isReady ? 'Votre école est prête' : 'Mise en service en cours'}</h2>
+                <p>{completedRequiredSteps} sur {requiredSteps.length} étapes essentielles terminées</p>
               </div>
-              <strong>{progress}%</strong>
+              <strong>{completedRequiredSteps}/{requiredSteps.length}</strong>
             </div>
             <div
               className="academic-setup__progress-track"
               role="progressbar"
-              aria-label="Progression des étapes obligatoires"
+              aria-label="Progression de la mise en service"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progress}
@@ -185,14 +190,41 @@ export default function AcademicSetupPage() {
               <span style={{ width: progress + '%' }} />
             </div>
             {isReady ? (
-              <p className="academic-setup__ready-note">Les prérequis académiques essentiels sont présents. Vous pouvez poursuivre avec les inscriptions et les affectations.</p>
+              <p className="academic-setup__ready-note">Les réglages nécessaires sont faits. Vous pouvez commencer les inscriptions.</p>
             ) : (
-              <p className="academic-setup__hint">Les étapes facultatives ne bloquent pas la mise en service.</p>
+              <p className="academic-setup__hint">Les options et règles avancées ne bloquent pas le démarrage.</p>
             )}
           </section>
 
-          <section className="academic-setup__steps" aria-labelledby="academic-setup-steps-title">
-            <h2 id="academic-setup-steps-title">Liste de vérification</h2>
+          {nextStep ? (
+            <section className="academic-setup__next" aria-labelledby="academic-setup-next-title">
+              <p className="academic-setup__eyebrow">Prochaine étape · {nextStepNumber} sur {requiredSteps.length}</p>
+              <h2 id="academic-setup-next-title">{nextStep.title}</h2>
+              <p>{nextStep.description}</p>
+              {nextStep.id === 'structure' ? (
+                <a className="academic-setup__primary-action" href={nextStep.to}>
+                  {nextStep.action}<Icon name="arrow-right" size={17} />
+                </a>
+              ) : (
+                <Link className="academic-setup__primary-action" to={nextStep.to}>{nextStep.action}<Icon name="arrow-right" size={17} /></Link>
+              )}
+            </section>
+          ) : (
+            <section className="academic-setup__next academic-setup__next--ready" aria-labelledby="academic-setup-next-title">
+              <p className="academic-setup__eyebrow">C’est prêt</p>
+              <h2 id="academic-setup-next-title">Commencez les inscriptions</h2>
+              <p>Ajoutez les élèves et rattachez-les à leurs classes.</p>
+              <Link className="academic-setup__primary-action" to="/app/enrollments">Ouvrir les inscriptions<Icon name="arrow-right" size={17} /></Link>
+            </section>
+          )}
+
+          {structureStep && !structureStep.done ? <AcademicStructureSection onProgressChange={load} /> : null}
+
+          <details className="academic-setup__steps">
+            <summary>
+              <span>Voir toutes les étapes</span>
+              <span>{completedRequiredSteps}/{requiredSteps.length} terminées</span>
+            </summary>
             <ol>
               {steps.map((step, index) => (
                 <li key={step.id} className={step.done ? 'academic-setup__step academic-setup__step--done' : 'academic-setup__step'}>
@@ -206,13 +238,33 @@ export default function AcademicSetupPage() {
                     </div>
                     <p>{step.description}</p>
                     {step.id === 'structure' ? (
-                      <a href="#academic-structure">{step.action}</a>
+                      <a href={step.to}>{step.action}</a>
                     ) : <Link to={step.to}>{step.action}</Link>}
                   </div>
                 </li>
               ))}
             </ol>
-          </section>
+          </details>
+
+          {structureStep?.done ? (
+            <details
+              className="academic-setup__disclosure academic-setup__structure-disclosure"
+              id="academic-structure-settings"
+              onToggle={(event) => setStructureEditorOpened(event.currentTarget.open)}
+            >
+              <summary>Modifier la structure scolaire <span>Déjà configurée</span></summary>
+              {structureEditorOpened ? <AcademicStructureSection onProgressChange={load} /> : null}
+            </details>
+          ) : null}
+
+          <details
+            className="academic-setup__disclosure academic-setup__policy-disclosure"
+            onToggle={(event) => { if (event.currentTarget.open) setPolicyOpened(true) }}
+          >
+            <summary>Règles de notation personnalisées <span>Facultatif</span></summary>
+            <p>À configurer si votre école utilise un système de notation particulier.</p>
+            {policyOpened ? <AcademicPolicySection /> : null}
+          </details>
         </>
       ) : null}
     </main>

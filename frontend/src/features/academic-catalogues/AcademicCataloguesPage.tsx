@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 
 import { ApiError } from '../../shared/api/client'
 import { createAcademicCalendar, createAcademicPeriod, createSubject, listAcademicCalendars, listAcademicPeriods, listSubjects, updateSubject, type AcademicCalendar, type AcademicPeriod, type Subject } from './academic-catalogue.service'
@@ -17,6 +18,7 @@ function errorText(error: unknown): string {
 }
 
 export default function AcademicCataloguesPage() {
+  const location = useLocation()
   const [subjects, setSubjects] = useState<Subject[]>([])
   const [periods, setPeriods] = useState<AcademicPeriod[]>([])
   const [calendars, setCalendars] = useState<AcademicCalendar[]>([])
@@ -57,6 +59,15 @@ export default function AcademicCataloguesPage() {
   }, [search])
 
   useEffect(() => { void Promise.resolve().then(load) }, [load])
+
+  useEffect(() => {
+    if (!location.hash) return
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)))
+    target?.scrollIntoView?.({
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }, [location.hash])
 
   const resetForm = () => { setEditing(null); setName(''); setCode(''); setCoefficient('1') }
   const edit = (subject: Subject) => {

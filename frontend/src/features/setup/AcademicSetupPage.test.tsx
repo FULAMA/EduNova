@@ -8,6 +8,7 @@ import { listAcademicCalendars, listAcademicPeriods, listSubjects } from '../aca
 import { listAcademicYears } from '../enrollments/enrollment.service'
 import { listAcademicClasses, listAcademicOptions } from '../classes/classes.service'
 import {
+  createAcademicStructure,
   deleteAcademicStructureNode,
   listAcademicClassStructureAssignments,
   listAcademicStructures,
@@ -49,6 +50,7 @@ const mockClasses = vi.mocked(listAcademicClasses)
 const mockSubjects = vi.mocked(listSubjects)
 const mockOptions = vi.mocked(listAcademicOptions)
 const mockStructures = vi.mocked(listAcademicStructures)
+const mockCreateStructure = vi.mocked(createAcademicStructure)
 const mockStructureAssignments = vi.mocked(listAcademicClassStructureAssignments)
 const mockDeleteStructureNode = vi.mocked(deleteAcademicStructureNode)
 const mockUpdateStructureNode = vi.mocked(updateAcademicStructureNode)
@@ -115,17 +117,18 @@ describe('AcademicSetupPage', () => {
     renderPage()
     await settle()
 
-    expect(host.textContent).toContain('Configuration académique prête')
+    expect(host.textContent).toContain('Votre école est prête')
+    expect(host.textContent).toContain('Commencez les inscriptions')
     expect(host.textContent).toContain('Structure scolaire')
-    expect(host.textContent).toContain('Modèle de référence RDC (modifiable)')
     expect(host.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('100')
     expect(host.textContent).toContain('Options et filières')
     expect(host.textContent).toContain('Facultatif')
-    expect(host.textContent).toContain('Les prérequis académiques essentiels sont présents.')
-    expect(host.querySelector('a[href="/app/classes"]')?.textContent).toBe('Gérer les classes')
-    expect(host.querySelector('a[href="#academic-structure"]')?.textContent).toBe('Configurer la structure')
-    expect((host.querySelector('.academic-setup__structure-create input') as HTMLInputElement).value).toBe('Structure scolaire RDC')
-    expect((host.querySelector('.academic-setup__disclosure') as HTMLDetailsElement).open).toBe(false)
+    expect(host.textContent).toContain('Les réglages nécessaires sont faits.')
+    expect(host.querySelector('a[href="/app/classes"]')?.textContent).toBe('Ajouter une classe')
+    expect(host.querySelector('a[href="#academic-structure-settings"]')?.textContent).toBe('Modifier la structure')
+    expect(host.querySelector('.academic-setup__structure-create input')).toBeNull()
+    expect((host.querySelector('.academic-setup__steps') as HTMLDetailsElement).open).toBe(false)
+    expect((host.querySelector('.academic-setup__structure-disclosure') as HTMLDetailsElement).open).toBe(false)
     expect(listAcademicPolicies).not.toHaveBeenCalled()
   })
 
@@ -134,7 +137,7 @@ describe('AcademicSetupPage', () => {
     await settle()
     expect(listAcademicPolicies).not.toHaveBeenCalled()
 
-    const disclosure = host.querySelector('.academic-setup__disclosure') as HTMLDetailsElement
+    const disclosure = host.querySelector('.academic-setup__policy-disclosure') as HTMLDetailsElement
     await act(async () => {
       disclosure.querySelector('summary')?.click()
       await Promise.resolve()
@@ -155,11 +158,26 @@ describe('AcademicSetupPage', () => {
     renderPage()
     await settle()
 
-    expect(host.textContent).toContain('Configuration à compléter')
+    expect(host.textContent).toContain('Mise en service en cours')
     const periodStep = [...host.querySelectorAll('.academic-setup__step')]
-      .find((step) => step.textContent?.includes('Périodes de l’année active'))
+      .find((step) => step.textContent?.includes('Périodes scolaires'))
     expect(periodStep?.textContent).toContain('À faire')
     expect(host.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('83')
+    expect(host.querySelector('.academic-setup__next h2')?.textContent).toBe('Périodes scolaires')
+    expect(host.querySelector('.academic-setup__next a[href="/app/academic-catalogues#periods-title"]')?.textContent).toContain('Ajouter une période')
+  })
+
+  it('asks the user to activate an existing draft school year', async () => {
+    mockYears.mockResolvedValue([{
+      id: 'year-draft', label: '2027-2028', start_date: '2027-09-01',
+      end_date: '2028-06-30', status: 'DRAFT',
+    }])
+    renderPage()
+    await settle()
+
+    expect(host.querySelector('.academic-setup__next h2')?.textContent).toBe('Année scolaire')
+    expect(host.querySelector('.academic-setup__next a')?.textContent).toContain('Activer l’année scolaire')
+    expect(host.querySelector('.academic-setup__next a')?.getAttribute('href')).toBe('/app/academic-catalogues#years-title')
   })
 
   it('keeps setup incomplete until the school activates its own structure', async () => {
@@ -171,6 +189,31 @@ describe('AcademicSetupPage', () => {
       .find((step) => step.textContent?.includes('Structure scolaire'))
     expect(structureStep?.textContent).toContain('À faire')
     expect(host.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('83')
+    expect(host.textContent).toContain('Créer le modèle RDC')
+    expect((host.querySelector('.academic-setup__custom-structure') as HTMLDetailsElement).open).toBe(false)
+  })
+
+  it('creates the recommended structure without opening technical editing fields', async () => {
+    const draft = {
+      id: 'draft-1', tenant_id: 'tenant-1', name: 'Structure scolaire RDC',
+      version: 1, status: 'DRAFT' as const, template_key: 'RDC_2026', template_version: '1',
+      created_at: '2026-01-01T00:00:00', updated_at: '2026-01-01T00:00:00', nodes: [],
+    }
+    mockStructures.mockReset()
+    mockStructures.mockResolvedValueOnce([]).mockResolvedValueOnce([])
+      .mockResolvedValueOnce([draft]).mockResolvedValueOnce([draft])
+    mockCreateStructure.mockResolvedValue(draft)
+    renderPage()
+    await settle()
+
+    const create = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Créer le modèle RDC') as HTMLButtonElement
+    await act(async () => { create.click(); await Promise.resolve(); await Promise.resolve() })
+    await settle()
+
+    expect(mockCreateStructure).toHaveBeenCalledWith('Structure scolaire RDC', 'RDC_2026')
+    expect(host.textContent).toContain('Personnaliser')
+    expect(host.querySelector('.academic-setup__node-form')).toBeNull()
+    expect(host.querySelector('.academic-setup__next a')?.textContent).toContain('Activer la structure')
   })
 
   it('lets an administrator select a draft and open a node for editing', async () => {
@@ -223,6 +266,6 @@ describe('AcademicSetupPage', () => {
 
     expect(mockPeriods).toHaveBeenCalledTimes(2)
     expect(host.querySelector('[role="alert"]')).toBeNull()
-    expect(host.textContent).toContain('Configuration académique prête')
+    expect(host.textContent).toContain('Votre école est prête')
   })
 })

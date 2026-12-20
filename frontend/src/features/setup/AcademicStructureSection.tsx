@@ -24,12 +24,13 @@ function messageFor(error: unknown): string {
   return 'Une erreur est survenue. Vérifiez la connexion puis réessayez.'
 }
 
-export function AcademicStructureSection() {
+export function AcademicStructureSection({ onProgressChange }: { onProgressChange?: () => void | Promise<void> }) {
   const [profiles, setProfiles] = useState<AcademicStructure[]>([])
   const [classes, setClasses] = useState<AcademicClass[]>([])
   const [assignments, setAssignments] = useState<ClassStructureAssignment[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [customStructureOpen, setCustomStructureOpen] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [name, setName] = useState(DEFAULT_STRUCTURE_NAME)
@@ -87,13 +88,15 @@ export function AcademicStructureSection() {
     event.preventDefault()
     setBusy(true); setError(''); setSuccess('')
     try {
-      const created = await createAcademicStructure(name, template === 'RDC_2026' ? 'RDC_2026' : null)
+      await createAcademicStructure(name, template === 'RDC_2026' ? 'RDC_2026' : null)
       setName(DEFAULT_STRUCTURE_NAME)
+      setTemplate('RDC_2026')
+      setCustomStructureOpen(false)
       setSuccess(template === 'RDC_2026'
         ? 'Le modèle RDC a été copié. Vous pouvez maintenant l’adapter.'
         : 'Votre structure personnalisée a été créée.')
       await load()
-      setSelectedProfileId(created.id)
+      await onProgressChange?.()
     } catch (reason) {
       setError(messageFor(reason))
     } finally { setBusy(false) }
@@ -173,6 +176,7 @@ export function AcademicStructureSection() {
       await activateAcademicStructure(profileId)
       setSuccess('La structure est maintenant active pour votre établissement.')
       await load()
+      await onProgressChange?.()
     } catch (reason) { setError(messageFor(reason)) }
     finally { setBusy(false) }
   }
@@ -204,19 +208,41 @@ export function AcademicStructureSection() {
       {success ? <p className="academic-setup__structure-message" role="status">{success}</p> : null}
 
       <form className="academic-setup__structure-create" onSubmit={(event) => void submitProfile(event)}>
-        <label>
-          Nom de la structure
-          <input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={120} required placeholder="Ex. Organisation académique 2026-2027" />
-        </label>
-        <label>
-          Point de départ
-          <select value={template} onChange={(event) => setTemplate(event.target.value as 'RDC_2026' | 'CUSTOM')}>
-            <option value="RDC_2026">Modèle de référence RDC (modifiable)</option>
-            <option value="CUSTOM">Structure entièrement personnalisée</option>
-          </select>
-        </label>
-        <p>Le modèle RDC est prêt à l’emploi. Vous pourrez l’adapter après sa création si votre école suit une autre organisation.</p>
-        <button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : template === 'RDC_2026' ? 'Créer la structure RDC' : 'Créer ma structure'}</button>
+        {profiles.length === 0 ? (
+          <div className="academic-setup__recommended-structure">
+            <div>
+              <strong>Modèle RDC prêt à adapter</strong>
+              <p>Il fournit les cycles et niveaux de départ. Vous pourrez les vérifier avant l’activation.</p>
+            </div>
+            <button type="submit" disabled={busy}>{busy ? 'Création…' : 'Créer le modèle RDC'}</button>
+          </div>
+        ) : null}
+        <details
+          className="academic-setup__custom-structure"
+          open={customStructureOpen}
+          onToggle={(event) => setCustomStructureOpen(event.currentTarget.open)}
+        >
+          <summary>{profiles.length === 0 ? 'Personnaliser avant de commencer' : 'Créer une autre structure'}</summary>
+          <div className="academic-setup__custom-structure-fields">
+            <label>
+              Nom de la structure
+              <input value={name} onChange={(event) => setName(event.target.value)} minLength={2} maxLength={120} required placeholder="Ex. Organisation académique 2026-2027" />
+            </label>
+            <label>
+              Point de départ
+              <select value={template} onChange={(event) => {
+                const nextTemplate = event.target.value as 'RDC_2026' | 'CUSTOM'
+                setTemplate(nextTemplate)
+                if (nextTemplate === 'CUSTOM' && name === DEFAULT_STRUCTURE_NAME) setName('')
+                if (nextTemplate === 'RDC_2026' && !name.trim()) setName(DEFAULT_STRUCTURE_NAME)
+              }}>
+                <option value="RDC_2026">Modèle de référence RDC (modifiable)</option>
+                <option value="CUSTOM">Structure entièrement personnalisée</option>
+              </select>
+            </label>
+            <button type="submit" disabled={busy}>{busy ? 'Création…' : template === 'RDC_2026' ? 'Créer le modèle RDC' : 'Créer ma structure'}</button>
+          </div>
+        </details>
       </form>
 
       {loading ? <p role="status">Chargement des structures…</p> : profiles.length === 0 ? (

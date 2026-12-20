@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createAcademicCalendar, createAcademicPeriod, createSubject, listAcademicCalendars, listAcademicPeriods, listSubjects, updateSubject } from './academic-catalogue.service'
@@ -24,11 +25,18 @@ const yearActivate = vi.mocked(activateAcademicYear)
 const yearClose = vi.mocked(closeAcademicYear)
 let root: Root
 let host: HTMLDivElement
+const scrollIntoView = vi.fn()
 
 async function settle() { await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() }) }
 
+function renderPage(entry = '/app/academic-catalogues') {
+  act(() => root.render(createElement(MemoryRouter, { initialEntries: [entry] }, createElement(AcademicCataloguesPage))))
+}
+
 describe('AcademicCataloguesPage', () => {
   beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView })
+    scrollIntoView.mockClear()
     subjectList.mockResolvedValue([])
     calendarCreate.mockResolvedValue({ id: 'c2', tenant_id: 'tenant-1', name: 'Secondaire', description: null, is_active: true })
     calendarList.mockResolvedValue([{ id: 'c1', tenant_id: 'tenant-1', name: 'Primaire', description: null, is_active: true }])
@@ -42,10 +50,10 @@ describe('AcademicCataloguesPage', () => {
     subjectUpdate.mockResolvedValue({ id: 's1', name: 'Biologie', code: 'BIO', coefficient: 2, active: true })
     host = document.createElement('div'); document.body.append(host); root = createRoot(host)
   })
-  afterEach(() => { act(() => root.unmount()); host.remove(); vi.resetAllMocks() })
+  afterEach(() => { act(() => root.unmount()); host.remove(); delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView; vi.resetAllMocks() })
 
   it('shows empty catalogue states and persisted period labels', async () => {
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
     expect(host.textContent).toContain('Aucune matière')
     expect(host.textContent).toContain('Trimestre 1')
@@ -53,9 +61,17 @@ describe('AcademicCataloguesPage', () => {
     expect(host.querySelector('.catalogues-form')).not.toBeNull()
   })
 
+  it('moves to the section selected from the setup checklist', async () => {
+    renderPage('/app/academic-catalogues#periods-title')
+    await settle()
+
+    expect(host.querySelector('#periods-title')?.textContent).toBe('Périodes académiques')
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+  })
+
   it('distinguishes an empty catalogue from an empty search result and empty periods', async () => {
     periodList.mockResolvedValue([])
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
     expect(host.textContent).toContain('Aucune matière n’est enregistrée dans le catalogue.')
     expect(host.textContent).toContain('Aucune période n’est enregistrée.')
@@ -77,7 +93,7 @@ describe('AcademicCataloguesPage', () => {
       .mockResolvedValueOnce([{ id: 's1', name: 'Biologie', code: 'BIO', coefficient: 2, active: true }])
     periodList.mockRejectedValueOnce(new Error('Network failure'))
       .mockResolvedValueOnce([])
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
 
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Réessayer')
@@ -97,7 +113,7 @@ describe('AcademicCataloguesPage', () => {
 
   it('submits a subject and reloads the API catalogue', async () => {
     subjectList.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 's1', name: 'Biologie', code: 'BIO', coefficient: 2, active: true }])
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
     const inputs = host.querySelectorAll('input')
     await act(async () => {
@@ -113,7 +129,7 @@ describe('AcademicCataloguesPage', () => {
   })
 
   it('creates a period linked to the selected school year', async () => {
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
     const periodForm = host.querySelector('[aria-labelledby="periods-title"] form') as HTMLFormElement
     const inputs = periodForm.querySelectorAll('input')
@@ -130,7 +146,7 @@ describe('AcademicCataloguesPage', () => {
 
   it('creates a calendar and refreshes the persisted calendar list', async () => {
     calendarList.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'c2', tenant_id: 'tenant-1', name: 'Secondaire', description: null, is_active: true }])
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
     const calendarForm = host.querySelector('[aria-labelledby="calendars-title"] form') as HTMLFormElement
     const inputs = calendarForm.querySelectorAll('input')
@@ -146,7 +162,7 @@ describe('AcademicCataloguesPage', () => {
   })
 
   it('creates a draft school year from the configuration form', async () => {
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
     const form = host.querySelector('[aria-labelledby="years-title"] form') as HTMLFormElement
     const inputs = form.querySelectorAll('input')
@@ -166,7 +182,7 @@ describe('AcademicCataloguesPage', () => {
       { id: 'y1', label: '2026-2027', start_date: '2026-09-01', end_date: '2027-06-30', status: 'ACTIVE' },
       { id: 'y2', label: '2027-2028', start_date: '2027-09-01', end_date: '2028-06-30', status: 'DRAFT' },
     ])
-    act(() => root.render(createElement(AcademicCataloguesPage)))
+    renderPage()
     await settle()
     const yearSection = host.querySelector('[aria-labelledby="years-title"]')!
     const buttons = [...yearSection.querySelectorAll<HTMLButtonElement>('tbody button')]

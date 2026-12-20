@@ -6,6 +6,10 @@
   padding-bottom: var(--space-8);
 }
 
+.catalogues-page h2[id] {
+  scroll-margin-top: 104px;
+}
+
 .catalogues-page > header {
   display: grid;
   gap: var(--space-2);
