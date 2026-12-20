@@ -1,6 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
+from typing import Mapping
 from uuid import UUID, uuid4
 
 from src.billing.domain.money import Currency, Money
@@ -29,6 +30,7 @@ class ClassFeeAssignmentResult:
 class BillingSummary:
     charges: tuple[Charge, ...]
     payments: tuple[Payment, ...]
+    waived_by_charge: Mapping[UUID, Decimal] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class CurrencyBalance:
     currency: Currency
     total_charged: Decimal
     total_paid: Decimal
+    total_waived: Decimal
     outstanding: Decimal
 
 
@@ -121,7 +124,8 @@ class BillingService:
 
     def create_fee_type(self, tenant_id: UUID, name: str, description: str, category: str,
                         amount: Decimal, currency: Currency, academic_period_id: UUID | None,
-                        applicability: str, actor_id: UUID, target_class_id: UUID | None = None) -> FeeType:
+                        applicability: str, actor_id: UUID, target_class_id: UUID | None = None,
+                        due_date: date | None = None) -> FeeType:
         if not name.strip() or not category.strip():
             raise ValueError("Le nom et la categorie sont obligatoires.")
         if applicability not in {"ESTABLISHMENT", "CLASS", "STUDENT"}:
@@ -133,7 +137,7 @@ class BillingService:
         return self._repository.create_fee_type(
             tenant_id, name.strip(), description.strip(), category.strip(),
             Money(amount, currency), academic_period_id, applicability, actor_id,
-            target_class_id,
+            target_class_id, due_date,
         )
 
     def list_fee_types(self, tenant_id: UUID) -> tuple[FeeType, ...]:
@@ -168,6 +172,22 @@ class BillingService:
             tenant_id, fee_type_id, class_id, academic_period_id, actor_id
         )
 
+    def grant_fee_exemption(
+        self, tenant_id: UUID, charge_id: UUID, reason: str, actor_id: UUID
+    ) -> dict:
+        return self._repository.grant_fee_exemption(tenant_id, charge_id, reason, actor_id)
+
+    def reverse_fee_exemption(
+        self, tenant_id: UUID, exemption_id: UUID, reason: str, actor_id: UUID
+    ) -> dict:
+        return self._repository.reverse_fee_exemption(tenant_id, exemption_id, reason, actor_id)
+
+    def list_finance_items(self, tenant_id: UUID, **filters) -> list[dict]:
+        return self._repository.list_finance_items(tenant_id, **filters)
+
+    def finance_report_filters(self, tenant_id: UUID) -> dict[str, list[dict]]:
+        return self._repository.finance_report_filters(tenant_id)
+
 
     def record_payment(
         self,
@@ -178,6 +198,7 @@ class BillingService:
         idempotency_key: str,
         actor_id: UUID,
         actor_role: str = "ADMIN",
+        payment_method: str = "CASH",
     ) -> Payment:
         if not idempotency_key.strip():
             raise ValueError("La cle d idempotence est obligatoire.")
@@ -188,6 +209,7 @@ class BillingService:
             idempotency_key.strip(),
             actor_id,
             actor_role,
+            payment_method,
         )
         return payment
 
@@ -206,9 +228,16 @@ class BillingService:
             eligible_charge_ids.add(charge.id)
             bucket = totals.setdefault(
                 charge.amount.currency,
-                {"charged": Decimal("0.00"), "paid": Decimal("0.00")},
+                {
+                    "charged": Decimal("0.00"),
+                    "paid": Decimal("0.00"),
+                    "waived": Decimal("0.00"),
+                },
             )
             bucket["charged"] += charge.amount.amount
+            bucket["waived"] += summary.waived_by_charge.get(
+                charge.id, Decimal("0.00")
+            )
 
         for payment in summary.payments:
             if (
@@ -219,7 +248,11 @@ class BillingService:
                 continue
             bucket = totals.setdefault(
                 payment.amount.currency,
-                {"charged": Decimal("0.00"), "paid": Decimal("0.00")},
+                {
+                    "charged": Decimal("0.00"),
+                    "paid": Decimal("0.00"),
+                    "waived": Decimal("0.00"),
+                },
             )
             bucket["paid"] += payment.amount.amount
 
@@ -228,7 +261,10 @@ class BillingService:
                 currency=currency,
                 total_charged=values["charged"],
                 total_paid=values["paid"],
-                outstanding=values["charged"] - values["paid"],
+                total_waived=values["waived"],
+                outstanding=(
+                    values["charged"] - values["paid"] - values["waived"]
+                ),
             )
             for currency, values in sorted(totals.items(), key=lambda item: item[0].value)
         )

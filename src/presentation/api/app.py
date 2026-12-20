@@ -185,6 +185,7 @@ from src.presentation.api.routes.audit import router as audit_router
 from src.presentation.api.routes.enrollments import router as enrollments_router
 from src.presentation.api.routes.memberships import router as memberships_router
 from src.presentation.api.routes.hr import router as hr_router
+from src.presentation.api.routes.payroll import router as payroll_router
 from src.presentation.api.routes.permissions import router as permissions_router
 from src.presentation.api.routes.direction_copilot import router as direction_copilot_router
 from src.presentation.api.routes.secretariat import router as secretariat_router
@@ -630,6 +631,7 @@ def create_app(
     app.include_router(enrollments_router)
     app.include_router(memberships_router)
     app.include_router(hr_router)
+    app.include_router(payroll_router)
     app.include_router(permissions_router)
     app.include_router(direction_copilot_router)
     app.include_router(secretariat_router)

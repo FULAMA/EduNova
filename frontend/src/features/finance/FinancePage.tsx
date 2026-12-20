@@ -10,6 +10,8 @@ import { canCorrectPayments, canCreateCharges, canManageFeeCatalog } from '../au
 import { listStudents } from '../students/services/student.service'
 import type { Student } from '../students/types/student.types'
 import FeeCatalogPanel from './FeeCatalogPanel'
+import FeeReportPanel from './FeeReportPanel'
+import PayrollPanel from './PayrollPanel'
 import { describeFinanceError } from './finance.errors'
 import { chargeStatusLabel, isPayableCharge, isValidPaymentAmount, remainingForCharge } from './chargeBalance'
 import {
@@ -17,6 +19,7 @@ import {
   createCharge,
   downloadReceiptPdf,
   getBillingSummary,
+  grantFeeExemption,
   recordPayment,
   type BillingSummary,
   type Currency,
@@ -37,6 +40,7 @@ export default function FinancePage() {
   const user = useCurrentUser()
   const canManage = canManageFeeCatalog(user.role)
   const canEnterCharges = canCreateCharges(user.role)
+  const canConfirmCash = canEnterCharges || user.role === 'CASHIER'
   const canCorrect = canCorrectPayments(user.role)
 
   const [students, setStudents] = useState<Student[]>([])
@@ -58,10 +62,12 @@ export default function FinancePage() {
   const [paymentChargeId, setPaymentChargeId] = useState('')
   const [paymentAmount, setPaymentAmount] = useState('')
   const [paymentKey, setPaymentKey] = useState(newIdempotencyKey)
+  const [confirmingPayment, setConfirmingPayment] = useState(false)
 
   const [correctionPaymentId, setCorrectionPaymentId] = useState('')
   const [correctionReason, setCorrectionReason] = useState('')
   const [confirmingCorrection, setConfirmingCorrection] = useState(false)
+  const [exemptionDraft, setExemptionDraft] = useState<{ chargeId: string; reason: string } | null>(null)
 
   const latestRequest = useRef(0)
 
@@ -108,6 +114,7 @@ export default function FinancePage() {
     setStudentId(id)
     setError(''); setNotice('')
     setPaymentChargeId(''); setPaymentAmount(''); setPaymentKey(newIdempotencyKey())
+    setConfirmingPayment(false); setExemptionDraft(null)
     setCorrectionPaymentId(''); setCorrectionReason(''); setConfirmingCorrection(false)
     setSummary(EMPTY_SUMMARY)
     void loadSummary(id)
@@ -115,7 +122,10 @@ export default function FinancePage() {
 
   const student = students.find((item) => item.id === studentId)
   const studentName = student ? `${student.firstName} ${student.lastName}` : ''
+  const feeItems = summary.items ?? []
+  const feeItemByCharge = new Map(feeItems.map((item) => [item.charge_id, item]))
   const payableCharges = summary.charges.filter((charge) => isPayableCharge(charge) &&
+    feeItemByCharge.get(charge.id)?.status !== 'Exonéré' &&
     isValidPaymentAmount('0.01', remainingForCharge(charge, summary.payments)))
   const selectedCharge = payableCharges.find((item) => item.id === paymentChargeId)
   const selectedRemaining = selectedCharge ? remainingForCharge(selectedCharge, summary.payments) : null
@@ -147,6 +157,11 @@ export default function FinancePage() {
     if (!isValidPaymentAmount(paymentAmount, selectedRemaining)) {
       setError('Le montant doit être positif et ne pas dépasser le solde restant.'); return
     }
+    setError(''); setNotice(''); setConfirmingPayment(true)
+  }
+
+  async function applyPayment() {
+    if (!selectedCharge) return
     setBusy(true); setError(''); setNotice('')
     try {
       const payment = await recordPayment({
@@ -154,17 +169,33 @@ export default function FinancePage() {
         amount: paymentAmount,
         currency: selectedCharge.currency,
         idempotency_key: paymentKey,
+        payment_method: 'CASH',
       })
-      setNotice(`Paiement enregistré : ${formatMoney(payment.amount, payment.currency)} — reçu ${payment.receipt_number}.`)
+      setNotice(`Encaissement confirmé : ${formatMoney(payment.amount, payment.currency)} — reçu ${payment.receipt_number}.`)
       setPaymentAmount('')
       setPaymentChargeId('')
       setPaymentKey(newIdempotencyKey())
+      setConfirmingPayment(false)
       await loadSummary(studentId, false)
     } catch (reason) {
       setError(describeFinanceError(reason, 'Le paiement n’a pas pu être enregistré.'))
     } finally {
       setBusy(false)
     }
+  }
+
+  async function applyExemption(chargeId: string) {
+    if (!exemptionDraft?.reason.trim()) { setError('Indiquez le motif de l’exonération.'); return }
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const exemption = await grantFeeExemption(chargeId, exemptionDraft.reason)
+      const currency = feeItemByCharge.get(chargeId)?.currency ?? summary.charges.find((item) => item.id === chargeId)?.currency ?? 'USD'
+      setNotice(`Exonération de ${formatMoney(exemption.amount, currency)} confirmée.`)
+      setExemptionDraft(null)
+      await loadSummary(studentId, false)
+    } catch (reason) {
+      setError(describeFinanceError(reason, 'L’exonération n’a pas pu être enregistrée.'))
+    } finally { setBusy(false) }
   }
 
   async function applyCorrection() {
@@ -209,8 +240,10 @@ export default function FinancePage() {
 
       <FeeCatalogPanel
         canManage={canManage}
-        onAssigned={(id) => { if (id === studentId) void loadSummary(id, false) }}
+        onAssigned={() => { if (studentId) void loadSummary(studentId, false) }}
       />
+      <FeeReportPanel />
+      {canManage || canConfirmCash ? <PayrollPanel canManage={canManage} canEnter={canConfirmCash} /> : null}
 
       <section className="finance-card" aria-labelledby="finance-student-title">
         <h2 id="finance-student-title">Dossier financier d’un élève</h2>
@@ -243,8 +276,11 @@ export default function FinancePage() {
                     <tr>
                       <th scope="col">Description</th>
                       <th scope="col">Échéance</th>
-                      <th scope="col" className="finance-table__amount">Montant</th>
+                      <th scope="col" className="finance-table__amount">Dû</th>
+                      <th scope="col" className="finance-table__amount">Payé</th>
+                      <th scope="col" className="finance-table__amount">Reste</th>
                       <th scope="col">Statut</th>
+                      {canManage ? <th scope="col">Action</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -253,7 +289,10 @@ export default function FinancePage() {
                         <td>{charge.description}</td>
                         <td>{charge.due_date ? formatDate(charge.due_date) : '—'}</td>
                         <td className="finance-table__amount">{formatMoney(charge.amount, charge.currency)}</td>
-                        <td>{chargeStatusLabel(charge.status)}</td>
+                        <td className="finance-table__amount">{formatMoney(feeItemByCharge.get(charge.id)?.amount_paid ?? '0', charge.currency)}</td>
+                        <td className="finance-table__amount">{formatMoney(feeItemByCharge.get(charge.id)?.amount_remaining ?? remainingForCharge(charge, summary.payments) ?? '0', charge.currency)}</td>
+                        <td>{feeItemByCharge.get(charge.id)?.status ?? chargeStatusLabel(charge.status)}</td>
+                        {canManage ? <td>{feeItemByCharge.get(charge.id)?.status !== 'Exonéré' && Number(feeItemByCharge.get(charge.id)?.amount_remaining ?? remainingForCharge(charge, summary.payments) ?? 0) > 0 ? <button type="button" className="finance-button finance-button--secondary finance-button--small" onClick={() => setExemptionDraft({ chargeId: charge.id, reason: '' })}>Exonérer</button> : '—'}</td> : null}
                       </tr>
                     ))}
                   </tbody>
@@ -321,9 +360,21 @@ export default function FinancePage() {
                     onChange={(event) => { setPaymentAmount(event.target.value); setPaymentKey(newIdempotencyKey()) }}
                   />
                 </label>
-                <button type="submit" className="finance-button" disabled={busy || !selectedCharge}>Enregistrer le paiement</button>
+                <button type="submit" className="finance-button" disabled={busy || !selectedCharge}>Vérifier le versement</button>
               </form>
             )}
+            {confirmingPayment && selectedCharge ? <div className="finance-confirm finance-confirm--block" role="alertdialog" aria-label="Confirmer le paiement en espèces">
+              <span>Confirmer la réception en espèces de {formatMoney(paymentAmount, selectedCharge.currency)} pour « {selectedCharge.description} » ? Le solde sera mis à jour et un reçu sera créé.</span>
+              <button type="button" className="finance-button finance-button--small" disabled={busy} onClick={() => void applyPayment()}>Confirmer la réception</button>
+              <button type="button" className="finance-button finance-button--secondary finance-button--small" disabled={busy} onClick={() => setConfirmingPayment(false)}>Annuler</button>
+            </div> : null}
+            {exemptionDraft ? <div className="finance-confirm finance-confirm--block" role="alertdialog" aria-label="Confirmer une exonération">
+              <label className="finance-field">Motif de l’exonération
+                <input required maxLength={500} value={exemptionDraft.reason} onChange={(event) => setExemptionDraft({ ...exemptionDraft, reason: event.target.value })} />
+              </label>
+              <button type="button" className="finance-button finance-button--small" disabled={busy || !exemptionDraft.reason.trim()} onClick={() => void applyExemption(exemptionDraft.chargeId)}>Confirmer l’exonération</button>
+              <button type="button" className="finance-button finance-button--secondary finance-button--small" disabled={busy} onClick={() => setExemptionDraft(null)}>Annuler</button>
+            </div> : null}
           </section>
 
           <section className="finance-card" aria-labelledby="finance-history-title">

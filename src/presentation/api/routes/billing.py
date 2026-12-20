@@ -1,10 +1,11 @@
 from datetime import date
 from uuid import UUID
 
+from fpdf import FPDF
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from src.billing.application.service import BillingService
-from src.presentation.api.dependencies import get_billing_service
+from src.presentation.api.dependencies import get_billing_service, get_container
 from src.presentation.api.dependencies.auth import (
     get_active_membership_role,
     get_current_user,
@@ -33,11 +34,16 @@ from src.presentation.api.schemas.billing import (
     FeeAssignmentResponse,
     ClassFeeAssignmentRequest,
     ClassFeeAssignmentResponse,
+    FeeExemptionRequest,
+    FeeExemptionResponse,
+    FeeReportItemResponse,
     CreateArrearReminderRequest,
     ArrearReminderResponse,
 )
 from src.shared.application.context.tenant_context import TenantContext
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
+from src.infrastructure.repositories.sqlite_school_profile_repository import SQLiteSchoolProfileRepository
+from src.infrastructure.rendering.pdf_branding import add_school_logo
 
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
@@ -59,7 +65,8 @@ def _payment_response(payment) -> PaymentResponse:
                            amount=payment.amount.amount, currency=payment.amount.currency,
                            idempotency_key=payment.idempotency_key, status=payment.status,
                            recorded_by=payment.recorded_by, recorded_at=payment.recorded_at,
-                           receipt_number=payment.receipt_number, receipt_status=receipt_status)
+                           receipt_number=payment.receipt_number, receipt_status=receipt_status,
+                           payment_method=getattr(payment, "payment_method", "UNSPECIFIED"))
 
 
 def _fee_type_response(item) -> FeeTypeResponse:
@@ -70,7 +77,7 @@ def _fee_type_response(item) -> FeeTypeResponse:
     return FeeTypeResponse(id=item.id, name=item.name, description=item.description, category=item.category,
                            amount=item.amount.amount, currency=item.amount.currency,
                            academic_period_id=item.academic_period_id, target_class_id=item.target_class_id, applicability=item.applicability,
-                           status=status_value, version=item.version, created_by=item.created_by,
+                           due_date=item.due_date, status=status_value, version=item.version, created_by=item.created_by,
                            created_at=item.created_at, updated_at=item.updated_at)
 
 
@@ -150,7 +157,7 @@ def record_payment(data: PaymentCreateRequest, service: BillingService = Depends
     try:
         return _payment_response(service.record_payment(
             tenant.tenant_id, data.charge_id, data.amount, data.currency,
-            data.idempotency_key, current_user.id, actor_role
+            data.idempotency_key, current_user.id, actor_role, data.payment_method
         ))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Frais introuvables dans cet etablissement.") from exc
@@ -256,10 +263,14 @@ def get_billing_summary(student_id: UUID, service: BillingService = Depends(get_
                 currency=item.currency,
                 total_charged=item.total_charged,
                 total_paid=item.total_paid,
+                total_waived=item.total_waived,
                 outstanding=item.outstanding,
             )
             for item in balances
         ],
+        items=[FeeReportItemResponse(**item) for item in service.list_finance_items(
+            tenant.tenant_id, student_id=student_id
+        )],
     )
 
 
@@ -271,7 +282,7 @@ def list_fee_types(service: BillingService = Depends(get_billing_service), tenan
 @router.post("/fee-types", response_model=FeeTypeResponse, status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_finance_manager_role())])
 def create_fee_type(data: FeeTypeCreateRequest, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context), current_user: AuthenticatedUser = Depends(get_current_user)):
     try:
-        item = service.create_fee_type(tenant.tenant_id, data.name, data.description, data.category, data.amount, data.currency, data.academic_period_id, data.applicability, current_user.id, data.target_class_id)
+        item = service.create_fee_type(tenant.tenant_id, data.name, data.description, data.category, data.amount, data.currency, data.academic_period_id, data.applicability, current_user.id, data.target_class_id, data.due_date)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -351,6 +362,148 @@ def assign_fee_type_to_class(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409 if "publie" in str(exc) or "cible" in str(exc) else 400, detail=str(exc)) from exc
+
+
+@router.post(
+    "/charges/{charge_id}/exemptions",
+    response_model=FeeExemptionResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_finance_manager_role())],
+)
+def exempt_charge(
+    charge_id: UUID,
+    data: FeeExemptionRequest,
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    try:
+        row = service.grant_fee_exemption(tenant.tenant_id, charge_id, data.reason, current_user.id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return FeeExemptionResponse(
+        id=row["id"], tenant_id=row["tenant_id"], charge_id=row["charge_id"],
+        amount=row["amount"], reason=row["reason"], granted_by=row["granted_by"],
+        granted_at=row["granted_at"],
+    )
+
+
+@router.post(
+    "/exemptions/{exemption_id}/revoke",
+    dependencies=[Depends(require_finance_manager_role())],
+)
+def revoke_charge_exemption(
+    exemption_id: UUID,
+    data: FeeExemptionRequest,
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    try:
+        service.reverse_fee_exemption(tenant.tenant_id, exemption_id, data.reason, current_user.id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"status": "REVOKED"}
+
+
+def _pdf_text(value: object, max_chars: int = 64) -> str:
+    text = str(value or "—").replace("\n", " ").replace("\r", " ")
+    text = text.encode("latin-1", "replace").decode("latin-1")
+    return text[:max_chars]
+
+
+@router.get("/report.pdf", dependencies=_finance)
+def download_fee_report(
+    academic_year_id: UUID | None = Query(default=None),
+    academic_period_id: UUID | None = Query(default=None),
+    class_id: UUID | None = Query(default=None),
+    fee_type_id: UUID | None = Query(default=None),
+    status_filter: str | None = Query(default=None, alias="status"),
+    currency: str | None = Query(default=None, pattern="^(USD|CDF)$"),
+    registration_number: str | None = Query(default=None, max_length=80),
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    container=Depends(get_container),
+):
+    try:
+        items = service.list_finance_items(
+            tenant.tenant_id,
+            academic_year_id=academic_year_id,
+            academic_period_id=academic_period_id,
+            class_id=class_id,
+            fee_type_id=fee_type_id,
+            status=status_filter,
+            currency=currency,
+            registration_number=registration_number,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    profile = SQLiteSchoolProfileRepository(container._database).find_by_tenant(tenant.tenant_id)
+    pdf = FPDF(orientation="L", unit="mm", format="A4")
+    pdf.set_margins(7, 7, 7)
+    pdf.set_auto_page_break(auto=True, margin=9)
+    pdf.add_page()
+    has_logo = add_school_logo(pdf, profile.logo_url if profile else None, x=7, y=7, width=18)
+    text_x = 29 if has_logo else 7
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.set_xy(text_x, 7)
+    pdf.cell(0, 8, _pdf_text(profile.display_name if profile else "EduNova"))
+    pdf.set_font("Helvetica", size=8)
+    pdf.set_xy(text_x, 15)
+    pdf.cell(0, 5, _pdf_text(f"ID établissement : {tenant.tenant_id}"))
+    pdf.set_xy(text_x, 20)
+    pdf.cell(0, 5, _pdf_text(f"État des frais scolaires — {date.today().isoformat()}"))
+    pdf.set_y(25)
+    pdf.ln(3)
+
+    columns = [
+        ("Matricule", 20), ("Élève", 32), ("Classe", 24), ("Frais", 28),
+        ("Année", 22), ("Période", 21), ("Devise", 11), ("Dû", 18),
+        ("Payé", 18), ("Exonéré", 18), ("Reste", 18), ("Statut", 28),
+    ]
+    def draw_headers():
+        pdf.set_font("Helvetica", "B", 6.5)
+        pdf.set_fill_color(231, 240, 243)
+        for label, width in columns:
+            pdf.cell(width, 7, _pdf_text(label, 24), border=1, align="C", fill=True)
+        pdf.ln()
+
+    draw_headers()
+    pdf.set_font("Helvetica", size=6.5)
+    for item in items:
+        if pdf.get_y() > 188:
+            pdf.add_page()
+            draw_headers()
+            pdf.set_font("Helvetica", size=6.5)
+        values = [
+            item["registration_number"], item["student_name"], item["class_name"],
+            item["fee_name"], item["academic_year_label"], item["period_name"],
+            item["currency"], item["amount_due"], item["amount_paid"],
+            item["amount_waived"], item["amount_remaining"], item["status"],
+        ]
+        for (label, width), value in zip(columns, values):
+            pdf.cell(width, 6.5, _pdf_text(value, 36), border=1, align="R" if label in {"Dû", "Payé", "Exonéré", "Reste"} else "L")
+        pdf.ln()
+    if not items:
+        pdf.cell(0, 9, "Aucun frais ne correspond aux filtres selectionnes.", new_x="LMARGIN", new_y="NEXT")
+    return Response(
+        content=bytes(pdf.output()),
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="rapport-frais-edunova.pdf"'},
+    )
+
+
+@router.get("/report/filters", dependencies=_finance)
+def get_fee_report_filters(
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+):
+    return service.finance_report_filters(tenant.tenant_id)
 
 
 @router.post("/payments/{payment_id}/correction", response_model=CounterEntryResponse, dependencies=_finance_entry)

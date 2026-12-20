@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { ApiError } from '../../../../shared/api/client'
+import { formatMoney } from '../../../../shared/utils/format'
+import '../../../finance/FinancePage.css'
 import { PortalDocumentRequests } from '../../components/PortalDocumentRequests'
 import {
   getMyAcademicPeriods,
@@ -9,11 +11,13 @@ import {
   getMyReportCards,
   downloadMyReportCardPdf,
   getMyStudentProfile,
+  getMyStudentBillingSummary,
   type StudentAcademicPeriod,
   type StudentAcademicRecord,
   type StudentAttendanceResponse,
   type StudentReportCard,
   type StudentPortalProfile,
+  type StudentBillingItem,
 } from '../../services/student-portal.service'
 
 function errorMessage(reason: unknown): string {
@@ -46,6 +50,15 @@ export default function StudentPortalPage() {
   const [reportCards, setReportCards] = useState<StudentReportCard[]>([])
   const [reportCardsStatus, setReportCardsStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [reportCardDownloadError, setReportCardDownloadError] = useState('')
+  const [billingItems, setBillingItems] = useState<StudentBillingItem[]>([])
+  const [billingStatus, setBillingStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+
+  const loadBilling = useCallback(() => {
+    setBillingStatus('loading')
+    void getMyStudentBillingSummary()
+      .then((summary) => { setBillingItems(summary.items); setBillingStatus('ready') })
+      .catch(() => { setBillingItems([]); setBillingStatus('error') })
+  }, [])
 
   const downloadReportCard = async (reportCardId: string) => {
     setReportCardDownloadError('')
@@ -108,6 +121,7 @@ export default function StudentPortalPage() {
         setReportCards(availableReportCards)
         setReportCardsStatus('success')
         setStatus('success')
+        loadBilling()
         if (availablePeriods[0]) loadRecord(availablePeriods[0].id)
       })
       .catch((reason: unknown) => {
@@ -126,6 +140,7 @@ export default function StudentPortalPage() {
         setReportCards(availableReportCards)
         setReportCardsStatus('success')
         setStatus('success')
+        loadBilling()
         if (availablePeriods[0]) loadRecord(availablePeriods[0].id)
       })
       .catch((reason: unknown) => {
@@ -167,6 +182,21 @@ export default function StudentPortalPage() {
         ) : (
           <p>Aucune affectation active n est disponible.</p>
         )}
+      </section>
+      <section aria-labelledby="student-billing-title">
+        <h2 id="student-billing-title">Mes frais scolaires</h2>
+        {billingStatus === 'loading' ? <p aria-busy="true">Chargement des frais…</p> : null}
+        {billingStatus === 'error' ? <p role="alert">La situation financière est temporairement indisponible. <button type="button" onClick={loadBilling}>Réessayer</button></p> : null}
+        {billingStatus === 'ready' && billingItems.length === 0 ? <p>Aucun frais ne vous a été attribué pour le moment.</p> : null}
+        {billingStatus === 'ready' && billingItems.length > 0 ? (
+          <div className="finance-table-scroll"><table className="finance-table">
+            <thead><tr><th>Frais</th><th>Période</th><th>Échéance</th><th>Dû</th><th>Payé</th><th>Reste</th><th>Statut</th></tr></thead>
+            <tbody>{billingItems.map((item) => <tr key={item.charge_id}>
+              <td>{item.fee_name}</td><td>{[item.academic_year_label, item.period_name].filter(Boolean).join(' · ') || '—'}</td><td>{item.due_date ?? '—'}</td>
+              <td>{formatMoney(item.amount_due, item.currency)}</td><td>{formatMoney(item.amount_paid, item.currency)}</td><td>{formatMoney(item.amount_remaining, item.currency)}</td><td>{item.status}</td>
+            </tr>)}</tbody>
+          </table></div>
+        ) : null}
       </section>
       <section aria-labelledby="student-data-title">
         <h2 id="student-data-title">Donnees disponibles</h2>

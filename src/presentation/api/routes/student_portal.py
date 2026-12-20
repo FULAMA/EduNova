@@ -17,6 +17,7 @@ from src.academic.application.use_cases.list_student_academic_periods import Lis
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
 from src.academic.application.use_cases.get_attendance_statistics import GetAttendanceStatistics
 from src.presentation.api.dependencies import (
+    get_billing_service,
     get_container,
     get_link_student_account_use_case,
     get_student_portal_profile_use_case,
@@ -133,6 +134,23 @@ def get_my_student_profile(
             status=year.status,
         ) if year else None,
     )
+
+
+@router.get(
+    "/me/student/billing/summary",
+    dependencies=[Depends(require_role("STUDENT"))],
+)
+def get_my_student_billing_summary(
+    profile_use_case: GetStudentPortalProfile = Depends(get_student_portal_profile_use_case),
+    billing=Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+):
+    try:
+        profile = profile_use_case.execute(current_user.id, tenant.tenant_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"items": billing.list_finance_items(tenant.tenant_id, student_id=profile.student.id)}
 
 
 @router.get(

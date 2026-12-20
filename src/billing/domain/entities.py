@@ -165,6 +165,7 @@ class FeeType:
         compare=False,
         repr=False,
     )
+    due_date: date | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.status, FeeTypeStatus):
@@ -282,6 +283,7 @@ class Payment:
     recorded_at: datetime
     receipt_number: str
     receipt_status: ReceiptStatus | str = ReceiptStatus.ISSUED
+    payment_method: str = "UNSPECIFIED"
 
     def __post_init__(self) -> None:
         if not isinstance(self.status, PaymentStatus):

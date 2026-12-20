@@ -1,4 +1,5 @@
 from uuid import UUID
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
@@ -241,17 +242,24 @@ def get_child_billing_summary(
         summary = billing.summary(tenant.tenant_id, student_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    balances = billing.calculate_balances(summary)
+    items = billing.list_finance_items(tenant.tenant_id, student_id=student_id)
+    totals: dict[str, dict[str, Decimal]] = {}
+    for item in items:
+        bucket = totals.setdefault(item["currency"], {"charged": Decimal("0"), "paid": Decimal("0"), "remaining": Decimal("0")})
+        bucket["charged"] += Decimal(item["amount_due"])
+        bucket["paid"] += Decimal(item["amount_paid"])
+        bucket["remaining"] += Decimal(item["amount_remaining"])
     return ParentChildBillingResponse(
         balances=[
             {
-                "currency": balance.currency.value,
-                "total_charged": str(balance.total_charged),
-                "total_paid": str(balance.total_paid),
-                "outstanding": str(balance.outstanding),
+                "currency": currency,
+                "total_charged": str(values["charged"]),
+                "total_paid": str(values["paid"]),
+                "outstanding": str(values["remaining"]),
             }
-            for balance in balances
-        ]
+            for currency, values in totals.items()
+        ],
+        items=items,
     )
 
 

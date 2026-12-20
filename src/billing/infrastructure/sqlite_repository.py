@@ -121,13 +121,13 @@ class SQLiteBillingRepository:
 
     def create_fee_type(
         self, tenant_id, name, description, category, money, academic_period_id,
-        applicability, actor_id, target_class_id=None,
+        applicability, actor_id, target_class_id=None, due_date=None,
     ):
         now = datetime.now().astimezone()
         fee_type = FeeType(
             uuid4(), tenant_id, name, description, category, money,
             academic_period_id, target_class_id, applicability, "DRAFT", 1,
-            actor_id, now, now,
+            actor_id, now, now, due_date=due_date,
         )
         with self._database.connect() as connection:
             if academic_period_id is not None:
@@ -145,13 +145,14 @@ class SQLiteBillingRepository:
                 if target_class is None:
                     raise LookupError("Classe cible introuvable dans cet etablissement.")
             connection.execute("""INSERT INTO billing_fee_types
-                (id, tenant_id, name, description, category, amount, currency,
+                (id, tenant_id, name, description, category, amount, currency, due_date,
                  academic_period_id, applicability, target_class_id, status,
                  lifecycle_status,
                  version, created_by, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (str(fee_type.id), str(tenant_id), name, description, category,
                  str(money.amount), money.currency.value,
+                 due_date.isoformat() if due_date else None,
                  str(academic_period_id) if academic_period_id else None,
                  applicability, str(target_class_id) if target_class_id else None,
                  "DRAFT", fee_type.status.value, fee_type.version, str(actor_id),
@@ -286,7 +287,7 @@ class SQLiteBillingRepository:
                  due_date, status, lifecycle_status)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', 'OPEN')""",
                 (str(charge_id), str(tenant_id), str(student_id), fee["name"],
-                 fee["amount"], fee["currency"], None),
+                 fee["amount"], fee["currency"], fee["due_date"]),
             )
             connection.execute("""INSERT INTO billing_fee_assignments
                 (id, tenant_id, fee_type_id, fee_type_version, student_id, academic_period_id,
@@ -388,7 +389,7 @@ class SQLiteBillingRepository:
                      due_date, status, lifecycle_status)
                     VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', 'OPEN')""",
                     (str(charge_id), str(tenant_id), str(st_id), fee["name"],
-                     fee["amount"], fee["currency"], now.date().isoformat()),
+                     fee["amount"], fee["currency"], fee["due_date"]),
                 )
                 snapshot_class_id = str(class_id) if fee["applicability"] == "CLASS" else None
                 connection.execute("""INSERT INTO billing_fee_assignments
@@ -426,6 +427,7 @@ class SQLiteBillingRepository:
         key: str,
         actor_id: UUID,
         actor_role: str = "ADMIN",
+        payment_method: str = "CASH",
     ) -> Payment:
         with self._database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
@@ -437,6 +439,16 @@ class SQLiteBillingRepository:
                 raise LookupError("Frais introuvables dans cet etablissement.")
             if charge_row["currency"] != money.currency.value:
                 raise ValueError("La devise du paiement ne correspond pas aux frais.")
+            if payment_method != "CASH":
+                raise ValueError("Le mode de paiement doit être espèces.")
+            if connection.execute(
+                """SELECT 1 FROM billing_fee_exemptions e
+                   WHERE e.tenant_id = ? AND e.charge_id = ?
+                     AND NOT EXISTS (SELECT 1 FROM billing_fee_exemption_reversals r
+                                     WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id)""",
+                (str(tenant_id), str(charge_id)),
+            ).fetchone():
+                raise ValueError("Cette obligation est exonérée et ne peut plus recevoir de paiement.")
 
             existing = connection.execute(
                 """
@@ -453,8 +465,9 @@ class SQLiteBillingRepository:
                 (str(tenant_id), key),
             ).fetchone()
             if existing is not None:
-                if (existing["charge_id"], existing["amount"], existing["currency"]) != (
-                    str(charge_id), str(money.amount), money.currency.value
+                if (existing["charge_id"], existing["amount"], existing["currency"],
+                    existing["payment_method"]) != (
+                    str(charge_id), str(money.amount), money.currency.value, payment_method
                 ):
                     raise ValueError("La cle d idempotence est deja utilisee avec une autre operation.")
                 return self._payment(existing)
@@ -496,11 +509,11 @@ class SQLiteBillingRepository:
             receipt_number = f"REC-{tenant_id.hex[:8]}-{payment_id.hex[:12]}"
             connection.execute(
                 """INSERT INTO billing_payments
-                (id, tenant_id, charge_id, student_id, amount, currency, idempotency_key,
+                (id, tenant_id, charge_id, student_id, amount, currency, idempotency_key, payment_method,
                  status, recorded_by, recorded_at, receipt_number)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?)""",
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'CONFIRMED', ?, ?, ?)""",
                 (str(payment_id), str(tenant_id), charge_row["id"], charge_row["student_id"],
-                 str(money.amount), money.currency.value, key, str(actor_id),
+                 str(money.amount), money.currency.value, key, payment_method, str(actor_id),
                  recorded_at.isoformat(), receipt_number),
             )
             connection.execute(
@@ -561,7 +574,28 @@ class SQLiteBillingRepository:
                 WHERE p.tenant_id = ? AND p.student_id = ? ORDER BY p.recorded_at, p.id""",
                 (str(tenant_id), str(student_id)),
             ).fetchall()
-        return BillingSummary(tuple(self._charge(row) for row in charges), tuple(self._payment(row) for row in payments))
+            exemptions = connection.execute(
+                """SELECT e.charge_id, e.amount FROM billing_fee_exemptions e
+                   WHERE e.tenant_id = ?
+                     AND e.charge_id IN (
+                         SELECT c.id FROM billing_charges c
+                         WHERE c.tenant_id = ? AND c.student_id = ?
+                     )
+                     AND NOT EXISTS (
+                         SELECT 1 FROM billing_fee_exemption_reversals r
+                         WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id
+                     )""",
+                (str(tenant_id), str(tenant_id), str(student_id)),
+            ).fetchall()
+        waived_by_charge = {
+            UUID(row["charge_id"]): Decimal(str(row["amount"]))
+            for row in exemptions
+        }
+        return BillingSummary(
+            tuple(self._charge(row) for row in charges),
+            tuple(self._payment(row) for row in payments),
+            waived_by_charge,
+        )
 
     def list_payments(
         self,
@@ -710,6 +744,14 @@ class SQLiteBillingRepository:
                 FROM billing_charges c
                 WHERE c.tenant_id = ?
                   AND c.status = 'OPEN'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM billing_fee_exemptions e
+                      WHERE e.tenant_id = c.tenant_id AND e.charge_id = c.id
+                        AND NOT EXISTS (
+                            SELECT 1 FROM billing_fee_exemption_reversals r
+                            WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id
+                        )
+                  )
                   AND (? IS NULL OR c.student_id = ?)
                   AND (
                       ? IS NULL OR EXISTS (
@@ -778,6 +820,15 @@ class SQLiteBillingRepository:
                 raise ValueError("Seul un paiement confirme peut etre corrige.")
             if connection.execute("SELECT 1 FROM billing_counter_entries WHERE tenant_id = ? AND original_payment_id = ?", (str(tenant_id), str(payment_id))).fetchone() is not None:
                 raise ValueError("Ce paiement a deja ete corrige.")
+            if connection.execute(
+                """SELECT 1 FROM billing_fee_exemptions e
+                   JOIN billing_charges c ON c.tenant_id = e.tenant_id AND c.id = e.charge_id
+                   WHERE e.tenant_id = ? AND c.id = ?
+                     AND NOT EXISTS (SELECT 1 FROM billing_fee_exemption_reversals r
+                                     WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id)""",
+                (str(tenant_id), payment["charge_id"]),
+            ).fetchone():
+                raise ValueError("Révoquez d’abord l’exonération avant de corriger un paiement associé.")
             entry_id = uuid4()
             recorded_at = datetime.now().astimezone()
             connection.execute("""INSERT INTO billing_counter_entries
@@ -848,6 +899,240 @@ class SQLiteBillingRepository:
             )
         return CounterEntry(entry_id, tenant_id, payment_id, Money(Decimal(payment["amount"]), Currency(payment["currency"])), reason, actor_id, recorded_at)
 
+    def grant_fee_exemption(
+        self, tenant_id: UUID, charge_id: UUID, reason: str, actor_id: UUID
+    ) -> dict:
+        if not reason.strip():
+            raise ValueError("Le motif d’exonération est obligatoire.")
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            charge = connection.execute(
+                "SELECT * FROM billing_charges WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), str(charge_id)),
+            ).fetchone()
+            if charge is None:
+                raise LookupError("Frais introuvable dans cet établissement.")
+            active = connection.execute(
+                """SELECT 1 FROM billing_fee_exemptions e
+                   WHERE e.tenant_id = ? AND e.charge_id = ?
+                     AND NOT EXISTS (SELECT 1 FROM billing_fee_exemption_reversals r
+                                     WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id)""",
+                (str(tenant_id), str(charge_id)),
+            ).fetchone()
+            if active:
+                raise ValueError("Ce frais possède déjà une exonération active.")
+            paid = self._net_paid_by_charge(connection, tenant_id, (charge_id,))[str(charge_id)]
+            remaining = Decimal(str(charge["amount"])) - paid
+            if remaining <= 0:
+                raise ValueError("Un frais soldé ne nécessite pas d’exonération.")
+            exemption_id = uuid4()
+            granted_at = datetime.now().astimezone()
+            connection.execute(
+                """INSERT INTO billing_fee_exemptions
+                   (id, tenant_id, charge_id, amount, reason, granted_by, granted_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                (str(exemption_id), str(tenant_id), str(charge_id), str(remaining),
+                 reason.strip(), str(actor_id), granted_at.isoformat()),
+            )
+            row = connection.execute(
+                "SELECT * FROM billing_fee_exemptions WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), str(exemption_id)),
+            ).fetchone()
+        return dict(row)
+
+    def reverse_fee_exemption(
+        self, tenant_id: UUID, exemption_id: UUID, reason: str, actor_id: UUID
+    ) -> dict:
+        if not reason.strip():
+            raise ValueError("Le motif de révocation est obligatoire.")
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            exemption = connection.execute(
+                """SELECT e.* FROM billing_fee_exemptions e
+                   WHERE e.tenant_id = ? AND e.id = ?
+                     AND NOT EXISTS (SELECT 1 FROM billing_fee_exemption_reversals r
+                                     WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id)""",
+                (str(tenant_id), str(exemption_id)),
+            ).fetchone()
+            if exemption is None:
+                raise LookupError("Exonération active introuvable dans cet établissement.")
+            reversal_id = uuid4()
+            reversed_at = datetime.now().astimezone()
+            connection.execute(
+                """INSERT INTO billing_fee_exemption_reversals
+                   (id, tenant_id, exemption_id, reason, reversed_by, reversed_at)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (str(reversal_id), str(tenant_id), str(exemption_id), reason.strip(),
+                 str(actor_id), reversed_at.isoformat()),
+            )
+            charge = connection.execute(
+                "SELECT * FROM billing_charges WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), exemption["charge_id"]),
+            ).fetchone()
+            paid = self._net_paid_by_charge(
+                connection, tenant_id, (UUID(exemption["charge_id"]),)
+            )[exemption["charge_id"]]
+            target_status = (
+                ChargeStatus.OPEN if paid == 0
+                else ChargeStatus.SETTLED if paid >= Decimal(str(charge["amount"]))
+                else ChargeStatus.PARTIALLY_PAID
+            )
+            previous_status = ChargeStatus(
+                charge["lifecycle_status"]
+                if "lifecycle_status" in charge.keys() else charge["status"]
+            )
+            if previous_status is not target_status:
+                connection.execute(
+                    "UPDATE billing_charges SET lifecycle_status = ? WHERE tenant_id = ? AND id = ?",
+                    (target_status.value, str(tenant_id), charge["id"]),
+                )
+                SQLiteLifecycleAuditRepository.save_event(
+                    create_lifecycle_event(
+                        aggregate_type="CHARGE", aggregate_id=UUID(charge["id"]),
+                        tenant_id=tenant_id, from_status=previous_status.value,
+                        to_status=target_status.value, actor_id=actor_id,
+                        actor_role="ADMIN", allowed_roles=frozenset({"ADMIN", "DIRECTION"}),
+                        reason=reason.strip(), occurred_at=reversed_at,
+                    ),
+                    connection,
+                )
+            row = connection.execute(
+                "SELECT * FROM billing_fee_exemption_reversals WHERE tenant_id = ? AND id = ?",
+                (str(tenant_id), str(reversal_id)),
+            ).fetchone()
+        return dict(row)
+
+    def list_finance_items(
+        self,
+        tenant_id: UUID,
+        *,
+        student_id: UUID | None = None,
+        academic_year_id: UUID | None = None,
+        academic_period_id: UUID | None = None,
+        class_id: UUID | None = None,
+        fee_type_id: UUID | None = None,
+        currency: str | None = None,
+        registration_number: str | None = None,
+        status: str | None = None,
+        limit: int = 10000,
+    ) -> list[dict]:
+        if currency is not None and currency not in {"USD", "CDF"}:
+            raise ValueError("Devise invalide.")
+        if status and status not in {"À payer", "Partiellement payé", "En ordre", "En retard", "Exonéré"}:
+            raise ValueError("Filtre de statut financier invalide.")
+        clauses = ["c.tenant_id = ?", "COALESCE(c.lifecycle_status, c.status) NOT IN ('CANCELLED', 'WRITTEN_OFF')"]
+        params: list[object] = [str(tenant_id)]
+        optional = (
+            ("c.student_id = ?", str(student_id) if student_id else None),
+            ("ay.id = ?", str(academic_year_id) if academic_year_id else None),
+            ("p.id = ?", str(academic_period_id) if academic_period_id else None),
+            ("COALESCE(fa.snapshot_class_id, sa.academic_class_id) = ?", str(class_id) if class_id else None),
+            ("fa.fee_type_id = ?", str(fee_type_id) if fee_type_id else None),
+            ("c.currency = ?", currency),
+            ("LOWER(COALESCE(s.registration_number, '')) LIKE ?", f"%{registration_number.strip().lower()}%" if registration_number and registration_number.strip() else None),
+        )
+        for clause, value in optional:
+            if value is not None:
+                clauses.append(clause)
+                params.append(value)
+        query = f"""SELECT c.*, s.registration_number, s.first_name, s.last_name,
+                    fa.id AS assignment_id, fa.fee_type_id, fa.academic_period_id,
+                    COALESCE(fa.snapshot_name, c.description) AS fee_name,
+                    COALESCE(fa.snapshot_class_id, sa.academic_class_id) AS report_class_id,
+                    ac.name AS class_name, p.id AS report_period_id, p.name AS period_name,
+                    ay.id AS report_year_id, ay.label AS academic_year_label,
+                    EXISTS (SELECT 1 FROM billing_fee_exemptions e
+                            WHERE e.tenant_id = c.tenant_id AND e.charge_id = c.id
+                              AND NOT EXISTS (SELECT 1 FROM billing_fee_exemption_reversals r
+                                              WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id)) AS is_exempt,
+                    COALESCE((SELECT e.amount FROM billing_fee_exemptions e
+                              WHERE e.tenant_id = c.tenant_id AND e.charge_id = c.id
+                                AND NOT EXISTS (SELECT 1 FROM billing_fee_exemption_reversals r
+                                                WHERE r.tenant_id = e.tenant_id AND r.exemption_id = e.id)
+                              ORDER BY e.granted_at DESC LIMIT 1), '0.00') AS waived_amount
+                 FROM billing_charges c
+                 JOIN students s ON s.tenant_id = c.tenant_id AND s.id = c.student_id
+                 LEFT JOIN billing_fee_assignments fa ON fa.tenant_id = c.tenant_id AND fa.charge_id = c.id
+                 LEFT JOIN academic_periods p ON p.tenant_id = fa.tenant_id AND p.id = fa.academic_period_id
+                 LEFT JOIN academic_years ay ON ay.tenant_id = p.tenant_id AND ay.id = p.academic_year_id
+                 LEFT JOIN student_assignments sa ON sa.tenant_id = c.tenant_id AND sa.student_id = c.student_id
+                      AND sa.academic_year_id = p.academic_year_id AND sa.status = 'ACTIVE'
+                 LEFT JOIN academic_classes ac ON ac.tenant_id = c.tenant_id
+                      AND ac.id = COALESCE(fa.snapshot_class_id, sa.academic_class_id)
+                 WHERE {' AND '.join(clauses)}
+                 ORDER BY COALESCE(ay.start_date, ''), COALESCE(p.start_date, ''),
+                          s.last_name COLLATE NOCASE, s.first_name COLLATE NOCASE, c.id
+                 LIMIT ?"""
+        params.append(limit)
+        with self._database.connect() as connection:
+            rows = connection.execute(query, params).fetchall()
+            paid_by_charge = self._net_paid_by_charge(
+                connection, tenant_id, (UUID(row["id"]) for row in rows)
+            )
+        results: list[dict] = []
+        today = date.today()
+        for row in rows:
+            amount_due = Decimal(str(row["amount"]))
+            amount_paid = paid_by_charge.get(row["id"], Decimal("0.00"))
+            waived = Decimal(str(row["waived_amount"])) if row["is_exempt"] else Decimal("0.00")
+            remaining = max(Decimal("0.00"), amount_due - amount_paid - waived)
+            due_date = date.fromisoformat(row["due_date"]) if row["due_date"] else None
+            if waived > 0:
+                status_label = "Exonéré"
+            elif remaining == 0:
+                status_label = "En ordre"
+            elif amount_paid > 0:
+                status_label = "Partiellement payé"
+            elif due_date and due_date < today:
+                status_label = "En retard"
+            else:
+                status_label = "À payer"
+            if status and status_label != status:
+                continue
+            results.append({
+                "charge_id": row["id"], "student_id": row["student_id"],
+                "registration_number": row["registration_number"],
+                "student_name": f"{row['first_name']} {row['last_name']}".strip(),
+                "fee_type_id": row["fee_type_id"], "fee_name": row["fee_name"],
+                "academic_year_id": row["report_year_id"],
+                "academic_year_label": row["academic_year_label"],
+                "academic_period_id": row["report_period_id"],
+                "period_name": row["period_name"],
+                "class_id": row["report_class_id"], "class_name": row["class_name"],
+                "currency": row["currency"], "amount_due": str(amount_due),
+                "amount_paid": str(amount_paid), "amount_waived": str(waived),
+                "amount_remaining": str(remaining), "due_date": due_date.isoformat() if due_date else None,
+                "status": status_label,
+            })
+        return results
+
+    def finance_report_filters(self, tenant_id: UUID) -> dict[str, list[dict]]:
+        with self._database.connect() as connection:
+            years = connection.execute(
+                "SELECT id, label FROM academic_years WHERE tenant_id = ? ORDER BY start_date DESC, label",
+                (str(tenant_id),),
+            ).fetchall()
+            periods = connection.execute(
+                "SELECT id, name, academic_year_id FROM academic_periods WHERE tenant_id = ? ORDER BY start_date DESC, name",
+                (str(tenant_id),),
+            ).fetchall()
+            classes = connection.execute(
+                "SELECT id, name FROM academic_classes WHERE tenant_id = ? ORDER BY name COLLATE NOCASE",
+                (str(tenant_id),),
+            ).fetchall()
+            fees = connection.execute(
+                """SELECT id, name FROM billing_fee_types WHERE tenant_id = ?
+                   AND COALESCE(lifecycle_status, status) != 'DRAFT'
+                   ORDER BY name COLLATE NOCASE, version DESC""",
+                (str(tenant_id),),
+            ).fetchall()
+        return {
+            "years": [dict(row) for row in years],
+            "periods": [dict(row) for row in periods],
+            "classes": [dict(row) for row in classes],
+            "fees": [dict(row) for row in fees],
+        }
+
     def receipt_by_number(self, tenant_id: UUID, number: str):
         with self._database.connect() as connection:
             return connection.execute("""SELECT r.*, p.recorded_by, p.charge_id, p.student_id
@@ -875,6 +1160,7 @@ class SQLiteBillingRepository:
             UUID(row["created_by"]),
             datetime.fromisoformat(row["created_at"]),
             datetime.fromisoformat(row["updated_at"]),
+            due_date=date.fromisoformat(row["due_date"]) if row["due_date"] else None,
         )
 
     @staticmethod
@@ -913,6 +1199,7 @@ class SQLiteBillingRepository:
             datetime.fromisoformat(row["recorded_at"]),
             row["receipt_number"],
             row["receipt_status"] if "receipt_status" in row.keys() else "ISSUED",
+            row["payment_method"] if "payment_method" in row.keys() else "UNSPECIFIED",
         )
 
     @staticmethod

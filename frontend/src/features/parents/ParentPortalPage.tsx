@@ -7,14 +7,17 @@ import { ParentAISummaryCard } from '../ai/components/ParentAISummaryCard'
 import { PortalDocumentRequests } from '../students/components/PortalDocumentRequests'
 import {
   downloadChildReportCardPdf,
+  getChildBillingSummary,
   getChildReportCards,
   getParentChildren,
   type ParentChild,
+  type ParentBillingItem,
   type ParentReportCard,
 } from './parent-portal.service'
 
 import './ParentPortalPage.css'
 import '../../shared/styles/portals.css'
+import '../finance/FinancePage.css'
 
 function accessError(error: unknown): string {
   if (error instanceof ApiError && error.status === 0) {
@@ -48,6 +51,8 @@ export default function ParentPortalPage() {
   const [children, setChildren] = useState<ParentChild[]>([])
   const [selectedStudentId, setSelectedStudentId] = useState('')
   const [cards, setCards] = useState<ParentReportCard[]>([])
+  const [billingItems, setBillingItems] = useState<ParentBillingItem[]>([])
+  const [billingStatus, setBillingStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [childrenStatus, setChildrenStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [cardsStatus, setCardsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [error, setError] = useState('')
@@ -74,6 +79,18 @@ export default function ParentPortalPage() {
   useEffect(() => {
     if (!selectedStudentId) return
     let active = true
+    setBillingStatus('loading')
+    void getChildBillingSummary(selectedStudentId)
+      .then((summary) => {
+        if (!active) return
+        setBillingItems(summary.items)
+        setBillingStatus('ready')
+      })
+      .catch(() => {
+        if (!active) return
+        setBillingItems([])
+        setBillingStatus('error')
+      })
     void getChildReportCards(selectedStudentId)
       .then((loaded) => {
         if (!active) return
@@ -136,6 +153,22 @@ export default function ParentPortalPage() {
           </label>
 
           <PortalDocumentRequests audience="parent" studentId={selectedStudentId} />
+
+          <section className="portal-content__section" aria-labelledby="parent-billing-title">
+            <h2 id="parent-billing-title">Frais scolaires</h2>
+            {billingStatus === 'loading' ? <p aria-busy="true">Chargement des frais…</p> : null}
+            {billingStatus === 'error' ? <p role="alert">La situation financière est temporairement indisponible.</p> : null}
+            {billingStatus === 'ready' && billingItems.length === 0 ? <p>Aucun frais attribué pour le moment.</p> : null}
+            {billingStatus === 'ready' && billingItems.length > 0 ? (
+              <div className="finance-table-scroll"><table className="finance-table">
+                <thead><tr><th>Frais</th><th>Période</th><th>Échéance</th><th>Dû</th><th>Payé</th><th>Reste</th><th>Statut</th></tr></thead>
+                <tbody>{billingItems.map((item) => <tr key={item.charge_id}>
+                  <td>{item.fee_name}</td><td>{[item.academic_year_label, item.period_name].filter(Boolean).join(' · ') || '—'}</td>
+                  <td>{item.due_date ?? '—'}</td><td>{item.amount_due} {item.currency}</td><td>{item.amount_paid} {item.currency}</td><td>{item.amount_remaining} {item.currency}</td><td>{item.status}</td>
+                </tr>)}</tbody>
+              </table></div>
+            ) : null}
+          </section>
 
           <section className="portal-content__section" aria-labelledby="parent-report-cards-title">
             <h2 id="parent-report-cards-title">Bulletins officiels</h2>

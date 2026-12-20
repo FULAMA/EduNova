@@ -89,6 +89,51 @@
   font: inherit;
 }
 
+.finance-table td input,
+.finance-table td select {
+  min-width: 92px;
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+}
+
+.finance-payroll-action,
+.finance-payroll-history__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.finance-payroll-edit {
+  min-width: 220px;
+}
+
+.finance-payroll-edit input[placeholder] {
+  width: 100%;
+}
+
+.finance-payroll-history {
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.finance-payroll-history__item {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.finance-payroll-history form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .finance-button {
   min-height: 40px;
   padding: 0 var(--space-4);

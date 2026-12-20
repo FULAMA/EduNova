@@ -35,3 +35,4 @@ class ParentChildAttendanceResponse(BaseModel):
 
 class ParentChildBillingResponse(BaseModel):
     balances: list[dict]
+    items: list[dict] = Field(default_factory=list)

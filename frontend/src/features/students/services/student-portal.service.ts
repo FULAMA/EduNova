@@ -47,6 +47,25 @@ export type StudentPortalProfile = {
   } | null
 }
 
+export type StudentBillingItem = {
+  charge_id: string
+  fee_name: string
+  class_name: string | null
+  academic_year_label: string | null
+  period_name: string | null
+  currency: 'USD' | 'CDF'
+  amount_due: string
+  amount_paid: string
+  amount_waived: string
+  amount_remaining: string
+  due_date: string | null
+  status: string
+}
+
+export function getMyStudentBillingSummary(): Promise<{ items: StudentBillingItem[] }> {
+  return apiRequest('/me/student/billing/summary', { authenticated: true })
+}
+
 export type StudentAttendance = {
   id: string
   student_id: string

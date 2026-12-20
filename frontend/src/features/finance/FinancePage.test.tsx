@@ -12,6 +12,8 @@ import FinancePage from './FinancePage'
 import { correctPayment, downloadReceiptPdf, getBillingSummary, type BillingSummary } from './finance.service'
 
 vi.mock('./FeeCatalogPanel', () => ({ default: () => null }))
+vi.mock('./FeeReportPanel', () => ({ default: () => null }))
+vi.mock('./PayrollPanel', () => ({ default: () => null }))
 vi.mock('./finance.service', () => ({
   getBillingSummary: vi.fn(),
   createCharge: vi.fn(),

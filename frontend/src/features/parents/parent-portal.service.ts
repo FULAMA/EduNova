@@ -20,6 +20,25 @@ export type ParentReportCard = {
   issued_at: string | null
 }
 
+export type ParentBillingItem = {
+  charge_id: string
+  fee_name: string
+  class_name: string | null
+  academic_year_label: string | null
+  period_name: string | null
+  currency: 'USD' | 'CDF'
+  amount_due: string
+  amount_paid: string
+  amount_waived: string
+  amount_remaining: string
+  due_date: string | null
+  status: string
+}
+
+export function getChildBillingSummary(studentId: string): Promise<{ balances: Array<{ currency: string; total_charged: string; total_paid: string; outstanding: string }>; items: ParentBillingItem[] }> {
+  return apiRequest(`/parent-portal/students/${encodeURIComponent(studentId)}/billing/summary`, { authenticated: true })
+}
+
 export function getParentChildren(): Promise<ParentChild[]> {
   return apiRequest<ParentChild[]>('/parent-portal/students', { authenticated: true })
 }

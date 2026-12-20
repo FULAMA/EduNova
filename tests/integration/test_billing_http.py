@@ -55,7 +55,7 @@ def test_billing_payment_is_idempotent_and_summary_is_tenant_scoped():
     assert len(summary.json()["payments"]) == 1
     assert summary.json()["balances"] == [{
         "currency": "USD", "total_charged": "100.00",
-        "total_paid": "40.00", "outstanding": "60.00",
+        "total_paid": "40.00", "total_waived": "0.00", "outstanding": "60.00",
     }]
 
 
@@ -75,6 +75,7 @@ def test_billing_correction_preserves_payment_and_marks_receipt_reversed():
     assert summary["payments"][0]["id"] == payment["id"]
     assert summary["payments"][0]["receipt_status"] == "REVERSED"
     assert summary["balances"][0]["total_paid"] == "0.00"
+    assert summary["balances"][0]["total_waived"] == "0.00"
     assert summary["balances"][0]["outstanding"] == "100.00"
     replacement = client.post("/billing/payments", json={
         "charge_id": charge["id"], "amount": "40.00", "currency": "USD", "idempotency_key": "replacement-1",

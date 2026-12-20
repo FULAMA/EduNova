@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -223,6 +224,7 @@ def test_class_fee_requires_active_assignment_in_target_class_and_preserves_clas
     fee = service.create_fee_type(
         TENANT, "Frais de classe", "Frais réservés à une classe", "SCHOOL",
         Decimal("50.00"), Currency.CDF, period_id, "CLASS", actor_id, class_id,
+        date(2026, 11, 30),
     )
     service.change_fee_type_status(TENANT, fee.id, "PUBLISHED", actor_id)
     assignment = service.assign_fee_type(TENANT, fee.id, student_id, period_id, actor_id)
@@ -234,6 +236,61 @@ def test_class_fee_requires_active_assignment_in_target_class_and_preserves_clas
             (str(TENANT), str(assignment.id)),
         ).fetchone()
     assert snapshot["snapshot_class_id"] == str(class_id)
+    with database.connect() as connection:
+        charge = connection.execute(
+            "SELECT due_date FROM billing_charges WHERE tenant_id = ? AND id = ?",
+            (str(TENANT), str(assignment.charge_id)),
+        ).fetchone()
+    assert charge["due_date"] == "2026-11-30"
+
+
+def test_partial_payment_exemption_and_reversal_are_visible_in_finance_status():
+    service, student_id = service_with_student()
+    actor_id = uuid4()
+    with service._repository._database.connect() as connection:
+        connection.execute(
+            """INSERT INTO users (id, email, password_hash, role, is_active,
+                   lifecycle_status, two_factor_enabled, two_factor_secret)
+               VALUES (?, ?, 'hash', 'ADMIN', 1, 'ACTIVE', 0, NULL)""",
+            (str(actor_id), f"{actor_id.hex}@example.cd"),
+        )
+    charge = service.create_charge(
+        TENANT, student_id, "Minerval", Decimal("100.00"), Currency.USD, date(2000, 1, 1)
+    )
+    assert service.list_finance_items(TENANT, student_id=student_id)[0]["status"] == "En retard"
+
+    partial = service.record_payment(
+        TENANT, charge.id, Decimal("10.00"), Currency.USD, "exemption-payment", actor_id
+    )
+    item = service.list_finance_items(TENANT, student_id=student_id)[0]
+    assert (item["amount_paid"], item["amount_remaining"], item["status"]) == (
+        "10.00", "90.00", "Partiellement payé",
+    )
+
+    exemption = service.grant_fee_exemption(TENANT, charge.id, "Décision de la direction", actor_id)
+    item = service.list_finance_items(TENANT, student_id=student_id)[0]
+    assert item["amount_waived"] == "90.00"
+    assert item["amount_remaining"] == "0.00"
+    assert item["status"] == "Exonéré"
+    balance = service.calculate_balances(service.summary(TENANT, student_id))[0]
+    assert balance.total_charged == Decimal("100.00")
+    assert balance.total_paid == Decimal("10.00")
+    assert balance.total_waived == Decimal("90.00")
+    assert balance.outstanding == Decimal("0.00")
+    assert service.list_arrears(TENANT, student_id=student_id, overdue_only=False).total == 0
+    with pytest.raises(ValueError, match="exonérée"):
+        service.record_payment(TENANT, charge.id, Decimal("1.00"), Currency.USD, "after-exemption", actor_id)
+    with pytest.raises(ValueError, match="Révoquez d’abord"):
+        service.reverse_payment(TENANT, partial.id, "Correction", actor_id, "ACCOUNTANT")
+
+    service.reverse_fee_exemption(TENANT, UUID(exemption["id"]), "Décision annulée", actor_id)
+    item = service.list_finance_items(TENANT, student_id=student_id)[0]
+    assert item["amount_remaining"] == "90.00"
+    assert item["status"] == "Partiellement payé"
+    balance = service.calculate_balances(service.summary(TENANT, student_id))[0]
+    assert balance.total_waived == Decimal("0.00")
+    assert balance.outstanding == Decimal("90.00")
+    assert service.list_arrears(TENANT, student_id=student_id, overdue_only=False).total == 1
 
 
 def test_class_fee_rejects_student_assigned_to_another_class_and_cross_tenant_target():
