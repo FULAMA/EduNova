@@ -29,6 +29,7 @@ Ne jamais réutiliser ces identifiants en staging ou production. Le script refus
 - EDUNOVA_PORT : 8017 par défaut.
 - EDUNOVA_FRONTEND_PORT : 5173 par défaut.
 - EDUNOVA_DATABASE_PATH : chemin de la base de développement ; par défaut, `.local-data/edunova-dev.sqlite3` dans le worktree.
+- EDUNOVA_DATABASE_URL : URL PostgreSQL optionnelle en développement, obligatoire en staging/production. Sur Windows, `start_postgresql.ps1` démarre un cluster local isolé et passe l'URL à EduNova sans afficher le mot de passe.
 - EDUNOVA_JWT_SECRET : secret de 32 caractères minimum ; sinon un secret éphémère est généré.
 - EDUNOVA_ALLOW_NETWORK_BINDING=true : opt-in explicite pour écouter sur une interface réseau. À utiliser seulement après configuration du pare-feu, du CORS, des secrets, de l'authentification et du TLS.
 

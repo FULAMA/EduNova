@@ -46,7 +46,12 @@ $Python = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 $ErrorActionPreference = "Continue"
 if (Test-Path -LiteralPath $Python) {
     Write-Host ("EduNova API : http://" + $BackendHost + ":" + $Port) -ForegroundColor Cyan
-    Write-Host ("Base locale : " + $DatabasePath) -ForegroundColor DarkGray
+    if ($env:EDUNOVA_DATABASE_URL) {
+        $DatabaseUri = [Uri]$env:EDUNOVA_DATABASE_URL
+        Write-Host ("Base PostgreSQL : " + $DatabaseUri.Host + ":" + $DatabaseUri.Port + $DatabaseUri.AbsolutePath) -ForegroundColor DarkGray
+    } else {
+        Write-Host ("Base SQLite : " + $DatabasePath) -ForegroundColor DarkGray
+    }
     & $Python -m uvicorn src.presentation.api.main:app --host $BackendHost --port $Port --reload 2>&1
     $ExitCode = $LASTEXITCODE
 } else {

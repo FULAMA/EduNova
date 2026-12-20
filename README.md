@@ -1,6 +1,6 @@
 # EduNova
 
-Plateforme SaaS multi-tenants de gestion scolaire (Python 3.13 / FastAPI / SQLite + React / TypeScript / Vite / Panda CSS), structurée selon les principes **Clean Architecture** et **Domain-Driven Design (DDD)**.
+Plateforme SaaS multi-tenants de gestion scolaire (Python 3.13 / FastAPI / PostgreSQL 17 ou 18 + SQLite en développement local + React / TypeScript / Vite / Panda CSS), structurée selon les principes **Clean Architecture** et **Domain-Driven Design (DDD)**.
 
 ---
 
@@ -14,7 +14,7 @@ Plateforme SaaS multi-tenants de gestion scolaire (Python 3.13 / FastAPI / SQLit
 - `src/billing/` : Frais (`Charge`), catalogue de frais (`FeeType` avec snapshots versionnés), paiements idempotents, contre-écritures comptables, reçus PDF, soldes multidevises (`USD` / `CDF`).
 - `src/integrations/` : Adaptateurs et contrats pour notifications, LMS, visioconférence et passerelles externes.
 - `src/shared/` : Contexte tenant (`TenantContext`), contrat d'audit des cycles de vie (`LifecycleAuditEvent`).
-- `src/infrastructure/` : Moteur SQLite (`SQLiteDatabase`), 55 migrations ordonnées (`001` à `055`), dépôts SQLite, sécurité JWT, rendu PDF (`fpdf2`).
+- `src/infrastructure/` : Moteurs SQLite local et PostgreSQL 18, 90 migrations ordonnées (`001` à `090`), dépôts, sécurité JWT, rendu PDF (`fpdf2`).
 - `src/presentation/` : API FastAPI (`create_app`), conteneur DI (`ApplicationContainer`), contrôle d'accès RBAC strict par adhésion (`get_active_membership_role`, `require_role`), schémas Pydantic.
 
 ### Frontend (`frontend/`)
@@ -30,6 +30,20 @@ Plateforme SaaS multi-tenants de gestion scolaire (Python 3.13 / FastAPI / SQLit
 ## Démarrage et Vérifications Locales
 
 Pour un démarrage Windows sécurisé et reproductible, utiliser `start.ps1`. Les scripts utilisent le worktree courant, écoutent sur loopback par défaut et désactivent le seed de démonstration. Voir `docs/engineering/LOCAL_DEVELOPMENT.md` pour les paramètres et l'activation explicite d'un seed local jetable.
+
+### PostgreSQL local
+
+PostgreSQL est utilisé en staging et en production. Le mode local conserve SQLite par défaut pour ne pas changer les habitudes de développement. Pour préparer un nouveau cluster PostgreSQL 18 (ou 17 si 18 n'est pas installé) isolé dans `.local-data` et lancer EduNova dessus :
+
+```powershell
+.\start_postgresql.ps1
+```
+
+Le script utilise PostgreSQL 18 (ou 17) installé sur Windows, écoute uniquement sur `127.0.0.1:55432`, génère un mot de passe conservé localement dans un fichier ignoré par Git, crée une base vide `edunova`, puis démarre EduNova. Les anciennes données SQLite ne sont pas copiées. Pour créer la base sans lancer l'application, ajouter `-PrepareOnly`. Pour éviter un conflit de port, définir `EDUNOVA_POSTGRES_PORT` avant de lancer le script.
+
+La connexion de l'application est contrôlée par `EDUNOVA_DATABASE_URL`, par exemple `postgresql://edunova:mot-de-passe@127.0.0.1:55432/edunova`. Les URL PostgreSQL sont obligatoires en `staging` et `production`; en développement, leur absence conserve SQLite.
+
+Au premier démarrage, EduNova traduit le schéma de ses 90 migrations SQLite vers PostgreSQL, y compris les index tenant et les règles d'intégrité portées par les déclencheurs. Une évolution future du schéma devra inclure et valider son adaptation PostgreSQL avant le déploiement.
 
 ### Backend (Python 3.13)
 ```powershell
@@ -56,6 +70,7 @@ npm run build
 ---
 
 ## Base de Données et Sécurité
-- Les migrations SQLite (`src/infrastructure/persistence/migrations/versions/`) s'exécutent dans des `SAVEPOINT` atomiques via `SQLiteDatabase.initialize()`.
+- En développement local, les migrations SQLite (`src/infrastructure/persistence/migrations/versions/`) s'exécutent dans des `SAVEPOINT` atomiques via `SQLiteDatabase.initialize()`.
+- PostgreSQL utilise le même schéma logique, un pool de connexions, des transactions et des déclencheurs SQL natifs pour conserver les règles d'intégrité et d'isolation multi-tenant.
 - Les bases locales (`edunova.db`, `edunova_dev.db`) sont ignorées par Git (`.gitignore`) ; les tests automatisés utilisent exclusivement des bases SQLite en mémoire (`:memory:`) ou des répertoires temporaires isolés.
 - En environnement `staging` et `production`, la configuration refuse les secrets JWT faibles ou par défaut (`JWT_SECRET_KEY`), n'active pas la regex CORS loopback locale et injecte les en-têtes `Content-Security-Policy` et `Cache-Control: no-store` sur les réponses API.

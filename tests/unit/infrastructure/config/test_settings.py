@@ -60,6 +60,10 @@ def test_environment_variables_are_used(monkeypatch):
         "production.db",
     )
     monkeypatch.setenv(
+        "EDUNOVA_DATABASE_URL",
+        "postgresql://edunova:secret@localhost:5432/edunova",
+    )
+    monkeypatch.setenv(
         "EDUNOVA_CORS_ALLOWED_ORIGINS",
         "https://edunova.example.com,https://admin.edunova.example.com",
     )
@@ -71,6 +75,7 @@ def test_environment_variables_are_used(monkeypatch):
     assert settings.access_token_expire_minutes == 30
     assert settings.refresh_token_expire_days == 14
     assert settings.database_path == "production.db"
+    assert settings.database_url == "postgresql://edunova:secret@localhost:5432/edunova"
     assert settings.cors_allowed_origins == (
         "https://edunova.example.com",
         "https://admin.edunova.example.com",
@@ -142,8 +147,28 @@ def test_staging_accepts_strong_jwt_secret_and_explicit_cors(monkeypatch):
     monkeypatch.setenv("EDUNOVA_ENVIRONMENT", "staging")
     monkeypatch.setenv("EDUNOVA_JWT_SECRET", "s" * 32)
     monkeypatch.setenv("EDUNOVA_CORS_ALLOWED_ORIGINS", "https://staging.edunova.example.com")
+    monkeypatch.setenv("EDUNOVA_DATABASE_URL", "postgresql://edunova:secret@localhost:5432/edunova")
 
     settings = Settings.from_environment()
 
     assert settings.environment == "staging"
     assert settings.jwt_secret == "s" * 32
+
+
+@pytest.mark.parametrize("environment", ["staging", "production"])
+def test_protected_environments_require_postgresql_url(monkeypatch, environment):
+    monkeypatch.setenv("EDUNOVA_ENVIRONMENT", environment)
+    monkeypatch.setenv("EDUNOVA_JWT_SECRET", "s" * 32)
+    monkeypatch.setenv("EDUNOVA_CORS_ALLOWED_ORIGINS", "https://edunova.example.com")
+    monkeypatch.delenv("EDUNOVA_DATABASE_URL", raising=False)
+
+    with pytest.raises(ValueError, match="EDUNOVA_DATABASE_URL"):
+        Settings.from_environment()
+
+
+def test_database_url_rejects_non_postgresql_schemes(monkeypatch):
+    monkeypatch.setenv("EDUNOVA_ENVIRONMENT", "development")
+    monkeypatch.setenv("EDUNOVA_DATABASE_URL", "mysql://user:pass@localhost/edunova")
+
+    with pytest.raises(ValueError, match="postgresql://"):
+        Settings.from_environment()

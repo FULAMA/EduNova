@@ -26,6 +26,7 @@ class Settings:
     refresh_token_expire_days: int
     database_path: str
     cors_allowed_origins: tuple[str, ...]
+    database_url: str | None = None
     google_client_id: str | None = None
     development_seed_enabled: bool = False
     development_seed_password: str | None = None
@@ -71,7 +72,7 @@ class Settings:
     maintenance_mode: bool = False
 
     @classmethod
-    def from_environment(cls) -> "Settings":
+    def from_environment(cls, *, require_postgresql: bool = True) -> "Settings":
         environment = os.getenv(
             "EDUNOVA_ENVIRONMENT",
             "development",
@@ -126,6 +127,11 @@ class Settings:
             "edunova.db",
         ).strip()
 
+        database_url = os.getenv("EDUNOVA_DATABASE_URL", "").strip() or None
+        if database_url and not database_url.startswith(("postgresql://", "postgres://")):
+            raise ValueError(
+                "EDUNOVA_DATABASE_URL doit commencer par postgresql:// ou postgres://."
+            )
         google_client_id = os.getenv(
             "EDUNOVA_GOOGLE_CLIENT_ID",
             "",
@@ -268,6 +274,16 @@ class Settings:
                 "L origine CORS '*' est interdite en staging/production."
             )
 
+        if (
+            require_postgresql
+            and environment in _PRODUCTION_ENVIRONMENTS
+            and not database_url
+        ):
+            raise ValueError(
+                "EDUNOVA_DATABASE_URL PostgreSQL doit etre defini "
+                "en staging ou production."
+            )
+
         return cls(
             environment=environment,
             jwt_secret=jwt_secret,
@@ -275,6 +291,7 @@ class Settings:
             refresh_token_expire_days=refresh_token_expire_days,
             database_path=database_path,
             cors_allowed_origins=cors_allowed_origins,
+            database_url=database_url,
             google_client_id=google_client_id,
             development_seed_enabled=development_seed_enabled,
             development_seed_password=development_seed_password,

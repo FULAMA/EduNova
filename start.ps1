@@ -52,5 +52,10 @@ $Frontend = Start-Process -FilePath "powershell.exe" -ArgumentList $FrontendArgs
 Write-Host "EduNova démarré en mode développement." -ForegroundColor Green
 Write-Host ("Backend : http://" + $BackendHost + ":" + $BackendPort + " (PID " + $Backend.Id + ")") -ForegroundColor Cyan
 Write-Host ("Frontend : http://127.0.0.1:" + $FrontendPort + " (PID " + $Frontend.Id + ")") -ForegroundColor Cyan
-Write-Host ("Base : " + $env:EDUNOVA_DATABASE_PATH) -ForegroundColor DarkGray
+if ($env:EDUNOVA_DATABASE_URL) {
+    $DatabaseUri = [Uri]$env:EDUNOVA_DATABASE_URL
+    Write-Host ("Base PostgreSQL : " + $DatabaseUri.Host + ":" + $DatabaseUri.Port + $DatabaseUri.AbsolutePath) -ForegroundColor DarkGray
+} else {
+    Write-Host ("Base SQLite : " + $env:EDUNOVA_DATABASE_PATH) -ForegroundColor DarkGray
+}
 Write-Host ("Seed : " + $env:EDUNOVA_DEV_SEED) -ForegroundColor DarkGray

@@ -303,6 +303,10 @@ def create_app(
     app.dependency_overrides[get_container] = lambda: container
     app.dependency_overrides[get_jwt_service] = container._jwt_service
     app.dependency_overrides[get_user_repository] = container._user_repository
+
+    close_database = getattr(container._database, "close", None)
+    if callable(close_database):
+        app.router.add_event_handler("shutdown", close_database)
     app.dependency_overrides[get_issue_google_nonce_use_case] = container.issue_google_nonce
     app.dependency_overrides[get_tenant_repository] = container._tenant_repository
     app.dependency_overrides[get_membership_repository] = container._membership_repository

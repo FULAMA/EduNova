@@ -220,6 +220,7 @@ from src.academic.domain.services.academic_risk_analyzer import AcademicRiskAnal
 from src.infrastructure.config.settings import Settings
 from src.infrastructure.bootstrap.development_seed import seed_development_data
 from src.infrastructure.persistence.database import SQLiteDatabase
+from src.infrastructure.persistence.postgresql_database import create_database
 from src.infrastructure.repositories.sqlite_academic_class_repository import (
     SQLiteAcademicClassRepository,
 )
@@ -273,13 +274,16 @@ class ApplicationContainer:
     def __init__(
         self,
         database: SQLiteDatabase | None = None,
-        database_path: str | Path = "edunova.db",
+        database_path: str | Path | None = None,
         settings: Settings | None = None,
     ):
-        self._settings = settings or Settings.from_environment()
+        self._settings = settings or Settings.from_environment(
+            require_postgresql=database is None and database_path is None
+        )
 
-        self._database = database or SQLiteDatabase(
-            settings.database_path if settings is not None else database_path
+        self._database = database or create_database(
+            self._settings.database_url,
+            str(database_path or self._settings.database_path),
         )
         self._database.initialize()
 
