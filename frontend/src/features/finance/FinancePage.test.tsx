@@ -86,6 +86,23 @@ afterEach(() => {
 })
 
 describe('FinancePage', () => {
+  it('opens on payment collection and loads other financial workflows only when selected', async () => {
+    await renderWithStudent()
+
+    expect(button('Encaisser un paiement')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('form[aria-label="Enregistrer un paiement"]')).not.toBeNull()
+    expect(button('Créer un frais')?.getAttribute('aria-pressed')).toBe('false')
+
+    act(() => button('Créer un frais')?.click())
+    expect(button('Créer un frais')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('form[aria-label="Enregistrer un paiement"]')).toBeNull()
+    expect(host.querySelector('select')).toBeNull()
+
+    act(() => button('Rapport PDF')?.click())
+    expect(button('Rapport PDF')?.getAttribute('aria-pressed')).toBe('true')
+    expect(host.querySelector('form[aria-label="Enregistrer un paiement"]')).toBeNull()
+  })
+
   it('shows amounts with their currency and downloads a receipt through the API', async () => {
     const blob = new Blob(['%PDF'])
     vi.mocked(downloadReceiptPdf).mockResolvedValue(blob)

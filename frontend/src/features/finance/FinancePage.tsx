@@ -43,6 +43,7 @@ export default function FinancePage() {
   const canEnterCharges = canCreateCharges(user.role)
   const canConfirmCash = canEnterCharges || user.role === 'CASHIER'
   const canCorrect = canCorrectPayments(user.role)
+  const [activeWorkflow, setActiveWorkflow] = useState<'payments' | 'fees' | 'report' | 'payroll'>('payments')
 
   const [students, setStudents] = useState<Student[]>([])
   const [studentsError, setStudentsError] = useState('')
@@ -246,13 +247,27 @@ export default function FinancePage() {
       {notice ? <p className="finance-notice" role="status">{notice}</p> : null}
       {error ? <p className="finance-error" role="alert">{error}</p> : null}
 
-      <FeeCatalogPanel
-        canManage={canManage}
-        onAssigned={() => { if (studentId) void loadSummary(studentId, false) }}
-      />
-      <FeeReportPanel />
-      {canManage || canConfirmCash ? <PayrollPanel canManage={canManage} canEnter={canConfirmCash} /> : null}
+      <nav className="finance-workflows" aria-label="Choisir une tâche financière">
+        <p>Que voulez-vous faire ?</p>
+        <div>
+          <button type="button" aria-pressed={activeWorkflow === 'payments'} onClick={() => setActiveWorkflow('payments')}>Encaisser un paiement</button>
+          {canManage && <button type="button" aria-pressed={activeWorkflow === 'fees'} onClick={() => setActiveWorkflow('fees')}>Créer un frais</button>}
+          <button type="button" aria-pressed={activeWorkflow === 'report'} onClick={() => setActiveWorkflow('report')}>Rapport PDF</button>
+          {(canManage || canConfirmCash) && <button type="button" aria-pressed={activeWorkflow === 'payroll'} onClick={() => setActiveWorkflow('payroll')}>Paie du personnel</button>}
+        </div>
+      </nav>
 
+      {activeWorkflow === 'fees' ? (
+        <FeeCatalogPanel
+          canManage={canManage}
+          onAssigned={() => { if (studentId) void loadSummary(studentId, false) }}
+        />
+      ) : activeWorkflow === 'report' ? (
+        <FeeReportPanel />
+      ) : activeWorkflow === 'payroll' ? (
+        <PayrollPanel canManage={canManage} canEnter={canConfirmCash} />
+      ) : (
+      <>
       <section className="finance-card" aria-labelledby="finance-student-title">
         <h2 id="finance-student-title">Dossier financier d’un élève</h2>
         {loadingStudents ? <p role="status" aria-busy="true">Chargement des élèves…</p> : null}
@@ -309,21 +324,24 @@ export default function FinancePage() {
             )}
 
             {canEnterCharges ? (
-              <form className="finance-form" aria-label="Ajouter des frais" onSubmit={submitCharge}>
-                <label className="finance-field finance-field--wide">Description
-                  <input required maxLength={200} value={chargeDescription} onChange={(event) => setChargeDescription(event.target.value)} />
-                </label>
-                <label className="finance-field">Montant
-                  <input required type="number" min="0.01" step="0.01" value={chargeAmount} onChange={(event) => setChargeAmount(event.target.value)} />
-                </label>
-                <label className="finance-field">Devise
-                  <select value={chargeCurrency} onChange={(event) => setChargeCurrency(event.target.value as Currency)}>
-                    <option value="USD">USD</option>
-                    <option value="CDF">CDF</option>
-                  </select>
-                </label>
-                <button type="submit" className="finance-button" disabled={busy}>Ajouter les frais</button>
-              </form>
+              <details className="finance-secondary-action">
+                <summary>Ajouter un frais exceptionnel à cet élève</summary>
+                <form className="finance-form" aria-label="Ajouter des frais" onSubmit={submitCharge}>
+                  <label className="finance-field finance-field--wide">Description
+                    <input required maxLength={200} value={chargeDescription} onChange={(event) => setChargeDescription(event.target.value)} />
+                  </label>
+                  <label className="finance-field">Montant
+                    <input required type="number" min="0.01" step="0.01" value={chargeAmount} onChange={(event) => setChargeAmount(event.target.value)} />
+                  </label>
+                  <label className="finance-field">Devise
+                    <select value={chargeCurrency} onChange={(event) => setChargeCurrency(event.target.value as Currency)}>
+                      <option value="USD">USD</option>
+                      <option value="CDF">CDF</option>
+                    </select>
+                  </label>
+                  <button type="submit" className="finance-button" disabled={busy}>Ajouter les frais</button>
+                </form>
+              </details>
             ) : (
               <p className="finance-empty" role="status">
                 La création de frais est réservée aux profils de gestion financière (administration, direction, comptabilité).
@@ -430,8 +448,10 @@ export default function FinancePage() {
             )}
           </section>
 
-          <section className="finance-card" aria-labelledby="finance-correction-title">
-            <h2 id="finance-correction-title">Corriger un paiement</h2>
+          <details className="finance-card finance-secondary-action">
+            <summary>Corriger une erreur de paiement</summary>
+            <section aria-labelledby="finance-correction-title">
+            <h2 id="finance-correction-title">Correction du paiement</h2>
             <p className="finance-card__hint">
               Une correction enregistre une contre-écriture tracée avec son motif. Le paiement n’est jamais modifié.
             </p>
@@ -481,9 +501,12 @@ export default function FinancePage() {
                 <button type="button" className="finance-button finance-button--secondary finance-button--small" disabled={busy} onClick={() => setConfirmingCorrection(false)}>Annuler</button>
               </div>
             ) : null}
-          </section>
+            </section>
+          </details>
         </>
       ) : null}
+      </>
+      )}
     </section>
   )
 }

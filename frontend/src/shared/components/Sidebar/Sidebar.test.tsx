@@ -41,12 +41,12 @@ describe('Sidebar', () => {
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
       'Tableau de bord',
       'Élèves',
-      'Classes',
       'Inscriptions',
-      'Emploi du temps',
       'Présences',
-      'Suivi pédagogique',
       'Finances',
+      'Assistant EduNova',
+      'Classes',
+      'Emploi du temps',
       'Secrétariat',
       'Suivi secrétariat',
       'Mes tâches',
@@ -54,8 +54,8 @@ describe('Sidebar', () => {
       'Gestion RH',
       'Mes congés',
       'Habilitations',
+      'Suivi pédagogique',
       'Copilote IA',
-      'Assistant EduNova',
       'Personnalisation',
       'Mise en service',
       'Configuration scolaire',
@@ -68,12 +68,12 @@ describe('Sidebar', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/app',
       '/app/students',
-      '/app/classes',
       '/app/enrollments',
-      '/app/timetable',
       '/app/attendance',
-      '/app/pedagogy-support',
       '/app/finance',
+      '/app/intelligence',
+      '/app/classes',
+      '/app/timetable',
       '/app/document-requests',
       '/app/secretariat',
       '/app/my-work',
@@ -81,8 +81,8 @@ describe('Sidebar', () => {
       '/app/hr',
       '/app/my-hr',
       '/app/permissions',
+      '/app/pedagogy-support',
       '/app/copilot',
-      '/app/intelligence',
       '/app/branding',
       '/app/setup',
       '/app/academic-catalogues',
@@ -106,22 +106,59 @@ describe('Sidebar', () => {
     act(() => page.querySelector<HTMLButtonElement>('[aria-label="Effacer la recherche"]')?.click())
     expect(page.querySelectorAll('nav a')).toHaveLength(24)
   })
+
+  it('finds destinations from the action a person wants to do', () => {
+    const page = renderSidebar()
+    const input = page.querySelector<HTMLInputElement>('#sidebar-search')!
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setValue.call(input, 'payer un frais')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    expect([...page.querySelectorAll('nav a')].map((link) => link.getAttribute('href'))).toEqual(['/app/finance'])
+    expect(page.querySelector('nav a')?.textContent).toContain('Finances')
+  })
+
+  it('explains how to adjust an unsuccessful search', () => {
+    const page = renderSidebar()
+    const input = page.querySelector<HTMLInputElement>('#sidebar-search')!
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    act(() => {
+      setValue.call(input, 'action inconnue')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+
+    expect(page.querySelector('[role="status"]')?.textContent).toContain('Essayez « élève », « inscription » ou « paiement »')
+  })
   it('groups navigation and opens the current section automatically', () => {
     const page = renderSidebar(['/app/hr'], { role: 'ADMIN' })
-    const currentGroup = Array.from(page.querySelectorAll('nav details')).find((group) =>
+    const currentGroup = Array.from(page.querySelectorAll('nav .sidebar__group')).find((group) =>
       group.querySelector('a[aria-current="page"]'),
     )
 
     expect(currentGroup?.querySelector('summary')?.textContent).toContain('Administration')
     expect(currentGroup?.hasAttribute('open')).toBe(true)
-    expect(page.querySelectorAll('nav details')).toHaveLength(7)
+    expect(page.querySelector('.sidebar__all-modules')?.hasAttribute('open')).toBe(true)
+    expect(page.querySelectorAll('nav .sidebar__group')).toHaveLength(5)
+  })
+
+  it('keeps frequent routes visible and groups remaining modules behind one clear choice', () => {
+    const page = renderSidebar(['/app'], { role: 'ADMIN' })
+    const directLinks = [...page.querySelectorAll('.sidebar__daily a')].map((link) => link.getAttribute('href'))
+
+    expect(directLinks).toEqual([
+      '/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence',
+    ])
+    expect(page.querySelector('.sidebar__all-modules summary')?.textContent).toContain('Tous les autres modules')
+    expect((page.querySelector('.sidebar__all-modules') as HTMLDetailsElement).open).toBe(false)
   })
 
   it('shows only the work areas available to the signed-in role', () => {
     const page = renderSidebar(['/app/teacher-portal'], { role: 'PROF' })
     const labels = Array.from(page.querySelectorAll('nav a')).map((link) => link.textContent?.trim())
 
-    expect(labels).toEqual(['Suivi pédagogique', 'Mes tâches', 'Mes congés', 'Assistant EduNova', 'Espace enseignant', 'Emploi du temps'])
+    expect(labels).toEqual(['Espace enseignant', 'Suivi pédagogique', 'Emploi du temps', 'Mes tâches', 'Assistant EduNova', 'Mes congés'])
     expect(page.querySelector('a[href="/app/hr"]')).toBeNull()
     expect(page.querySelector('a[href="/app/finance"]')).toBeNull()
   })

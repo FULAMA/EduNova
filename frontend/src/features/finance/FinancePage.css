@@ -1,7 +1,7 @@
 .finance-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
   max-width: 1080px;
 }
 
@@ -42,6 +42,28 @@
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+.finance-workflows { display: grid; gap: var(--space-2); }
+.finance-workflows > p { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); font-weight: 650; }
+.finance-workflows > div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.finance-workflows button {
+  min-height: 42px;
+  padding: 0 14px;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+.finance-workflows button[aria-pressed="true"] { color: var(--color-surface); background: var(--color-primary); border-color: var(--color-primary); }
+.finance-workflows button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.finance-secondary-action > summary { cursor: pointer; color: var(--color-primary); font-size: var(--font-size-sm); font-weight: 650; }
+.finance-secondary-action:not(.finance-card) { padding-top: var(--space-3); border-top: var(--border-width) solid var(--color-border); }
+.finance-secondary-action[open] > summary { margin-bottom: var(--space-3); }
+.finance-secondary-action > section { display: grid; gap: var(--space-4); }
 
 .finance-page__eyebrow {
   color: var(--color-text-muted);
@@ -297,7 +319,7 @@
 }
 
 /* EduNova UI refresh */
-.finance-page { gap: clamp(24px, 3vw, 36px); max-width: 1280px; }
+.finance-page { gap: clamp(16px, 2vw, 24px); max-width: 1280px; }
 .finance-page h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 800; letter-spacing: -.045em; }
 .finance-page__eyebrow { color: var(--color-accent); font-size: 10px; letter-spacing: .1em; }
 .finance-page__hint, .finance-card__hint { font-size: 13px; line-height: 1.6; }
@@ -311,4 +333,4 @@
 .finance-table th { color: #5E7179; background: #F3F7F8; font-size: 10px; letter-spacing: .07em; }
 .finance-table tbody tr:hover { background: #F7FAFB; }
 .finance-notice, .finance-error { border-radius: 10px; line-height: 1.55; }
-@media (max-width: 640px) { .finance-card { padding: 16px; } .finance-field--wide { grid-column: auto; } .finance-form { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .finance-card { padding: 16px; } .finance-field--wide { grid-column: auto; } .finance-form { grid-template-columns: 1fr; } .finance-workflows button { flex: 1 1 145px; } }

@@ -18,7 +18,6 @@ export function StudentTable({ students }: StudentTableProps) {
               <th scope="col">Matricule</th>
               <th scope="col">E-mail</th>
               <th scope="col">Statut</th>
-              <th scope="col">Identifiant du dossier</th>
             </tr>
           </thead>
           <tbody>
@@ -43,7 +42,6 @@ export function StudentTable({ students }: StudentTableProps) {
                       {studentStatusLabel(student.status)}
                     </span>
                   </td>
-                  <td data-label="Identifiant du dossier"><code>{student.id}</code></td>
                 </tr>
               )
             })}

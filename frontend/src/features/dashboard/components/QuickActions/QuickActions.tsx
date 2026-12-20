@@ -17,15 +17,15 @@ const ACTIONS: QuickAction[] = [
   {
     module: 'students',
     to: '/app/students',
-    label: 'Gérer les élèves',
-    description: 'Consulter et mettre à jour les dossiers',
+    label: 'Élèves',
+    description: 'Créer ou retrouver un dossier',
     icon: 'students',
   },
   {
     module: 'enrollments',
     to: '/app/enrollments',
-    label: 'Traiter les inscriptions',
-    description: 'Inscrire un élève ou gérer un transfert',
+    label: 'Inscriptions',
+    description: 'Affecter un élève à sa classe',
     icon: 'enrollments',
   },
   {
@@ -38,22 +38,22 @@ const ACTIONS: QuickAction[] = [
   {
     module: 'finance',
     to: '/app/finance',
-    label: 'Gérer les finances',
-    description: 'Gérer les frais, encaissements et reçus',
+    label: 'Frais et paiements',
+    description: 'Créer un frais, encaisser ou imprimer un reçu',
     icon: 'finance',
   },
   {
     module: 'classes',
     to: '/app/classes',
-    label: 'Gérer les classes',
-    description: 'Consulter les effectifs et titulaires',
+    label: 'Classes',
+    description: 'Créer une classe et voir ses élèves',
     icon: 'classes',
   },
   {
     module: 'academic-catalogues',
     to: '/app/academic-catalogues',
-    label: 'Configurer la scolarité',
-    description: 'Gérer les matières et périodes scolaires',
+    label: 'Année et matières',
+    description: 'Configurer les périodes et les matières',
     icon: 'catalogues',
   },
 ]
@@ -89,7 +89,7 @@ export function QuickActions({ role }: { role: string | undefined }) {
         {visible.length > 4 && (
           <button type="button" className="quick-actions__expand" aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}>
-            {expanded ? 'Réduire' : 'Toutes les actions'}
+            {expanded ? 'Afficher moins' : 'Afficher les autres actions'}
           </button>
         )}
       </div>

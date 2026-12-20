@@ -108,7 +108,7 @@ export function Topbar({ pageTitle = 'Espace de gestion', onMenuOpen, onSearch, 
       <div className="topbar__actions" ref={menuRef}>
         {onSearch && (
           <button type="button" className="topbar__search" onClick={() => { setIsAccountMenuOpen(false); onSearch() }}
-            aria-label="Rechercher une rubrique" aria-keyshortcuts="Control+K Meta+K">
+            aria-label="Rechercher une action ou un espace" aria-keyshortcuts="Control+K Meta+K">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
               strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" />

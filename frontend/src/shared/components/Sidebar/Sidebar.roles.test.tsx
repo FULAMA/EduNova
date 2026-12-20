@@ -42,28 +42,28 @@ describe('Sidebar by role', () => {
   })
 
   it('shows the student portal directly instead of an ambiguous dashboard link', () => {
-    expect(hrefsFor('STUDENT')).toEqual(['/app/intelligence', '/app/student-portal'])
+    expect(hrefsFor('STUDENT')).toEqual(['/app/student-portal', '/app/intelligence'])
   })
 
   it('shows the parent area and Intelligence to PARENT', () => {
-    expect(hrefsFor('PARENT')).toEqual(['/app/intelligence', '/app/parent-portal'])
+    expect(hrefsFor('PARENT')).toEqual(['/app/parent-portal', '/app/intelligence'])
   })
 
   it('shows only the teacher work areas and Intelligence to teacher roles', () => {
-    const expected = ['/app/pedagogy-support', '/app/my-work', '/app/my-hr', '/app/intelligence', '/app/teacher-portal', '/app/timetable']
+    const expected = ['/app/teacher-portal', '/app/pedagogy-support', '/app/timetable', '/app/my-work', '/app/intelligence', '/app/my-hr']
     expect(hrefsFor('PROF')).toEqual(expected)
     expect(hrefsFor('TEACHER')).toEqual(expected)
   })
 
   it('keeps accountant navigation focused on daily finance tasks', () => {
-    expect(hrefsFor('ACCOUNTANT')).toEqual(['/app', '/app/finance', '/app/my-work', '/app/my-hr', '/app/intelligence'])
+    expect(hrefsFor('ACCOUNTANT')).toEqual(['/app', '/app/finance', '/app/my-work', '/app/intelligence', '/app/my-hr'])
   })
 
   it('shows dashboard, finance and Intelligence to a cashier', () => {
-    expect(hrefsFor('CASHIER')).toEqual(['/app', '/app/finance', '/app/my-work', '/app/my-hr', '/app/intelligence'])
+    expect(hrefsFor('CASHIER')).toEqual(['/app', '/app/finance', '/app/my-work', '/app/intelligence', '/app/my-hr'])
   })
 
   it('shows dashboard, administration and Intelligence to direction', () => {
-    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/classes', '/app/enrollments', '/app/timetable', '/app/attendance', '/app/pedagogy-support', '/app/finance', '/app/document-requests', '/app/secretariat', '/app/my-work', '/app/staff', '/app/hr', '/app/my-hr', '/app/permissions', '/app/copilot', '/app/intelligence', '/app/branding', '/app/custom-modules'])
+    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence', '/app/classes', '/app/timetable', '/app/document-requests', '/app/secretariat', '/app/my-work', '/app/staff', '/app/hr', '/app/my-hr', '/app/permissions', '/app/pedagogy-support', '/app/copilot', '/app/branding', '/app/custom-modules'])
   })
 })

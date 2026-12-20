@@ -228,8 +228,8 @@ function DashboardPage() {
   return (
     <section className="dashboard-page">
       <DashboardHeader
-        title="Tableau de bord de pilotage"
-        description="Suivez les effectifs, les finances et les points qui demandent votre attention."
+        title="Aujourd’hui"
+        description="Voici ce qui demande votre attention et les actions courantes de l’établissement."
         branding={branding}
         academicYear={dashboardData?.academic_year_label}
         asOfDate={dashboardData?.insights?.as_of_date}
@@ -255,6 +255,9 @@ function DashboardPage() {
         </div>
       ) : user ? (
         <>
+          <QuickActions role={user.role} />
+          {dashboardData && <DashboardAttention data={dashboardData} role={user.role} />}
+
           {/* Business KPI Metrics Grid */}
           <section className="dashboard-page__section" aria-labelledby="dashboard-metrics-title">
             <h2 id="dashboard-metrics-title" className="dashboard-page__section-title">
@@ -284,14 +287,11 @@ function DashboardPage() {
             </DashboardResourceState>
           </section>
 
-          {dashboardData && <DashboardAttention data={dashboardData} role={user.role} />}
-          {dashboardData && <ClassSituationExplorer data={dashboardData} role={user.role} />}
-          <QuickActions role={user.role} />
-
           {/* Detailed breakdowns: Headcounts and Financials by Class */}
           {dashboardData ? (
             <details className="dashboard-page__details">
-              <summary>Tableaux détaillés par classe</summary>
+              <summary>Détails et analyses par classe</summary>
+              <ClassSituationExplorer data={dashboardData} role={user.role} />
               <section className="dashboard-page__grid-2" aria-label="Détails opérationnels">
               {/* Class Headcounts */}
               <div className="dashboard-page__panel">

@@ -12,7 +12,6 @@
 .student-table__student-link small { margin-top: 2px; color: var(--color-text-muted); font-size: 11px; }
 .student-table__avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: var(--color-primary); background: var(--color-primary-soft); font-size: 12px; font-weight: 750; }
 .student-table__muted { color: var(--color-text-muted); }
-.student-table td code { color: var(--color-text-muted); font-family: var(--font-mono); font-size: 11px; overflow-wrap: anywhere; }
 .student-table__status { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 9px; border: 1px solid var(--color-border); border-radius: 999px; color: var(--color-text-muted); background: var(--color-surface-subtle); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .student-table__status--active { color: var(--color-success); background: rgba(36,122,82,.08); border-color: rgba(36,122,82,.2); }
 .student-table__status--suspended { color: #825209; background: #fff2d3; border-color: #ead3a0; }
@@ -27,5 +26,4 @@
   .student-table td:not(:first-child)::before { content: attr(data-label); flex: 0 0 95px; color: var(--color-text-muted); font-size: 11px; font-weight: 700; }
   .student-table td:first-child { padding-bottom: 11px; margin-bottom: 3px; border-bottom: 1px solid var(--color-border); }
   .student-table td:last-child { align-items: flex-start; }
-  .student-table td code { min-width: 0; text-align: right; }
 }

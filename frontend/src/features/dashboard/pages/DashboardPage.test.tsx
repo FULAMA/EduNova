@@ -154,6 +154,18 @@ describe('DashboardPage', () => {
     expect(page.textContent).toContain('600 000,00 CDF')
   })
 
+  it('puts everyday actions first and keeps class analysis optional', async () => {
+    const page = renderPage()
+    await settle()
+
+    const text = page.textContent ?? ''
+    expect(text.indexOf('Actions courantes')).toBeLessThan(text.indexOf('À vérifier'))
+    expect(text.indexOf('À vérifier')).toBeLessThan(text.indexOf('Indicateurs clés'))
+    const classAnalysis = page.querySelector('.dashboard-page__details') as HTMLDetailsElement
+    expect(classAnalysis.open).toBe(false)
+    expect(classAnalysis.querySelector('.class-explorer')).not.toBeNull()
+  })
+
   it('restricts quick links for DIRECTION role to authorized modules only (students, classes, finance)', async () => {
     const page = renderPage()
     await settle()

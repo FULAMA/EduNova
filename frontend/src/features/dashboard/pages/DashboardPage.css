@@ -1,7 +1,7 @@
 .dashboard-page {
   display: flex;
   flex-direction: column;
-  gap: clamp(24px, 3vw, 36px);
+  gap: clamp(16px, 2vw, 24px);
 }
 .dashboard-page__section { display: flex; flex-direction: column; gap: 14px; }
 .dashboard-page__section-title {

@@ -76,6 +76,21 @@
   margin: 0 0 8px;
 }
 
+.sidebar__daily { margin: 0 0 14px; }
+.sidebar__daily-title {
+  margin: 0 0 5px;
+  padding: 0 12px;
+  color: #A9C0C5;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.sidebar__all-modules { margin: 0 0 8px; }
+.sidebar__all-modules > summary { min-height: 42px; color: #D7E8EB; background: rgba(255, 255, 255, 0.055); }
+.sidebar__all-modules[open] > summary { margin-bottom: 7px; }
+.sidebar__all-modules-content { padding-left: 7px; }
+
 .sidebar__section-label {
   min-height: 38px;
   display: flex;

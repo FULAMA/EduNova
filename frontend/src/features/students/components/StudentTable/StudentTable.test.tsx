@@ -40,6 +40,8 @@ describe('Présentation des dossiers élèves', () => {
     expect(host.textContent).toContain('Non renseigné')
     expect(host.textContent).toContain('Actif')
     expect(host.textContent).toContain('Suspendu')
+    expect([...host.querySelectorAll('th')].map((heading) => heading.textContent)).not.toContain('Identifiant du dossier')
+    expect(host.textContent).not.toContain('dossier-1')
     expect(host.querySelector('a')?.getAttribute('href')).toBe('/app/students/dossier-1')
   })
 

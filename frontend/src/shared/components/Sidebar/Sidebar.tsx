@@ -50,6 +50,27 @@ const navigationItems: NavigationItem[] = [
   { label: 'Emploi du temps', group: 'Scolarité', to: '/app/timetable', module: 'timetable', iconPath: 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z' },
 ]
 
+const dailyPathsByRole: Record<string, string[]> = {
+  ADMIN: ['/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence'],
+  DIRECTION: ['/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence'],
+  ACCOUNTANT: ['/app', '/app/finance', '/app/my-work', '/app/intelligence'],
+  CASHIER: ['/app', '/app/finance', '/app/my-work', '/app/intelligence'],
+  STUDENT: ['/app/student-portal', '/app/intelligence'],
+  PARENT: ['/app/parent-portal', '/app/intelligence'],
+  PROF: ['/app/teacher-portal', '/app/pedagogy-support', '/app/timetable', '/app/my-work', '/app/intelligence'],
+  TEACHER: ['/app/teacher-portal', '/app/pedagogy-support', '/app/timetable', '/app/my-work', '/app/intelligence'],
+}
+
+const navigationSearchTerms: Record<string, string> = {
+  '/app/students': 'ajouter créer retrouver modifier dossier fiche élève',
+  '/app/classes': 'créer modifier titulaire salle',
+  '/app/enrollments': 'inscrire inscription affecter transférer changement classe',
+  '/app/attendance': 'appel présence absence retard justifier',
+  '/app/finance': 'payer paiement frais versement reçu dette',
+  '/app/document-requests': 'document attestation certificat papier secrétariat',
+  '/app/hr': 'personnel paie salaire contrat',
+}
+
 export function Sidebar({
   isMobileOpen = false,
   onClose,
@@ -118,6 +139,7 @@ export function Sidebar({
 
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase().trim()
   const search = normalize(query)
+  const searchWords = search.split(/\s+/).filter((word) => word.length > 2 && !['des', 'les', 'une', 'un', 'pour', 'avec'].includes(word))
   const allItems: NavigationItem[] = [...navigationItems.map((item) =>
     item.to === '/app/intelligence' ? { ...item, label: 'Assistant ' + branding.platform_name } : item,
   ), ...customItems.map((m) => ({
@@ -127,10 +149,56 @@ export function Sidebar({
   const permittedItems = role === undefined
     ? allItems
     : allItems.filter((item) => canAccess(role, item.module) && !(role === 'STUDENT' && item.to === '/app'))
+  const dailyPaths = dailyPathsByRole[role ?? 'ADMIN'] ?? dailyPathsByRole.ADMIN
+  const dailyItems = dailyPaths
+    .map((path) => permittedItems.find((item) => item.to === path))
+    .filter((item): item is NavigationItem => Boolean(item))
+  const otherItems = permittedItems.filter((item) => !dailyPaths.includes(item.to))
 
   const visibleItems = search
-    ? permittedItems.filter((item) => normalize(`${item.label} ${item.group}`).includes(search))
+    ? permittedItems.filter((item) => {
+      const searchableText = normalize(`${item.label} ${item.group} ${navigationSearchTerms[item.to] ?? ''}`)
+      return searchableText.includes(search) || (searchWords.length > 0 && searchWords.every((word) => searchableText.includes(word)))
+    })
     : permittedItems
+
+  const currentItem = (item: NavigationItem) => item.to === '/app'
+    ? location.pathname === '/app'
+    : location.pathname === item.to || location.pathname.startsWith(item.to + '/')
+
+  const renderLinks = (items: NavigationItem[]) => (
+    <ul className="sidebar__list">
+      {items.map((item) => (
+        <li key={item.to}>
+          <NavLink
+            to={item.to}
+            end={item.to === '/app'}
+            aria-label={item.label}
+            className={({ isActive }) => `sidebar__item ${isActive ? 'sidebar__item--active' : ''}`}
+            onClick={() => { setQuery(''); closeNavigation() }}
+          >
+            <span className="sidebar__icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d={item.iconPath} /></svg></span>
+            <span className="sidebar__label">{item.label}</span>
+            <span className="sidebar__indicator" aria-hidden="true" />
+          </NavLink>
+        </li>
+      ))}
+    </ul>
+  )
+
+  const renderGroups = (items: NavigationItem[]) => Array.from(new Set(items.map((item) => item.group))).map((group) => {
+    const groupedItems = items.filter((item) => item.group === group)
+    const isCurrentGroup = groupedItems.some(currentItem)
+    return (
+      <details className="sidebar__group" key={group} open={Boolean(search) || isCurrentGroup}>
+        <summary className="sidebar__section-label">
+          <span>{group}</span>
+          <span className="sidebar__group-count">{groupedItems.length}</span>
+        </summary>
+        {renderLinks(groupedItems)}
+      </details>
+    )
+  })
 
   return (
     <>
@@ -167,53 +235,34 @@ export function Sidebar({
 
         <nav className="sidebar__navigation" data-tour-target="navigation" aria-label="Rubriques de l’établissement">
           <div className="sidebar__search">
-            <label htmlFor="sidebar-search">Rechercher une rubrique</label>
+            <label htmlFor="sidebar-search">Rechercher une action ou un espace</label>
             <div className="sidebar__search-field">
               <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-              <input id="sidebar-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex. élèves, finances" />
+              <input id="sidebar-search" type="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex. ajouter un élève, payer un frais" />
               {query && <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery('')}><Icon name="close" size={16} /></button>}
             </div>
           </div>
-          {search && visibleItems.length === 0 && <p className="sidebar__empty" role="status">Aucune rubrique trouvée.</p>}
-          {Array.from(new Set(visibleItems.map((item) => item.group))).map((group) => {
-            const items = visibleItems.filter((item) => item.group === group)
-            const isCurrentGroup = items.some((item) =>
-              item.to === '/app'
-                ? location.pathname === '/app'
-                : location.pathname === item.to || location.pathname.startsWith(item.to + '/'),
-            )
-            return (
-              <details className="sidebar__group" key={group} open={Boolean(search) || isCurrentGroup}>
-                <summary className="sidebar__section-label">
-                  <span>{group}</span>
-                  <span className="sidebar__group-count">{items.length}</span>
-                </summary>
-                <ul className="sidebar__list">
-                  {items.map((item) => (
-                    <li key={item.to}>
-                      <NavLink
-                        to={item.to}
-                        end={item.to === '/app'}
-                        aria-label={item.label}
-                        className={({ isActive }) =>
-                          `sidebar__item ${isActive ? 'sidebar__item--active' : ''}`
-                        }
-                        onClick={() => { setQuery(''); closeNavigation() }}
-                      >
-                        <span className="sidebar__icon" aria-hidden="true">
-                          <svg viewBox="0 0 24 24" focusable="false">
-                            <path d={item.iconPath} />
-                          </svg>
-                        </span>
-                        <span className="sidebar__label">{item.label}</span>
-                        <span className="sidebar__indicator" aria-hidden="true" />
-                      </NavLink>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )
-          })}
+          {search ? visibleItems.length === 0 ? (
+            <p className="sidebar__empty" role="status">Aucun résultat pour « {query.trim()} ». Essayez « élève », « inscription » ou « paiement ».</p>
+          ) : renderGroups(visibleItems) : (
+            <>
+              {dailyItems.length > 0 && (
+                <section className="sidebar__daily" aria-label="Accès direct">
+                  <p className="sidebar__daily-title">Accès direct</p>
+                  {renderLinks(dailyItems)}
+                </section>
+              )}
+              {otherItems.length > 0 && (
+                <details className="sidebar__all-modules" open={otherItems.some(currentItem)}>
+                  <summary className="sidebar__section-label">
+                    <span>Tous les autres modules</span>
+                    <span className="sidebar__group-count">{otherItems.length}</span>
+                  </summary>
+                  <div className="sidebar__all-modules-content">{renderGroups(otherItems)}</div>
+                </details>
+              )}
+            </>
+          )}
         </nav>
 
         <div className="sidebar__footer">
