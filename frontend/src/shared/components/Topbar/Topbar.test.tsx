@@ -62,7 +62,7 @@ describe('Topbar account controls', () => {
   it('shows the current workspace title to orient the user', () => {
     const page = renderTopbar(currentUser.role, 'Gestion RH')
     expect(page.querySelector('.topbar__context')?.textContent).toContain('Gestion RH')
-    expect(page.querySelector('.topbar__context')?.getAttribute('aria-current')).toBe('page')
+    expect(page.querySelector('.topbar__context [aria-current="page"]')?.textContent).toBe('Gestion RH')
   })
 
   it('shows verified account details and no placeholder notifications', () => {

@@ -123,6 +123,27 @@ describe('AcademicSetupPage', () => {
     expect(host.textContent).toContain('Facultatif')
     expect(host.textContent).toContain('Les prérequis académiques essentiels sont présents.')
     expect(host.querySelector('a[href="/app/classes"]')?.textContent).toBe('Gérer les classes')
+    expect(host.querySelector('a[href="#academic-structure"]')?.textContent).toBe('Configurer la structure')
+    expect((host.querySelector('.academic-setup__structure-create input') as HTMLInputElement).value).toBe('Structure scolaire RDC')
+    expect((host.querySelector('.academic-setup__disclosure') as HTMLDetailsElement).open).toBe(false)
+    expect(listAcademicPolicies).not.toHaveBeenCalled()
+  })
+
+  it('loads custom grading policies only when the optional section is opened', async () => {
+    renderPage()
+    await settle()
+    expect(listAcademicPolicies).not.toHaveBeenCalled()
+
+    const disclosure = host.querySelector('.academic-setup__disclosure') as HTMLDetailsElement
+    await act(async () => {
+      disclosure.querySelector('summary')?.click()
+      await Promise.resolve()
+    })
+    await settle()
+
+    expect(listAcademicPolicies).toHaveBeenCalledOnce()
+    expect(disclosure.open).toBe(true)
+    expect(host.textContent).toContain('Créer une version de politique')
   })
 
   it('does not mark periods complete when they belong to another academic year or calendar', async () => {

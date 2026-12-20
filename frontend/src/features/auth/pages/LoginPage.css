@@ -63,6 +63,31 @@
   font-weight: 600;
 }
 
+.login-form__tenant {
+  display: grid;
+  gap: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.login-form__tenant summary {
+  width: fit-content;
+  color: var(--color-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-form__tenant summary:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+.login-form__tenant > p {
+  margin: 0;
+  line-height: 1.5;
+}
+
 .login-form input {
   min-height: 44px;
   padding: 0 var(--space-3);

@@ -10,6 +10,7 @@ import {
   getMyAcademicRecord,
   getMyAttendance,
   getMyReportCards,
+  getMyStudentBillingSummary,
   getMyStudentProfile,
 } from '../../services/student-portal.service'
 
@@ -19,6 +20,7 @@ vi.mock('../../services/student-portal.service', () => ({
   getMyAcademicRecord: vi.fn(),
   getMyAttendance: vi.fn(),
   getMyReportCards: vi.fn(),
+  getMyStudentBillingSummary: vi.fn(),
 }))
 
 const mockProfile = vi.mocked(getMyStudentProfile)
@@ -26,6 +28,7 @@ const mockPeriods = vi.mocked(getMyAcademicPeriods)
 const mockRecord = vi.mocked(getMyAcademicRecord)
 const mockAttendance = vi.mocked(getMyAttendance)
 const mockReportCards = vi.mocked(getMyReportCards)
+const mockBilling = vi.mocked(getMyStudentBillingSummary)
 let root: Root | undefined
 let host: HTMLDivElement
 
@@ -47,6 +50,7 @@ function setupProfile() {
     statistics: { total_sessions: 0, absences: 0, justified_absences: 0, unjustified_absences: 0, lates: 0, attendance_rate: null },
   })
   mockReportCards.mockResolvedValue([])
+  mockBilling.mockResolvedValue({ items: [] })
 }
 
 it('renders the authenticated student profile and explicit unavailable data state', async () => {

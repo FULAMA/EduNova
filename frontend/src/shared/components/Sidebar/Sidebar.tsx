@@ -30,7 +30,6 @@ const navigationItems: NavigationItem[] = [
   { label: 'Inscriptions', group: 'Scolarité', to: '/app/enrollments', module: 'enrollments', iconPath: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8' },
   { label: 'Présences', group: 'Vie scolaire', to: '/app/attendance', module: 'attendance', iconPath: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' },
   { label: 'Finances', group: 'Finances', to: '/app/finance', module: 'finance', iconPath: 'M3 6h18v14H3z M3 10h18 M7 15h4 M3 6l2-3h14l2 3' },
-  { label: 'Intelligence financière', group: 'Finances', to: '/app/finance-intelligence', module: 'finance-intelligence', iconPath: 'M3 3v18h18 M7 14l4-4 4 3 6-8' },
   { label: 'Secrétariat', group: 'Administration', to: '/app/document-requests', module: 'document-requests', iconPath: 'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5' },
   { label: 'Suivi secrétariat', group: 'Administration', to: '/app/secretariat', module: 'document-requests', iconPath: 'M4 5h16 M4 12h16 M4 19h16 M8 3v4 M16 10v4 M11 17v4' },
   { label: 'Suivi pédagogique', group: 'Vie scolaire', to: '/app/pedagogy-support', module: 'pedagogy-support', iconPath: 'M12 3l9 5-9 5-9-5 9-5z M3 12l9 5 9-5 M3 16l9 5 9-5' },
@@ -45,6 +44,7 @@ const navigationItems: NavigationItem[] = [
   { label: 'Mise en service', group: 'Configuration', to: '/app/setup', module: 'academic-catalogues', iconPath: 'M5 12l4 4L19 6 M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0z' },
   { label: 'Configuration scolaire', group: 'Configuration', to: '/app/academic-catalogues', module: 'academic-catalogues', iconPath: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8 M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.77.7l-.04.07h-3.4l-.04-.07a1.7 1.7 0 0 0-1.77-.7l-.08.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 9.6 15l-.08-.04v-3.4l.08-.04a1.7 1.7 0 0 0-.34-1.88l-.06-.06 1.7-2.94.08.02a1.7 1.7 0 0 0 1.77-.7l.04-.07h3.4l.04.07a1.7 1.7 0 0 0 1.77.7l.08-.02 1.7 2.94-.06.06A1.7 1.7 0 0 0 19.4 11l.08.04v3.4z' },
   { label: 'Modules personnalisés', group: 'Configuration', to: '/app/custom-modules', module: 'custom-modules', iconPath: 'M3 3h8v8H3z M14 3h7v8h-7z M3 14h8v7H3z M14 14h7v7h-7z' },
+  { label: 'Espace élève', group: 'Espaces personnels', to: '/app/student-portal', module: 'student-portal', iconPath: 'M3 5h18v14H3z M8 9h8 M8 13h5 M8 17h3' },
   { label: 'Espace parent', group: 'Espaces personnels', to: '/app/parent-portal', module: 'parent-portal', iconPath: 'M3 21a9 9 0 0 1 18 0 M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8' },
   { label: 'Espace enseignant', group: 'Espaces personnels', to: '/app/teacher-portal', module: 'teacher-portal', iconPath: 'M3 5h18v14H3z M7 9h10 M7 13h6 M8 19l-2 3 M16 19l2 3' },
   { label: 'Emploi du temps', group: 'Scolarité', to: '/app/timetable', module: 'timetable', iconPath: 'M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z' },
@@ -124,7 +124,9 @@ export function Sidebar({
     label: m.name, group: 'Modules personnalisés', to: '/app/custom-modules/' + m.id,
     module: 'custom-modules' as const, iconPath: 'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5',
   }))]
-  const permittedItems = role === undefined ? allItems : allItems.filter((item) => canAccess(role, item.module))
+  const permittedItems = role === undefined
+    ? allItems
+    : allItems.filter((item) => canAccess(role, item.module) && !(role === 'STUDENT' && item.to === '/app'))
 
   const visibleItems = search
     ? permittedItems.filter((item) => normalize(`${item.label} ${item.group}`).includes(search))

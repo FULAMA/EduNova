@@ -67,9 +67,22 @@ describe('IntelligenceChatPage', () => {
     )
     expect(host.textContent).toContain('Assistant de l’établissement')
     expect(host.textContent).toContain('Le traitement IA externe est désactivé')
+    expect(host.textContent).not.toContain('Gateway sécurisé')
     expect(host.textContent).toContain('Mémoires personnelles')
     expect(apiRequest).toHaveBeenCalledWith('/api/v1/intelligence/memories', { authenticated: true })
     expect(host.textContent).toContain('Aucune conversation pour le moment.')
+  })
+
+  it('does not guess that external AI is enabled when its setting cannot be loaded', async () => {
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/api/v1/intelligence/settings/external-ai-consent') throw new Error('settings unavailable')
+      if (path === '/api/v1/intelligence/conversations') return { items: [] } as never
+      return {} as never
+    })
+
+    await renderPage()
+    expect(host.textContent).toContain('Le réglage de traitement IA est indisponible')
+    expect(host.textContent).not.toContain('Le traitement IA externe est désactivé')
   })
 
   it('creates a conversation when sending the first question', async () => {
@@ -88,7 +101,7 @@ describe('IntelligenceChatPage', () => {
   it('creates a conversation and opens its private workspace', async () => {
     await renderPage()
     const createButton = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Nouvelle',
+      (button) => button.textContent?.trim() === 'Nouvelle conversation',
     )
     await act(async () => { createButton?.click() })
     await flush()
@@ -104,7 +117,7 @@ describe('IntelligenceChatPage', () => {
   it('explains when browser speech recognition is unavailable', async () => {
     await renderPage()
     const createButton = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Nouvelle',
+      (button) => button.textContent?.trim() === 'Nouvelle conversation',
     )
     await act(async () => { createButton?.click() })
     await flush()

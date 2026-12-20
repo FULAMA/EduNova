@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 
 import { ApiError } from '../../shared/api/client'
 import { Badge } from '../../shared/components/Badge/Badge'
 import { saveBlob } from '../../shared/utils/download'
 import { formatDate, formatDateTime, formatMoney } from '../../shared/utils/format'
 import { useCurrentUser } from '../auth/components/useCurrentUser'
-import { canCorrectPayments, canCreateCharges, canManageFeeCatalog } from '../auth/permissions'
+import { canAccess, canCorrectPayments, canCreateCharges, canManageFeeCatalog } from '../auth/permissions'
 import { listStudents } from '../students/services/student.service'
 import type { Student } from '../students/types/student.types'
 import FeeCatalogPanel from './FeeCatalogPanel'
@@ -228,11 +229,18 @@ export default function FinancePage() {
   return (
     <section className="finance-page" aria-labelledby="finance-title">
       <header className="finance-page__header">
-        <p className="finance-page__eyebrow">Gestion financière</p>
-        <h1 id="finance-title">Frais, paiements et reçus</h1>
-        <p className="finance-page__hint">
-          Les devises USD et CDF restent séparées : aucune conversion n’est appliquée.
-        </p>
+        <div>
+          <p className="finance-page__eyebrow">Gestion financière</p>
+          <h1 id="finance-title">Frais, paiements et reçus</h1>
+          <p className="finance-page__hint">
+            Les devises USD et CDF restent séparées : aucune conversion n’est appliquée.
+          </p>
+        </div>
+        {canAccess(user.role, 'finance-intelligence') ? (
+          <Link className="finance-page__analytics-link" to="/app/finance-intelligence">
+            Analyses financières
+          </Link>
+        ) : null}
       </header>
 
       {notice ? <p className="finance-notice" role="status">{notice}</p> : null}

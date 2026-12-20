@@ -76,13 +76,14 @@ export default function IntelligenceChatPage() {
   const [items, setItems] = useState<Conversation[]>([])
   const [active, setActive] = useState<Conversation | null>(null)
   const [draft, setDraft] = useState('')
-  const [title, setTitle] = useState('Nouvelle conversation')
   const [loading, setLoading] = useState(true)
+  const [creatingConversation, setCreatingConversation] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [replyUnavailable, setReplyUnavailable] = useState(false)
-  const [externalAIConsent, setExternalAIConsent] = useState(false)
+  const [externalAIConsent, setExternalAIConsent] = useState<boolean | null>(null)
+  const [externalAISettingsStatus, setExternalAISettingsStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [canManageConsent, setCanManageConsent] = useState(false)
   const [memories, setMemories] = useState<ActorMemory[]>([])
   const [memoryKey, setMemoryKey] = useState('preferences.learning')
@@ -92,6 +93,7 @@ export default function IntelligenceChatPage() {
   const [voiceStatus, setVoiceStatus] = useState<'idle' | 'listening' | 'unsupported'>('idle')
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const feedRef = useRef<HTMLDivElement>(null)
+  const creatingConversationRef = useRef(false)
 
   const loadConversations = useCallback(async () => {
     const result = await apiRequest<ConversationList>(BASE, { authenticated: true })
@@ -126,8 +128,9 @@ export default function IntelligenceChatPage() {
       if (mounted) {
         setExternalAIConsent(settings.external_ai_consent === true)
         setCanManageConsent(settings.can_manage === true)
+        setExternalAISettingsStatus('ready')
       }
-    }).catch(() => undefined)
+    }).catch(() => { if (mounted) setExternalAISettingsStatus('unavailable') })
     return () => { mounted = false }
   }, [])
 
@@ -135,7 +138,10 @@ export default function IntelligenceChatPage() {
     feedRef.current?.scrollTo?.({ top: feedRef.current.scrollHeight, behavior: 'smooth' })
   }, [active?.messages?.length, sending])
 
-  async function createConversation(conversationTitle = title.trim() || 'Nouvelle conversation') {
+  async function createConversation(conversationTitle = 'Nouvelle conversation') {
+    if (creatingConversationRef.current) return
+    creatingConversationRef.current = true
+    setCreatingConversation(true)
     setError('')
     try {
       const created = await apiRequest<Conversation>(BASE, {
@@ -145,11 +151,13 @@ export default function IntelligenceChatPage() {
       })
       setItems((current) => [created, ...current])
       setActive({ ...created, messages: [] })
-      setTitle('Nouvelle conversation')
       setNotice('')
       return created
     } catch (reason) {
       setError(errorText(reason))
+    } finally {
+      creatingConversationRef.current = false
+      setCreatingConversation(false)
     }
   }
 
@@ -202,8 +210,9 @@ export default function IntelligenceChatPage() {
       setDraft('')
       setReplyUnavailable(!result.assistant_response)
       const agentSteps = result.tool_execution?.steps ?? []
+      const unavailableSteps = agentSteps.filter((step) => step.status !== 'SUCCESS').length
       const agentSummary = agentSteps.length
-        ? `Plan ${result.tool_execution?.intent ?? 'analyse'} : ${agentSteps.length} étapes, ${agentSteps.filter((step) => step.status === 'SUCCESS').length} réussie(s), ${agentSteps.filter((step) => step.status !== 'SUCCESS').length} bloquée(s) ou indisponible(s).`
+        ? unavailableSteps ? 'Certaines données sont indisponibles.' : 'Données consultées.'
         : ''
       setNotice([
         result.notice,
@@ -226,7 +235,7 @@ export default function IntelligenceChatPage() {
   }
 
   async function toggleExternalAIConsent() {
-    if (!canManageConsent || consentSaving) return
+    if (!canManageConsent || consentSaving || externalAIConsent === null) return
     setConsentSaving(true)
     setError('')
     try {
@@ -358,12 +367,17 @@ export default function IntelligenceChatPage() {
           <h1>Assistant de l’établissement</h1>
           <p>Un espace de conversation privé, rattaché à votre établissement et à votre compte.</p>
         </div>
-        <span className="intelligence-chat__status"><i /> Gateway sécurisé</span>
       </header>
 
       <div className="intelligence-chat__notice" role="status">
         <strong>Assistant {branding.platform_name}.</strong> Les actions guidées et la création de modules sont proposées avant enregistrement.
-        {!externalAIConsent ? ' Le traitement IA externe est désactivé ; les outils internes autorisés restent disponibles.' : ' Le traitement IA externe est autorisé par l’établissement.'}
+        {externalAISettingsStatus === 'loading'
+          ? ' Vérification du réglage de traitement IA…'
+          : externalAISettingsStatus === 'unavailable'
+            ? ' Le réglage de traitement IA est indisponible ; aucune autorisation externe n’est présumée.'
+            : externalAIConsent
+              ? ' Le traitement IA externe est autorisé par l’établissement.'
+              : ' Le traitement IA externe est désactivé ; les outils internes autorisés restent disponibles.'}
       </div>
       {canManageConsent ? (
         <div className="intelligence-chat__consent" aria-label="Consentement IA de l’établissement">
@@ -413,7 +427,7 @@ export default function IntelligenceChatPage() {
 
       {!studentWizard && !actionWizard && moduleRequest === null && user && <div className="student-assistant__actions">
         {canCreateStudent && <button type="button" onClick={() => setStudentWizard(true)}>Créer un élève avec l’assistant</button>}
-        <button type="button" onClick={() => { setInitialAction(undefined); setActionWizard(true) }}>Autres actions guidées</button>
+        <button type="button" onClick={() => { setInitialAction(undefined); setActionWizard(true) }}>Actions guidées</button>
         {canCreateModule && <button type="button" onClick={() => { setCreatedModule(null); setModuleRequest('') }}>Créer un module</button>}
       </div>}
       {moduleRequest !== null && <ModuleBuilder initialRequest={moduleRequest} onClose={() => setModuleRequest(null)}
@@ -428,16 +442,9 @@ export default function IntelligenceChatPage() {
             <span>{items.length}</span>
           </div>
           <div className="intelligence-chat__new">
-            <input
-              aria-label="Titre de la conversation"
-              value={title}
-              maxLength={120}
-              onChange={(event) => setTitle(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') void createConversation()
-              }}
-            />
-            <button type="button" onClick={() => void createConversation()}>Nouvelle</button>
+            <button type="button" onClick={() => void createConversation()} disabled={creatingConversation || sending}>
+              {creatingConversation ? 'Création…' : 'Nouvelle conversation'}
+            </button>
           </div>
           {loading ? <p className="intelligence-chat__muted">Chargement…</p> : null}
           {!loading && items.length === 0 ? (
@@ -499,6 +506,7 @@ export default function IntelligenceChatPage() {
                   maxLength={20000}
                   rows={3}
                   aria-label="Votre message"
+                  disabled={creatingConversation}
                 />
                 <div>
                   <small>20 000 caractères maximum · Stockage confidentiel</small>
@@ -511,7 +519,7 @@ export default function IntelligenceChatPage() {
                     >
                       {voiceStatus === 'listening' ? 'Arrêter le micro' : 'Dicter'}
                     </button>
-                    <button type="submit" disabled={!draft.trim() || sending}>
+                    <button type="submit" disabled={!draft.trim() || sending || creatingConversation}>
                       {sending ? 'Enregistrement…' : 'Envoyer'}
                     </button>
                   </div>
@@ -535,8 +543,8 @@ export default function IntelligenceChatPage() {
                 ))}
               </div>
               <form className="intelligence-chat__composer intelligence-chat__start-form" onSubmit={sendMessage}>
-                <textarea aria-label="Votre message" placeholder="Écrivez votre message…" value={draft} maxLength={20000} rows={3} onChange={(event) => setDraft(event.target.value)} />
-                <button type="submit" disabled={!draft.trim() || sending}>{sending ? 'Envoi…' : 'Envoyer'}</button>
+                <textarea aria-label="Votre message" placeholder="Écrivez votre message…" value={draft} maxLength={20000} rows={3} disabled={creatingConversation} onChange={(event) => setDraft(event.target.value)} />
+                <button type="submit" disabled={!draft.trim() || sending || creatingConversation}>{sending ? 'Envoi…' : 'Envoyer'}</button>
               </form>
             </div>
           )}

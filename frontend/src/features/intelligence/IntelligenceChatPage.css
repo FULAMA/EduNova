@@ -112,8 +112,10 @@
 
 .intelligence-chat__new {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.4rem;
+}
+
+.intelligence-chat__new button {
+  width: 100%;
 }
 
 .intelligence-chat__new input,

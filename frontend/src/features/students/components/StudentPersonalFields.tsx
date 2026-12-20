@@ -1,4 +1,4 @@
-import type { ChangeEvent } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import type { PersonalDetailField, StudentPersonalDetails, StudentPersonalDetailsDraft } from '../types/student-personal-details'
 import './StudentPersonalFields.css'
 
@@ -34,25 +34,49 @@ export function StudentPersonalFields({ value, onChange, prefix }: {
   prefix: string
 }) {
   return groups.map((group) => (
-    <fieldset className="student-personal-fields" key={group.title}>
-      <legend>{group.title}</legend>
-      {group.fields.map((field) => {
-        const id = prefix + '-' + field.name
-        const common = {
-          id, value: value[field.name], maxLength: field.maxLength,
-          onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-            onChange({ ...value, [field.name]: event.target.value }),
-        }
-        return <label key={field.name} htmlFor={id} className={field.type === 'textarea' ? 'student-personal-fields__wide' : undefined}>
-          {field.label} <small>Facultatif</small>
-          {field.type === 'textarea'
-            ? <textarea {...common} rows={3} placeholder="Indiquer uniquement les éléments utiles au suivi de l’élève." />
-            : <input {...common} type={field.type ?? 'text'} />}
-        </label>
-      })}
-      {group.title === 'Famille et tuteur' && <p>Les coordonnées et autorisations des responsables se gèrent dans la rubrique « Responsables légaux et contacts » du dossier.</p>}
-    </fieldset>
+    <PersonalDetailsGroup key={group.title} group={group} value={value} onChange={onChange} prefix={prefix} />
   ))
+}
+
+function PersonalDetailsGroup({ group, value, onChange, prefix }: {
+  group: (typeof groups)[number]
+  value: StudentPersonalDetailsDraft
+  onChange: (value: StudentPersonalDetailsDraft) => void
+  prefix: string
+}) {
+  const hasSavedDetails = group.fields.some((field) => Boolean(value[field.name].trim()))
+  const [open, setOpen] = useState(() => group.title === 'Identité et coordonnées' || hasSavedDetails)
+
+  return (
+    <details
+      className="student-personal-fields"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>
+        <span>{group.title}</span>
+        <small>{group.fields.length} champ{group.fields.length > 1 ? 's' : ''} facultatif{group.fields.length > 1 ? 's' : ''}</small>
+      </summary>
+      <fieldset>
+        <legend className="student-personal-fields__legend">{group.title}</legend>
+        {group.fields.map((field) => {
+          const id = prefix + '-' + field.name
+          const common = {
+            id, value: value[field.name], maxLength: field.maxLength,
+            onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+              onChange({ ...value, [field.name]: event.target.value }),
+          }
+          return <label key={field.name} htmlFor={id} className={field.type === 'textarea' ? 'student-personal-fields__wide' : undefined}>
+            {field.label}
+            {field.type === 'textarea'
+              ? <textarea {...common} rows={3} placeholder="Indiquer uniquement les éléments utiles au suivi de l’élève." />
+              : <input {...common} type={field.type ?? 'text'} />}
+          </label>
+        })}
+        {group.title === 'Famille et tuteur' && <p>Les coordonnées et autorisations des responsables se gèrent dans la rubrique « Responsables légaux et contacts » du dossier.</p>}
+      </fieldset>
+    </details>
+  )
 }
 
 export function StudentPersonalDetailsView({ details }: { details?: Partial<StudentPersonalDetails> }) {

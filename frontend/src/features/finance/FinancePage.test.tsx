@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { saveBlob } from '../../shared/utils/download'
@@ -62,7 +63,8 @@ async function renderWithStudent() {
   document.body.append(host)
   root = createRoot(host)
   act(() => {
-    root?.render(createElement(CurrentUserContext.Provider, { value: user }, createElement(FinancePage)))
+    root?.render(createElement(MemoryRouter, null,
+      createElement(CurrentUserContext.Provider, { value: user }, createElement(FinancePage))))
   })
   await flush()
   setValue(host.querySelector('select') as HTMLSelectElement, 's1')
@@ -89,6 +91,7 @@ describe('FinancePage', () => {
     vi.mocked(downloadReceiptPdf).mockResolvedValue(blob)
     await renderWithStudent()
 
+    expect(host.querySelector('a[href="/app/finance-intelligence"]')?.textContent).toBe('Analyses financières')
     expect(host.textContent).toContain('40,00\u00a0USD')
     expect(host.textContent).toContain('R-001')
 

@@ -37,7 +37,7 @@ describe('Sidebar', () => {
     const page = renderSidebar()
     const links = Array.from(page.querySelectorAll('nav a'))
 
-    expect(links).toHaveLength(23)
+    expect(links).toHaveLength(24)
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
       'Tableau de bord',
       'Élèves',
@@ -47,7 +47,6 @@ describe('Sidebar', () => {
       'Présences',
       'Suivi pédagogique',
       'Finances',
-      'Intelligence financière',
       'Secrétariat',
       'Suivi secrétariat',
       'Mes tâches',
@@ -57,9 +56,11 @@ describe('Sidebar', () => {
       'Habilitations',
       'Copilote IA',
       'Assistant EduNova',
+      'Personnalisation',
       'Mise en service',
       'Configuration scolaire',
       'Modules personnalisés',
+      'Espace élève',
       'Espace parent',
       'Espace enseignant',
     ])
@@ -73,7 +74,6 @@ describe('Sidebar', () => {
       '/app/attendance',
       '/app/pedagogy-support',
       '/app/finance',
-      '/app/finance-intelligence',
       '/app/document-requests',
       '/app/secretariat',
       '/app/my-work',
@@ -83,9 +83,11 @@ describe('Sidebar', () => {
       '/app/permissions',
       '/app/copilot',
       '/app/intelligence',
+      '/app/branding',
       '/app/setup',
       '/app/academic-catalogues',
       '/app/custom-modules',
+      '/app/student-portal',
       '/app/parent-portal',
       '/app/teacher-portal',
     ])
@@ -102,7 +104,7 @@ describe('Sidebar', () => {
     expect(Array.from(page.querySelectorAll('nav a')).map((link) => link.textContent)).toEqual(['Élèves'])
     expect(page.querySelector('nav details')?.hasAttribute('open')).toBe(true)
     act(() => page.querySelector<HTMLButtonElement>('[aria-label="Effacer la recherche"]')?.click())
-    expect(page.querySelectorAll('nav a')).toHaveLength(23)
+    expect(page.querySelectorAll('nav a')).toHaveLength(24)
   })
   it('groups navigation and opens the current section automatically', () => {
     const page = renderSidebar(['/app/hr'], { role: 'ADMIN' })

@@ -49,6 +49,16 @@ describe('LoginPage', () => {
     vi.resetAllMocks()
   })
 
+  it('keeps the optional school code out of the default login path', () => {
+    act(() => root.render(createElement(MemoryRouter, null, createElement(LoginPage))))
+
+    const schoolCode = host.querySelector('details.login-form__tenant')
+    expect(schoolCode?.hasAttribute('open')).toBe(false)
+    expect(schoolCode?.querySelector('summary')?.textContent).toContain('facultatif')
+    expect(host.querySelector('input[name="email"]')).not.toBeNull()
+    expect(host.querySelector('input[name="password"]')).not.toBeNull()
+  })
+
   it.each([
     [401, 'Adresse e-mail ou mot de passe incorrect.'],
     [403, "Votre compte n'a pas accès à cet établissement."],

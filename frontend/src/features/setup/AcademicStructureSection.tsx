@@ -17,6 +17,8 @@ import {
   type ClassStructureAssignment,
 } from './academic-structure.service'
 
+const DEFAULT_STRUCTURE_NAME = 'Structure scolaire RDC'
+
 function messageFor(error: unknown): string {
   if (error instanceof ApiError) return error.message
   return 'Une erreur est survenue. Vérifiez la connexion puis réessayez.'
@@ -30,7 +32,7 @@ export function AcademicStructureSection() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const [name, setName] = useState('')
+  const [name, setName] = useState(DEFAULT_STRUCTURE_NAME)
   const [template, setTemplate] = useState<'RDC_2026' | 'CUSTOM'>('RDC_2026')
   const [selectedProfileId, setSelectedProfileId] = useState('')
   const [nodeType, setNodeType] = useState<'CYCLE' | 'PATHWAY' | 'GRADE'>('CYCLE')
@@ -86,7 +88,7 @@ export function AcademicStructureSection() {
     setBusy(true); setError(''); setSuccess('')
     try {
       const created = await createAcademicStructure(name, template === 'RDC_2026' ? 'RDC_2026' : null)
-      setName('')
+      setName(DEFAULT_STRUCTURE_NAME)
       setSuccess(template === 'RDC_2026'
         ? 'Le modèle RDC a été copié. Vous pouvez maintenant l’adapter.'
         : 'Votre structure personnalisée a été créée.')
@@ -189,7 +191,7 @@ export function AcademicStructureSection() {
   }
 
   return (
-    <section className="academic-setup__structure" aria-labelledby="academic-structure-title">
+    <section id="academic-structure" className="academic-setup__structure" aria-labelledby="academic-structure-title">
       <div className="academic-setup__structure-heading">
         <div>
           <p className="academic-setup__eyebrow">Personnalisation de l’établissement</p>
@@ -213,7 +215,8 @@ export function AcademicStructureSection() {
             <option value="CUSTOM">Structure entièrement personnalisée</option>
           </select>
         </label>
-        <button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : 'Créer la structure'}</button>
+        <p>Le modèle RDC est prêt à l’emploi. Vous pourrez l’adapter après sa création si votre école suit une autre organisation.</p>
+        <button type="submit" disabled={busy}>{busy ? 'Enregistrement…' : template === 'RDC_2026' ? 'Créer la structure RDC' : 'Créer ma structure'}</button>
       </form>
 
       {loading ? <p role="status">Chargement des structures…</p> : profiles.length === 0 ? (
@@ -306,30 +309,32 @@ export function AcademicStructureSection() {
       )}
 
       {selectedProfile?.status === 'ACTIVE' ? (
-        <div className="academic-setup__class-mapping">
-          <h3>Rattacher les classes aux niveaux</h3>
-          <p>Cette association est facultative. Les anciennes classes restent intactes tant que vous ne les rattachez pas explicitement.</p>
-          <form onSubmit={(event) => void assignClass(event)}>
-            <label>Classe
-              <select value={classId} onChange={(event) => setClassId(event.target.value)} required>
-                <option value="">Choisir une classe</option>
-                {unassignedClasses.map((item: AcademicClass) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>
-            <label>Niveau
-              <select value={gradeId} onChange={(event) => setGradeId(event.target.value)} required>
-                <option value="">Choisir un niveau</option>
-                {gradeOptions.map((grade: AcademicStructureNode) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
-              </select>
-            </label>
-            <button type="submit" disabled={busy || !classId || !gradeId}>Rattacher la classe</button>
-          </form>
-          {assignments.length ? (
-            <ul className="academic-setup__assignment-list">
-              {assignments.map((assignment) => <li key={assignment.academic_class_id}>{assignment.class_name} <Icon name="arrow-right" size={15} /> {assignment.grade_name}</li>)}
-            </ul>
-          ) : <p>Aucune classe n’est encore rattachée à un niveau.</p>}
-        </div>
+        <details className="academic-setup__optional-mapping">
+          <summary>Rattacher des classes à leurs niveaux <span>Facultatif</span></summary>
+          <div className="academic-setup__class-mapping">
+            <p>Utile pour organiser les parcours et les évaluations. Les classes existantes restent inchangées tant que vous ne les rattachez pas ici.</p>
+            <form onSubmit={(event) => void assignClass(event)}>
+              <label>Classe
+                <select value={classId} onChange={(event) => setClassId(event.target.value)} required>
+                  <option value="">Choisir une classe</option>
+                  {unassignedClasses.map((item: AcademicClass) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              <label>Niveau
+                <select value={gradeId} onChange={(event) => setGradeId(event.target.value)} required>
+                  <option value="">Choisir un niveau</option>
+                  {gradeOptions.map((grade: AcademicStructureNode) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}
+                </select>
+              </label>
+              <button type="submit" disabled={busy || !classId || !gradeId}>Rattacher la classe</button>
+            </form>
+            {assignments.length ? (
+              <ul className="academic-setup__assignment-list">
+                {assignments.map((assignment) => <li key={assignment.academic_class_id}>{assignment.class_name} <Icon name="arrow-right" size={15} /> {assignment.grade_name}</li>)}
+              </ul>
+            ) : <p>Aucune classe n’est encore rattachée à un niveau.</p>}
+          </div>
+        </details>
       ) : null}
     </section>
   )

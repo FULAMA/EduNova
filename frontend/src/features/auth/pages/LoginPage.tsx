@@ -27,6 +27,7 @@ function LoginPage() {
   const [email, setEmail] = useState(registered?.email ?? '')
   const [password, setPassword] = useState('')
   const [tenantId, setTenantId] = useState(registered?.tenantSlug ?? '')
+  const [tenantDetailsOpen, setTenantDetailsOpen] = useState(Boolean(registered))
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -205,7 +206,7 @@ function LoginPage() {
           <p className="login-card__eyebrow">EduNova</p>
           <h1 id="login-title">Connexion</h1>
           <p className="login-card__description">
-            Accédez à l\'espace de votre établissement.
+            Connectez-vous avec les identifiants remis par votre établissement. Votre espace s’ouvrira automatiquement.
           </p>
         </div>
 
@@ -268,26 +269,34 @@ function LoginPage() {
             )}
           </label>
 
-          <label className="login-form__label">
-            Identifiant de l'établissement (facultatif)
-            <input
-              name="tenant_identifier"
-              type="text"
-              value={tenantId}
-              onChange={(e) => { setTenantId(e.target.value); setTouched({...touched, tenantId: false}); }}
-              onBlur={() => { setTouched({...touched, tenantId: true}); setTenantIdError(validateTenantId(tenantId)); }}
-              placeholder="Ex. ecole-saint-martin"
-              autoComplete="off"
-              className={getInputClassName(touched.tenantId ? tenantIdError : null)}
-              aria-invalid={touched.tenantId && !!tenantIdError}
-              aria-describedby={touched.tenantId && tenantIdError ? 'tenant-error' : undefined}
-            />
-            {touched.tenantId && tenantIdError && (
-              <span className="login-form__field-error" id="tenant-error">
-                {tenantIdError}
-              </span>
-            )}
-          </label>
+          <details
+            className="login-form__tenant"
+            open={tenantDetailsOpen}
+            onToggle={(event) => setTenantDetailsOpen(event.currentTarget.open)}
+          >
+            <summary>J’ai un code d’établissement (facultatif)</summary>
+            <p>Sans ce code, connectez-vous normalement. Si plusieurs écoles sont liées à votre compte, vous pourrez choisir après connexion.</p>
+            <label className="login-form__label">
+              Identifiant de l’établissement
+              <input
+                name="tenant_identifier"
+                type="text"
+                value={tenantId}
+                onChange={(e) => { setTenantId(e.target.value); setTouched({...touched, tenantId: false}); }}
+                onBlur={() => { setTouched({...touched, tenantId: true}); setTenantIdError(validateTenantId(tenantId)); }}
+                placeholder="Ex. ecole-saint-martin"
+                autoComplete="off"
+                className={getInputClassName(touched.tenantId ? tenantIdError : null)}
+                aria-invalid={touched.tenantId && !!tenantIdError}
+                aria-describedby={touched.tenantId && tenantIdError ? 'tenant-error' : undefined}
+              />
+              {touched.tenantId && tenantIdError && (
+                <span className="login-form__field-error" id="tenant-error">
+                  {tenantIdError}
+                </span>
+              )}
+            </label>
+          </details>
 
           {error && !emailError && !passwordError && !tenantIdError ? (
             <p className="login-form__error" role="alert">

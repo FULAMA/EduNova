@@ -36,6 +36,7 @@ export default function AcademicSetupPage() {
   const [steps, setSteps] = useState<SetupStep[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [policyOpened, setPolicyOpened] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -145,7 +146,14 @@ export default function AcademicSetupPage() {
       </header>
 
       <AcademicStructureSection />
-      <AcademicPolicySection />
+      <details
+        className="academic-setup__disclosure"
+        onToggle={(event) => { if (event.currentTarget.open) setPolicyOpened(true) }}
+      >
+        <summary>Personnaliser les règles de notation <span>Facultatif</span></summary>
+        <p>À ouvrir si vos règles de notation diffèrent de celles utilisées actuellement dans votre établissement.</p>
+        {policyOpened ? <AcademicPolicySection /> : null}
+      </details>
 
       {error ? (
         <div className="academic-setup__alert" role="alert">
@@ -197,7 +205,9 @@ export default function AcademicSetupPage() {
                       </span>
                     </div>
                     <p>{step.description}</p>
-                    <Link to={step.to}>{step.action}</Link>
+                    {step.id === 'structure' ? (
+                      <a href="#academic-structure">{step.action}</a>
+                    ) : <Link to={step.to}>{step.action}</Link>}
                   </div>
                 </li>
               ))}

@@ -41,8 +41,8 @@ describe('Sidebar by role', () => {
     }
   })
 
-  it('opens the student portal from the dashboard entry', () => {
-    expect(hrefsFor('STUDENT')).toEqual(['/app', '/app/intelligence'])
+  it('shows the student portal directly instead of an ambiguous dashboard link', () => {
+    expect(hrefsFor('STUDENT')).toEqual(['/app/intelligence', '/app/student-portal'])
   })
 
   it('shows the parent area and Intelligence to PARENT', () => {
@@ -55,8 +55,8 @@ describe('Sidebar by role', () => {
     expect(hrefsFor('TEACHER')).toEqual(expected)
   })
 
-  it('shows finance intelligence to an accountant', () => {
-    expect(hrefsFor('ACCOUNTANT')).toEqual(['/app', '/app/finance', '/app/finance-intelligence', '/app/my-work', '/app/my-hr', '/app/intelligence'])
+  it('keeps accountant navigation focused on daily finance tasks', () => {
+    expect(hrefsFor('ACCOUNTANT')).toEqual(['/app', '/app/finance', '/app/my-work', '/app/my-hr', '/app/intelligence'])
   })
 
   it('shows dashboard, finance and Intelligence to a cashier', () => {
@@ -64,6 +64,6 @@ describe('Sidebar by role', () => {
   })
 
   it('shows dashboard, administration and Intelligence to direction', () => {
-    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/classes', '/app/enrollments', '/app/timetable', '/app/attendance', '/app/pedagogy-support', '/app/finance', '/app/finance-intelligence', '/app/document-requests', '/app/secretariat', '/app/my-work', '/app/staff', '/app/hr', '/app/my-hr', '/app/permissions', '/app/copilot', '/app/intelligence', '/app/custom-modules'])
+    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/classes', '/app/enrollments', '/app/timetable', '/app/attendance', '/app/pedagogy-support', '/app/finance', '/app/document-requests', '/app/secretariat', '/app/my-work', '/app/staff', '/app/hr', '/app/my-hr', '/app/permissions', '/app/copilot', '/app/intelligence', '/app/branding', '/app/custom-modules'])
   })
 })

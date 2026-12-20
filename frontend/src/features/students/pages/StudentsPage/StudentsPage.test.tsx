@@ -119,6 +119,26 @@ describe('StudentsPage', () => {
     expect(page.textContent).toContain('Cet établissement ne possède encore aucun élève.')
   })
 
+  it('keeps the student form focused on essentials while preserving optional family details', async () => {
+    mockedListStudents.mockResolvedValue([])
+    const page = renderPage()
+    await settle()
+
+    act(() => page.querySelector('.students-page__create-panel summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    const groups = [...page.querySelectorAll('.student-personal-fields')] as HTMLDetailsElement[]
+    expect(groups.map((group) => [group.querySelector('summary span')?.textContent, group.open])).toEqual([
+      ['Identité et coordonnées', true],
+      ['Famille et tuteur', false],
+      ['Suivi familial facultatif', false],
+    ])
+    expect(page.textContent).toContain('Nom du père')
+
+    act(() => groups[1].querySelector('summary')?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
+    expect(groups[1].open).toBe(true)
+    expect(page.querySelector('#create-student-father_name')).not.toBeNull()
+    expect(page.textContent).toContain('Responsables légaux et contacts')
+  })
+
   it('shows a non-blocking duplicate warning after creating a same-name student', async () => {
     mockedListStudents.mockResolvedValue([])
     mockedCreateStudent.mockResolvedValue({
