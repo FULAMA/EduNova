@@ -94,6 +94,7 @@ export default function IntelligenceChatPage() {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
   const feedRef = useRef<HTMLDivElement>(null)
   const creatingConversationRef = useRef(false)
+  const mountedRef = useRef(false)
 
   const loadConversations = useCallback(async () => {
     const result = await apiRequest<ConversationList>(BASE, { authenticated: true })
@@ -105,6 +106,21 @@ export default function IntelligenceChatPage() {
     const result = await apiRequest<Conversation>(`${BASE}/${id}`, { authenticated: true })
     setActive(result)
     setError('')
+  }, [])
+
+  const loadExternalAISettings = useCallback(async () => {
+    setExternalAISettingsStatus('loading')
+    try {
+      const settings = await apiRequest<{ external_ai_consent: boolean; can_manage: boolean }>(
+        '/api/v1/intelligence/settings/external-ai-consent', { authenticated: true },
+      )
+      if (!mountedRef.current) return
+      setExternalAIConsent(settings.external_ai_consent === true)
+      setCanManageConsent(settings.can_manage === true)
+      setExternalAISettingsStatus('ready')
+    } catch {
+      if (mountedRef.current) setExternalAISettingsStatus('unavailable')
+    }
   }, [])
 
   useEffect(() => {
@@ -122,17 +138,14 @@ export default function IntelligenceChatPage() {
     void apiRequest<ActorMemoryList>('/api/v1/intelligence/memories', { authenticated: true })
       .then((result) => { if (mounted) setMemories(Array.isArray(result.items) ? result.items : []) })
       .catch(() => undefined)
-    void apiRequest<{ external_ai_consent: boolean; can_manage: boolean }>(
-      '/api/v1/intelligence/settings/external-ai-consent', { authenticated: true },
-    ).then((settings) => {
-      if (mounted) {
-        setExternalAIConsent(settings.external_ai_consent === true)
-        setCanManageConsent(settings.can_manage === true)
-        setExternalAISettingsStatus('ready')
-      }
-    }).catch(() => { if (mounted) setExternalAISettingsStatus('unavailable') })
     return () => { mounted = false }
   }, [])
+
+  useEffect(() => {
+    mountedRef.current = true
+    void loadExternalAISettings()
+    return () => { mountedRef.current = false }
+  }, [loadExternalAISettings])
 
   useEffect(() => {
     feedRef.current?.scrollTo?.({ top: feedRef.current.scrollHeight, behavior: 'smooth' })
@@ -374,16 +387,16 @@ export default function IntelligenceChatPage() {
         {externalAISettingsStatus === 'loading'
           ? ' Vérification du réglage de traitement IA…'
           : externalAISettingsStatus === 'unavailable'
-            ? ' Le réglage de traitement IA est indisponible ; aucune autorisation externe n’est présumée.'
+            ? <> Le réglage de traitement IA est indisponible ; aucune autorisation externe n’est présumée. <button type="button" onClick={() => void loadExternalAISettings()}>Réessayer</button></>
             : externalAIConsent
               ? ' Le traitement IA externe est autorisé par l’établissement.'
               : ' Le traitement IA externe est désactivé ; les outils internes autorisés restent disponibles.'}
       </div>
       {canManageConsent ? (
         <div className="intelligence-chat__consent" aria-label="Consentement IA de l’établissement">
-          <span>Traitement externe des données confidentielles : <strong>{externalAIConsent ? 'Autorisé' : 'Désactivé'}</strong></span>
-          <button type="button" onClick={() => void toggleExternalAIConsent()} disabled={consentSaving}>
-            {consentSaving ? 'Enregistrement…' : externalAIConsent ? 'Désactiver' : 'Autoriser'}
+          <span>Traitement externe des données confidentielles : <strong>{externalAIConsent === null ? 'Indisponible' : externalAIConsent ? 'Autorisé' : 'Désactivé'}</strong></span>
+          <button type="button" onClick={() => void toggleExternalAIConsent()} disabled={consentSaving || externalAIConsent === null}>
+            {externalAIConsent === null ? 'État inconnu' : consentSaving ? 'Enregistrement…' : externalAIConsent ? 'Désactiver' : 'Autoriser'}
           </button>
         </div>
       ) : null}

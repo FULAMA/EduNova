@@ -83,6 +83,30 @@ describe('IntelligenceChatPage', () => {
     await renderPage()
     expect(host.textContent).toContain('Le réglage de traitement IA est indisponible')
     expect(host.textContent).not.toContain('Le traitement IA externe est désactivé')
+    expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Réessayer')).toBe(true)
+  })
+
+  it('reloads the external AI setting after an unavailable response', async () => {
+    let settingsRequestCount = 0
+    vi.mocked(apiRequest).mockImplementation(async (path) => {
+      if (path === '/api/v1/intelligence/settings/external-ai-consent') {
+        settingsRequestCount += 1
+        if (settingsRequestCount === 1) throw new Error('settings unavailable')
+        return { external_ai_consent: false, can_manage: true } as never
+      }
+      if (path === '/api/v1/intelligence/conversations') return { items: [] } as never
+      return {} as never
+    })
+
+    await renderPage()
+    const retry = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Réessayer')
+    await act(async () => { retry?.click(); await Promise.resolve() })
+
+    expect(settingsRequestCount).toBe(2)
+    expect(host.querySelector('.intelligence-chat__consent')?.textContent).toContain('Désactivé')
+    const toggle = host.querySelector('.intelligence-chat__consent button') as HTMLButtonElement
+    expect(toggle.textContent).toBe('Autoriser')
+    expect(toggle.disabled).toBe(false)
   })
 
   it('creates a conversation when sending the first question', async () => {
