@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../../../shared/api/client'
 import { formatMoney } from '../../../../shared/utils/format'
 import '../../../finance/FinancePage.css'
+import PublishedAnnouncements from '../../../communications/PublishedAnnouncements'
 import { PortalDocumentRequests } from '../../components/PortalDocumentRequests'
 import {
   getMyAcademicPeriods,
@@ -173,6 +174,7 @@ export default function StudentPortalPage() {
         {profile.student.first_name} {profile.student.last_name}
       </h1>
       <p>{profile.student.email ?? 'Adresse e-mail non renseignee'}</p>
+      <PublishedAnnouncements />
       <section aria-labelledby="student-school-title">
         <h2 id="student-school-title">Scolarite</h2>
         {profile.assignment && profile.academic_year ? (

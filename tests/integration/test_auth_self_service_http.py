@@ -182,6 +182,21 @@ def test_login_mono_tenant_without_tenant_id():
     assert data["access_token"] is not None
     assert data["refresh_token"] is not None
 
+    # The public establishment locator resolves to the same tenant UUID,
+    # but membership authorization is still mandatory.
+    identified_login = client.post(
+        "/auth/login",
+        json={
+            "email": "moussa.diop@moderne.sn",
+            "password": "Password123!",
+            "tenant_identifier": reg_resp.json()["tenant_slug"],
+        },
+    )
+    assert identified_login.status_code == 200
+    assert identified_login.json()["authenticated"] is True
+    assert identified_login.json()["tenant_id"] == reg_resp.json()["tenant_id"]
+    assert identified_login.json()["access_token"] is not None
+
 
 # ---------------------------------------------------------------------------
 # 6. Multi-tenant login without tenant_id -> tenant_selection_required

@@ -20,6 +20,9 @@ vi.mock('./teacher-portal.service', () => ({
   saveTeacherSubjectAverage: vi.fn(),
 }))
 
+vi.mock('./TeacherAttendancePanel', () => ({ default: () => null }))
+vi.mock('../communications/PublishedAnnouncements', () => ({ default: () => null }))
+
 const mockAssignments = vi.mocked(getMyTeacherAssignments)
 const mockRoster = vi.mocked(getMyAssignedClassStudents)
 const mockPeriods = vi.mocked(getMyGradeEntryPeriods)

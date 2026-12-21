@@ -13,7 +13,6 @@ from src.presentation.api.dependencies.auth import (
     get_tenant_context,
     require_finance_entry_role,
     require_finance_manager_role,
-    require_finance_role,
 )
 from src.presentation.api.schemas.payroll import (
     PayrollCorrectionRequest,
@@ -40,12 +39,12 @@ def _handle(call):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.get("/staff", dependencies=[Depends(require_finance_role())])
+@router.get("/staff", dependencies=[Depends(require_finance_entry_role())])
 def list_active_staff(repo: SQLiteStaffPayrollRepository = Depends(_repository), tenant: TenantContext = Depends(get_tenant_context)):
     return repo.list_staff(tenant.tenant_id)
 
 
-@router.get("/runs", dependencies=[Depends(require_finance_role())])
+@router.get("/runs", dependencies=[Depends(require_finance_entry_role())])
 def list_pay_runs(repo: SQLiteStaffPayrollRepository = Depends(_repository), tenant: TenantContext = Depends(get_tenant_context)):
     return repo.list_runs(tenant.tenant_id)
 
@@ -130,7 +129,7 @@ def _add_branding(pdf: FPDF, tenant_id: UUID, container) -> str:
     return profile.display_name if profile else "EduNova"
 
 
-@router.get("/runs/{run_id}/report.pdf", dependencies=[Depends(require_finance_role())])
+@router.get("/runs/{run_id}/report.pdf", dependencies=[Depends(require_finance_entry_role())])
 def download_payroll_report(
     run_id: UUID,
     repo: SQLiteStaffPayrollRepository = Depends(_repository),
@@ -160,7 +159,9 @@ def download_payroll_report(
     statuses = {"A_PAYER": "A payer", "PARTIELLEMENT_PAYE": "Partiellement paye", "EN_ORDRE": "En ordre"}
     for line in run["lines"]:
         if pdf.get_y() > 185:
-            pdf.add_page(); headers(); pdf.set_font("Helvetica", size=8)
+            pdf.add_page()
+            headers()
+            pdf.set_font("Helvetica", size=8)
         values = [line["staff_code"], f"{line['first_name']} {line['last_name']}", line["position"], line["net_amount"], line["amount_paid"], line["amount_remaining"], line["currency"], statuses.get(line["payment_status"], line["payment_status"])]
         for (label, width), value in zip(columns, values):
             pdf.cell(width, 7, _text(value, 52), border=1, align="R" if label in {"Net à payer", "Déjà versé", "Reste"} else "L")
@@ -168,7 +169,7 @@ def download_payroll_report(
     return Response(content=bytes(pdf.output()), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="paie-{run_id}.pdf"'})
 
 
-@router.get("/runs/{run_id}/lines/{line_id}/payslip.pdf", dependencies=[Depends(require_finance_role())])
+@router.get("/runs/{run_id}/lines/{line_id}/payslip.pdf", dependencies=[Depends(require_finance_entry_role())])
 def download_payslip(
     run_id: UUID,
     line_id: UUID,
@@ -193,9 +194,15 @@ def download_payslip(
     pdf.cell(0, 8, _text(f"Matricule : {line['staff_code']} · Fonction : {line['position']}"), new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
     pdf.set_font("Helvetica", "B", 11)
-    pdf.cell(55, 10, "Net dû", border=1); pdf.cell(45, 10, _text(line["net_amount"]), border=1); pdf.cell(25, 10, line["currency"], border=1, new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(55, 10, "Total versé", border=1); pdf.cell(45, 10, _text(line["amount_paid"]), border=1); pdf.cell(25, 10, line["currency"], border=1, new_x="LMARGIN", new_y="NEXT")
-    pdf.cell(55, 10, "Solde", border=1); pdf.cell(45, 10, _text(line["amount_remaining"]), border=1); pdf.cell(25, 10, line["currency"], border=1, new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(55, 10, "Net dû", border=1)
+    pdf.cell(45, 10, _text(line["net_amount"]), border=1)
+    pdf.cell(25, 10, line["currency"], border=1, new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(55, 10, "Total versé", border=1)
+    pdf.cell(45, 10, _text(line["amount_paid"]), border=1)
+    pdf.cell(25, 10, line["currency"], border=1, new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(55, 10, "Solde", border=1)
+    pdf.cell(45, 10, _text(line["amount_remaining"]), border=1)
+    pdf.cell(25, 10, line["currency"], border=1, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(8)
     pdf.set_font("Helvetica", size=9)
     pdf.multi_cell(0, 6, _text("Montant net saisi par l'administration pour cette periode. Aucune retenue legale n'a ete calculee automatiquement."))

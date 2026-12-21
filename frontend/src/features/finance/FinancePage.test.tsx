@@ -58,13 +58,13 @@ function button(label: string): HTMLButtonElement | undefined {
   return [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)
 }
 
-async function renderWithStudent() {
+async function renderWithStudent(role: AuthenticatedUser['role'] = 'ADMIN') {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   act(() => {
     root?.render(createElement(MemoryRouter, null,
-      createElement(CurrentUserContext.Provider, { value: user }, createElement(FinancePage))))
+      createElement(CurrentUserContext.Provider, { value: { ...user, role } }, createElement(FinancePage))))
   })
   await flush()
   setValue(host.querySelector('select') as HTMLSelectElement, 's1')
@@ -86,6 +86,19 @@ afterEach(() => {
 })
 
 describe('FinancePage', () => {
+  it('does not show payroll or expose staff salary records to the cashier role', async () => {
+    await renderWithStudent('CASHIER')
+
+    expect(button('Paie du personnel')).toBeUndefined()
+    expect(button('Encaisser un paiement')).toBeDefined()
+  })
+
+  it('shows payroll to an accountant who can access its backend routes', async () => {
+    await renderWithStudent('ACCOUNTANT')
+
+    expect(button('Paie du personnel')).toBeDefined()
+  })
+
   it('opens on payment collection and loads other financial workflows only when selected', async () => {
     await renderWithStudent()
 

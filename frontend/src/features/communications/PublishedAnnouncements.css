@@ -1,0 +1,39 @@
+.published-announcements {
+  margin-block: 1rem;
+  border: 1px solid var(--border, #d9e2e7);
+  border-radius: 0.9rem;
+  background: var(--surface, #fff);
+  padding: 1rem;
+}
+
+.published-announcements h2 {
+  margin-top: 0;
+  font-size: 1.1rem;
+}
+
+.published-announcements ul {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.published-announcements article {
+  border-top: 1px solid var(--border, #d9e2e7);
+  padding-top: 0.7rem;
+}
+
+.published-announcements article h3 {
+  margin: 0 0 0.35rem;
+}
+
+.published-announcements article p {
+  margin: 0.35rem 0;
+  white-space: pre-wrap;
+}
+
+.published-announcements__date {
+  color: var(--text-muted, #52636b);
+  font-size: 0.9rem;
+}

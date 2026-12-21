@@ -97,7 +97,7 @@ def make_client(use_case: RecordingPromotionUseCase, role: str = "ADMIN") -> Tes
 def promotion_payload() -> dict[str, str]:
     return {
         "source_assignment_id": str(uuid4()),
-        "deliberation_id": str(uuid4()),
+        "annual_review_id": str(uuid4()),
         "target_year_id": str(uuid4()),
         "target_class_id": str(uuid4()),
     }
@@ -119,7 +119,7 @@ def test_promotion_http_uses_authenticated_tenant_and_actor() -> None:
         (
             TENANT_ID,
             UUID(payload["source_assignment_id"]),
-            UUID(payload["deliberation_id"]),
+            UUID(payload["annual_review_id"]),
             UUID(payload["target_year_id"]),
             UUID(payload["target_class_id"]),
             USER_ID,
@@ -157,7 +157,7 @@ def test_promotion_http_rejects_malformed_identifiers() -> None:
         "/student-assignments/promote",
         json={
             "source_assignment_id": "not-a-uuid",
-            "deliberation_id": str(uuid4()),
+            "annual_review_id": str(uuid4()),
             "target_year_id": str(uuid4()),
             "target_class_id": str(uuid4()),
         },

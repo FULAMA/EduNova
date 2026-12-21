@@ -4,14 +4,19 @@ import { ApiError } from '../../shared/api/client'
 import { useSchoolBranding } from '../setup/school-branding'
 import { PageHeader } from '../../shared/components/PageHeader/PageHeader'
 import { ParentAISummaryCard } from '../ai/components/ParentAISummaryCard'
+import PublishedAnnouncements from '../communications/PublishedAnnouncements'
 import { PortalDocumentRequests } from '../students/components/PortalDocumentRequests'
 import {
   downloadChildReportCardPdf,
+  getChildAcademicPeriods,
+  getChildAttendance,
   getChildBillingSummary,
   getChildReportCards,
   getParentChildren,
   type ParentChild,
   type ParentBillingItem,
+  type ParentAcademicPeriod,
+  type ParentAttendanceRecord,
   type ParentReportCard,
 } from './parent-portal.service'
 
@@ -37,6 +42,12 @@ function relationshipLabel(value: string): string {
   return 'Association enregistrée par l’établissement'
 }
 
+function attendanceLabel(status: ParentAttendanceRecord['status']): string {
+  if (status === 'ABSENT') return 'Absent'
+  if (status === 'LATE') return 'En retard'
+  return 'Présent'
+}
+
 function savePdf(blob: Blob, reportCardId: string) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
@@ -52,6 +63,13 @@ export default function ParentPortalPage() {
   const [selectedStudentId, setSelectedStudentId] = useState('')
   const [cards, setCards] = useState<ParentReportCard[]>([])
   const [billingItems, setBillingItems] = useState<ParentBillingItem[]>([])
+  const [attendancePeriods, setAttendancePeriods] = useState<ParentAcademicPeriod[]>([])
+  const [attendancePeriodId, setAttendancePeriodId] = useState('')
+  const [attendanceRecords, setAttendanceRecords] = useState<ParentAttendanceRecord[]>([])
+  const [attendanceStatus, setAttendanceStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [attendancePeriodsStatus, setAttendancePeriodsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
+  const [attendancePeriodsRetry, setAttendancePeriodsRetry] = useState(0)
+  const [attendanceRetry, setAttendanceRetry] = useState(0)
   const [billingStatus, setBillingStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
   const [childrenStatus, setChildrenStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [cardsStatus, setCardsStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
@@ -80,6 +98,10 @@ export default function ParentPortalPage() {
     if (!selectedStudentId) return
     let active = true
     setBillingStatus('loading')
+    setAttendancePeriodsStatus('loading')
+    setAttendancePeriodId('')
+    setAttendanceRecords([])
+    setAttendanceStatus('idle')
     void getChildBillingSummary(selectedStudentId)
       .then((summary) => {
         if (!active) return
@@ -102,8 +124,42 @@ export default function ParentPortalPage() {
         setError(accessError(reason))
         setCardsStatus('error')
       })
+    void getChildAcademicPeriods(selectedStudentId)
+      .then((loaded) => {
+        if (!active) return
+        setAttendancePeriods(loaded)
+        setAttendancePeriodId(loaded[0]?.id ?? '')
+        setAttendancePeriodsStatus('ready')
+      })
+      .catch(() => {
+        if (!active) return
+        setAttendancePeriods([])
+        setAttendancePeriodsStatus('error')
+      })
     return () => { active = false }
-  }, [selectedStudentId])
+  }, [selectedStudentId, attendancePeriodsRetry])
+
+  useEffect(() => {
+    if (!selectedStudentId || !attendancePeriodId) {
+      setAttendanceRecords([])
+      setAttendanceStatus('idle')
+      return
+    }
+    let active = true
+    setAttendanceStatus('loading')
+    void getChildAttendance(selectedStudentId, attendancePeriodId)
+      .then((loaded) => {
+        if (!active) return
+        setAttendanceRecords(loaded)
+        setAttendanceStatus('ready')
+      })
+      .catch(() => {
+        if (!active) return
+        setAttendanceRecords([])
+        setAttendanceStatus('error')
+      })
+    return () => { active = false }
+  }, [selectedStudentId, attendancePeriodId, attendanceRetry])
 
   async function download(reportCardId: string) {
     setDownloadError('')
@@ -127,6 +183,7 @@ export default function ParentPortalPage() {
   return (
     <section className="portal-content" aria-labelledby="parent-portal-title">
       <PageHeader titleId="parent-portal-title" eyebrow={'Famille · ' + branding.platform_name} title="Espace parent" description="Consultez les bulletins officiels des eleves associes a votre compte." />
+      <PublishedAnnouncements />
 
       {children.length === 0 ? (
         <p role="status">Aucun élève n’est associé à votre compte. Contactez votre établissement.</p>
@@ -142,6 +199,7 @@ export default function ParentPortalPage() {
                 setCards([])
                 setCardsStatus('loading')
                 setError('')
+                setAttendancePeriodId('')
               }}
             >
               {children.map(({ student, relationship_type }) => (
@@ -153,6 +211,46 @@ export default function ParentPortalPage() {
           </label>
 
           <PortalDocumentRequests audience="parent" studentId={selectedStudentId} />
+
+          <section className="portal-content__section" aria-labelledby="parent-attendance-title">
+            <h2 id="parent-attendance-title">Présence</h2>
+            {attendancePeriodsStatus === 'loading' ? <p role="status" aria-busy="true">Chargement des périodes…</p> : null}
+            {attendancePeriodsStatus === 'error' ? (
+              <div role="alert">
+                <p>Les périodes de présence ne sont pas disponibles pour le moment.</p>
+                <button type="button" onClick={() => setAttendancePeriodsRetry((value) => value + 1)}>Recharger les périodes</button>
+              </div>
+            ) : null}
+            {attendancePeriodsStatus === 'ready' && attendancePeriods.length === 0 ? <p>Aucune période scolaire disponible pour cet élève.</p> : null}
+            {attendancePeriodsStatus === 'ready' && attendancePeriods.length > 0 ? (
+              <>
+                <label className="role-portal__field" htmlFor="parent-attendance-period">
+                  Période
+                  <select id="parent-attendance-period" value={attendancePeriodId} onChange={(event) => setAttendancePeriodId(event.target.value)}>
+                    {attendancePeriods.map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}
+                  </select>
+                </label>
+                {attendanceStatus === 'loading' ? <p role="status" aria-busy="true">Chargement des présences…</p> : null}
+                {attendanceStatus === 'error' ? (
+                  <div role="alert">
+                    <p>Les présences ne sont pas disponibles pour le moment.</p>
+                    <button type="button" onClick={() => setAttendanceRetry((value) => value + 1)}>Recharger les présences</button>
+                  </div>
+                ) : null}
+                {attendanceStatus === 'ready' && attendanceRecords.length === 0 ? <p>Aucun relevé de présence pour cette période.</p> : null}
+                {attendanceStatus === 'ready' && attendanceRecords.length > 0 ? (
+                  <ul className="portal-content__list">
+                    {attendanceRecords.map((record) => (
+                      <li className="portal-content__item" key={record.id}>
+                        <strong>{new Date(`${record.attendance_date}T12:00:00`).toLocaleDateString('fr-FR')}</strong>
+                        <span>{attendanceLabel(record.status)}{record.status === 'ABSENT' && record.justified ? ' · Justifiée' : ''}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            ) : null}
+          </section>
 
           <section className="portal-content__section" aria-labelledby="parent-billing-title">
             <h2 id="parent-billing-title">Frais scolaires</h2>

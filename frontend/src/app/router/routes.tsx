@@ -145,6 +145,10 @@ export const routes: RouteObject[] = [
         lazy: lazyGuardedPage('document-requests', () => import('../../features/admin/DocumentRequestInboxPage')),
       },
       {
+        path: 'announcements',
+        lazy: lazyGuardedPage('communications', () => import('../../features/communications/CommunicationsPage')),
+      },
+      {
         path: 'secretariat',
         lazy: lazyGuardedPage('document-requests', () => import('../../features/admin/SecretariatWorkflowPage')),
       },

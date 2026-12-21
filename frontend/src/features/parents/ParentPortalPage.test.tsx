@@ -4,14 +4,24 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import ParentPortalPage from './ParentPortalPage'
-import { getChildBillingSummary, getChildReportCards, getParentChildren } from './parent-portal.service'
+import {
+  getChildAcademicPeriods,
+  getChildAttendance,
+  getChildBillingSummary,
+  getChildReportCards,
+  getParentChildren,
+} from './parent-portal.service'
 
 vi.mock('./parent-portal.service', () => ({
   getChildReportCards: vi.fn(),
+  getChildAcademicPeriods: vi.fn(),
+  getChildAttendance: vi.fn(),
   getChildBillingSummary: vi.fn(),
   getParentChildren: vi.fn(),
   downloadChildReportCardPdf: vi.fn(),
 }))
+
+vi.mock('../communications/PublishedAnnouncements', () => ({ default: () => null }))
 
 const mockChildren = vi.mocked(getParentChildren)
 const mockCards = vi.mocked(getChildReportCards)
@@ -27,6 +37,8 @@ afterEach(() => {
 
 beforeEach(() => {
   mockBilling.mockResolvedValue({ balances: [], items: [] })
+  vi.mocked(getChildAcademicPeriods).mockResolvedValue([])
+  vi.mocked(getChildAttendance).mockResolvedValue([])
 })
 
 it('shows only official bulletins for linked children', async () => {

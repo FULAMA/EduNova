@@ -1,0 +1,157 @@
+.teacher-portal__attendance {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid var(--color-border, #d8e1dd);
+  border-radius: 1rem;
+  background: var(--color-surface, #fff);
+}
+
+.teacher-portal__attendance h2,
+.teacher-portal__attendance p {
+  margin: 0;
+}
+
+.teacher-portal__attendance > div:first-child > p:last-child {
+  margin-top: .35rem;
+  color: var(--color-text-muted, #52645d);
+  line-height: 1.5;
+}
+
+.teacher-portal__attendance-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+}
+
+.teacher-portal__attendance-filters label,
+.teacher-portal__attendance-entry > label:first-child {
+  display: grid;
+  gap: .35rem;
+  font-weight: 650;
+}
+
+.teacher-portal__attendance select,
+.teacher-portal__attendance input[type="date"] {
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .7rem;
+  border: 1px solid var(--color-border, #9eafa7);
+  border-radius: .65rem;
+  color: var(--color-text, #17251f);
+  background: var(--color-surface, #fff);
+  font: inherit;
+}
+
+.teacher-portal__attendance-list {
+  display: grid;
+  gap: .5rem;
+}
+
+.teacher-portal__attendance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem);
+  align-items: center;
+  gap: 1rem;
+  padding: .8rem;
+  border: 1px solid var(--color-border, #d8e1dd);
+  border-radius: .75rem;
+}
+
+.teacher-portal__attendance-row > div:first-child {
+  display: grid;
+  gap: .2rem;
+}
+
+.teacher-portal__attendance-row span {
+  color: var(--color-text-muted, #52645d);
+  font-size: .9rem;
+}
+
+.teacher-portal__attendance-entry {
+  display: grid;
+  gap: .4rem;
+}
+
+.teacher-portal__attendance-justified {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 36px;
+  font-size: .9rem;
+}
+
+.teacher-portal__attendance-submit {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.teacher-portal__attendance-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  padding: .9rem;
+  border: 1px solid var(--color-border, #d8e1dd);
+  border-radius: .75rem;
+  background: var(--color-background-subtle, #f4f8f6);
+}
+
+.teacher-portal__attendance button {
+  min-height: 44px;
+  padding: .6rem .9rem;
+  border: 1px solid var(--color-primary, #284d43);
+  border-radius: .65rem;
+  color: #fff;
+  background: var(--color-primary, #284d43);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.teacher-portal__attendance button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.teacher-portal__attendance :is(button, select, input):focus-visible {
+  outline: 3px solid var(--color-accent, #507866);
+  outline-offset: 3px;
+}
+
+.teacher-portal__attendance [role="alert"] {
+  display: grid;
+  gap: .65rem;
+  padding: .9rem;
+  border: 1px solid var(--color-danger, #a52d2d);
+  border-radius: .75rem;
+}
+
+@media (max-width: 44rem) {
+  .teacher-portal__attendance {
+    padding: 1rem;
+  }
+
+  .teacher-portal__attendance-filters,
+  .teacher-portal__attendance-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .teacher-portal__attendance-confirm {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@media (forced-colors: active) {
+  .teacher-portal__attendance,
+  .teacher-portal__attendance-row,
+  .teacher-portal__attendance-confirm {
+    border: 1px solid CanvasText;
+  }
+
+  .teacher-portal__attendance :is(button, select, input):focus-visible {
+    outline-color: Highlight;
+  }
+}

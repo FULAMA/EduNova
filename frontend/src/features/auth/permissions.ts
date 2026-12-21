@@ -21,6 +21,7 @@ export type AppModule =
   | 'secretariat-my-work'
   | 'finance-intelligence'
   | 'pedagogy-support'
+  | 'communications'
   | 'custom-modules'
 
 const FINANCE_ROLES = ['ADMIN', 'DIRECTION', 'ACCOUNTANT', 'CASHIER'] as const
@@ -50,6 +51,7 @@ const MODULE_ROLES: Record<AppModule, readonly string[]> = {
   'secretariat-my-work': ['ADMIN', 'DIRECTION', 'PROF', 'TEACHER', 'ACCOUNTANT', 'CASHIER'],
   'finance-intelligence': ['ADMIN', 'DIRECTION', 'ACCOUNTANT'],
   'pedagogy-support': ['ADMIN', 'DIRECTION', 'PROF', 'TEACHER'],
+  communications: ['ADMIN', 'DIRECTION'],
   'custom-modules': ['ADMIN', 'DIRECTION'],
   finance: FINANCE_ROLES,
 }

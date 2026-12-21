@@ -350,7 +350,7 @@ class SQLiteBillingRepository:
                 raise ValueError("La periode scolaire doit etre liee a une annee scolaire.")
 
             rows = connection.execute(
-                """SELECT DISTINCT sa.student_id
+                """SELECT DISTINCT sa.student_id, s.last_name, s.first_name
                    FROM student_assignments sa
                    JOIN students s ON s.id = sa.student_id AND s.tenant_id = sa.tenant_id
                    WHERE sa.tenant_id = ?

@@ -253,7 +253,7 @@ export default function FinancePage() {
           <button type="button" aria-pressed={activeWorkflow === 'payments'} onClick={() => setActiveWorkflow('payments')}>Encaisser un paiement</button>
           {canManage && <button type="button" aria-pressed={activeWorkflow === 'fees'} onClick={() => setActiveWorkflow('fees')}>Créer un frais</button>}
           <button type="button" aria-pressed={activeWorkflow === 'report'} onClick={() => setActiveWorkflow('report')}>Rapport PDF</button>
-          {(canManage || canConfirmCash) && <button type="button" aria-pressed={activeWorkflow === 'payroll'} onClick={() => setActiveWorkflow('payroll')}>Paie du personnel</button>}
+          {canEnterCharges && <button type="button" aria-pressed={activeWorkflow === 'payroll'} onClick={() => setActiveWorkflow('payroll')}>Paie du personnel</button>}
         </div>
       </nav>
 
@@ -265,7 +265,7 @@ export default function FinancePage() {
       ) : activeWorkflow === 'report' ? (
         <FeeReportPanel />
       ) : activeWorkflow === 'payroll' ? (
-        <PayrollPanel canManage={canManage} canEnter={canConfirmCash} />
+        canEnterCharges ? <PayrollPanel canManage={canManage} canEnter={canEnterCharges} /> : null
       ) : (
       <>
       <section className="finance-card" aria-labelledby="finance-student-title">
@@ -351,7 +351,11 @@ export default function FinancePage() {
 
           <section className="finance-card" aria-labelledby="finance-payment-title">
             <h2 id="finance-payment-title">Enregistrer un paiement</h2>
-            {payableCharges.length === 0 ? (
+            {!canConfirmCash ? (
+              <p className="finance-empty" role="status">
+                La saisie d’un versement en espèces est réservée aux profils financiers autorisés.
+              </p>
+            ) : payableCharges.length === 0 ? (
               <p className="finance-empty" role="status">
                 Aucun frais avec un solde à payer pour cet élève.
               </p>

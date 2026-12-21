@@ -33,6 +33,13 @@ class ParentChildAttendanceResponse(BaseModel):
     justified: bool
 
 
+class ParentAcademicPeriodResponse(BaseModel):
+    id: UUID
+    name: str
+    start_date: date
+    end_date: date
+
+
 class ParentChildBillingResponse(BaseModel):
     balances: list[dict]
     items: list[dict] = Field(default_factory=list)

@@ -8,17 +8,24 @@ from src.school.domain.entities.school_profile import SchoolProfile
 def test_repository_round_trips_profiles_per_tenant_and_records_audit(tmp_path):
     database = SQLiteDatabase(tmp_path / "profiles.db")
     with database.connect() as connection:
-        connection.execute("CREATE TABLE tenants (id TEXT PRIMARY KEY)")
+        connection.execute("CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL)")
         tenant_id = uuid4()
         other_tenant_id = uuid4()
         actor_id = uuid4()
-        connection.execute("INSERT INTO tenants (id) VALUES (?)", (str(tenant_id),))
-        connection.execute("INSERT INTO tenants (id) VALUES (?)", (str(other_tenant_id),))
+        connection.execute(
+            "INSERT INTO tenants (id, name) VALUES (?, ?)", (str(tenant_id), "École Exemple")
+        )
+        connection.execute(
+            "INSERT INTO tenants (id, name) VALUES (?, ?)", (str(other_tenant_id), "Autre école")
+        )
         connection.execute("""
             CREATE TABLE school_profiles (
                 tenant_id TEXT PRIMARY KEY, legal_name TEXT NOT NULL,
                 display_name TEXT NOT NULL, address TEXT, phone TEXT,
                 email TEXT, website TEXT, logo_url TEXT,
+                platform_name TEXT NOT NULL DEFAULT 'EduNova',
+                primary_color TEXT NOT NULL DEFAULT '#284D43',
+                accent_color TEXT NOT NULL DEFAULT '#507866',
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             )
@@ -34,7 +41,9 @@ def test_repository_round_trips_profiles_per_tenant_and_records_audit(tmp_path):
     profile = SchoolProfile(tenant_id, "École Exemple ASBL", "École Exemple")
     repository.save(profile, actor_id)
     assert repository.find_by_tenant(tenant_id) == profile
-    assert repository.find_by_tenant(other_tenant_id) is None
+    other_profile = repository.find_by_tenant(other_tenant_id)
+    assert other_profile is not None
+    assert other_profile.display_name == "Autre école"
     changed = SchoolProfile(tenant_id, "École Exemple ASBL", "Exemple", phone="+243000000")
     repository.save(changed, actor_id)
     assert repository.find_by_tenant(tenant_id) == changed

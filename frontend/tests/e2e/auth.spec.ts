@@ -30,6 +30,8 @@ test.describe('EduNova Authentication E2E Tests', () => {
     // Vérifier la présence des champs email et password
     await expect(page.locator('input[type="email"]')).toBeVisible();
     await expect(page.locator('input[type="password"]')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Accéder au portail professeur' }))
+      .toHaveAttribute('href', '/app/teacher-portal');
   });
 
   // Test 2: Navigation vers la page d'inscription

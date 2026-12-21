@@ -1,0 +1,137 @@
+.communications-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.communications-page__note,
+.communications-page__notice,
+.communications-page__error,
+.communications-page__card,
+.communications-page__item {
+  border: 1px solid var(--border, #d9e2e7);
+  border-radius: 0.9rem;
+  background: var(--surface, #fff);
+  padding: 1rem;
+}
+
+.communications-page__note {
+  margin: 0;
+  background: var(--surface-muted, #f2f6f7);
+}
+
+.communications-page__notice {
+  border-color: #82bca2;
+  background: #eff9f3;
+}
+
+.communications-page__error {
+  border-color: #d99595;
+  background: #fff3f3;
+}
+
+.communications-page__card h2,
+.communications-page__list h2 {
+  margin: 0 0 0.9rem;
+  font-size: 1.15rem;
+}
+
+.communications-page__card form {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 50rem;
+}
+
+.communications-page__card label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.communications-page__card input,
+.communications-page__card textarea,
+.communications-page__card select {
+  width: 100%;
+  border: 1px solid var(--border-strong, #aabac2);
+  border-radius: 0.55rem;
+  background: var(--surface, #fff);
+  padding: 0.7rem;
+  color: inherit;
+  font: inherit;
+}
+
+.communications-page__card textarea {
+  resize: vertical;
+}
+
+.communications-page button {
+  width: fit-content;
+  min-height: 2.65rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: var(--action, #176b71);
+  padding: 0.55rem 0.9rem;
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.communications-page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.communications-page__secondary,
+.communications-page__list-heading button {
+  border: 1px solid var(--border-strong, #aabac2) !important;
+  background: transparent !important;
+  color: inherit !important;
+}
+
+.communications-page__list-heading,
+.communications-page__item-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.communications-page__list ul {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.communications-page__item h3,
+.communications-page__item p {
+  margin-top: 0;
+}
+
+.communications-page__item-heading h3 {
+  margin-bottom: 0.25rem;
+}
+
+.communications-page__item-heading p {
+  color: var(--text-muted, #52636b);
+}
+
+.communications-page__item-heading > p {
+  text-align: right;
+}
+
+.communications-page__body {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 42rem) {
+  .communications-page__list-heading,
+  .communications-page__item-heading {
+    flex-direction: column;
+  }
+
+  .communications-page__item-heading > p {
+    text-align: left;
+  }
+}

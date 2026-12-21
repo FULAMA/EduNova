@@ -1,4 +1,4 @@
-from decimal import Decimal
+import os
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -12,24 +12,34 @@ from tests.support.security import TEST_JWT_SECRET
 from tests.support.tenant import TEST_TENANT_ID, seed_membership
 
 
-def _client():
-    container = ApplicationContainer(database_path=":memory:")
-    user = User(uuid4(), "finance-admin@example.test", "hashed-password", "ADMIN")
+def _client(
+    role: str = "ADMIN",
+    container: ApplicationContainer | None = None,
+    registration_number: str = "EL-2026-001",
+):
+    if container is None:
+        container = (
+            ApplicationContainer()
+            if os.getenv("EDUNOVA_DATABASE_URL")
+            else ApplicationContainer(database_path=":memory:")
+        )
+    user = User(uuid4(), f"finance-{role.lower()}-{uuid4()}@example.test", "hashed-password", role)
     container._user_repository().save(user)
-    seed_membership(container, user.id, tenant_id=TEST_TENANT_ID, role="ADMIN")
+    seed_membership(container, user.id, tenant_id=TEST_TENANT_ID, role=role)
     with container._database.connect() as connection:
         connection.execute(
-            "INSERT INTO school_profiles (tenant_id, legal_name, display_name, logo_url) VALUES (?, ?, ?, ?)",
+            "INSERT INTO school_profiles (tenant_id, legal_name, display_name, logo_url) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(tenant_id) DO NOTHING",
             (str(TEST_TENANT_ID), "EduNova Test", "Ecole Test", "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="),
         )
     student_id = uuid4()
     with container._database.connect() as connection:
         connection.execute(
             "INSERT INTO students (id, tenant_id, first_name, last_name, email, active, registration_number) VALUES (?, ?, ?, ?, ?, 1, ?)",
-            (str(student_id), str(TEST_TENANT_ID), "Aline", "Kanku", None, "EL-2026-001"),
+            (str(student_id), str(TEST_TENANT_ID), "Aline", "Kanku", None, registration_number),
         )
     token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
-        user_id=user.id, role="ADMIN", tenant_id=TEST_TENANT_ID,
+        user_id=user.id, role=role, tenant_id=TEST_TENANT_ID,
     )
     client = TestClient(create_app(container))
     client.headers.update({"Authorization": f"Bearer {token}"})
@@ -171,3 +181,25 @@ def test_payroll_publishes_manual_net_and_confirms_partial_cash_payment():
     assert slip.status_code == 200
     assert slip.content.startswith(b"%PDF")
     client.close()
+
+
+def test_cashier_cannot_read_payroll_and_accountant_can():
+    container = ApplicationContainer(database_path=":memory:")
+    cashier, _, _, _ = _client(role="CASHIER", container=container)
+    accountant, _, _, _ = _client(
+        role="ACCOUNTANT", container=container, registration_number=f"EL-{uuid4().hex[:10]}"
+    )
+    run_id = uuid4()
+    line_id = uuid4()
+
+    assert cashier.get("/payroll/staff").status_code == 403
+    assert cashier.get("/payroll/runs").status_code == 403
+    assert cashier.get(f"/payroll/runs/{run_id}/report.pdf").status_code == 403
+    assert cashier.get(f"/payroll/runs/{run_id}/lines/{line_id}/payslip.pdf").status_code == 403
+    assert accountant.get("/payroll/staff").status_code == 200
+    assert accountant.get("/payroll/runs").status_code == 200
+    assert accountant.get(f"/payroll/runs/{run_id}/report.pdf").status_code == 404
+    assert accountant.get(f"/payroll/runs/{run_id}/lines/{line_id}/payslip.pdf").status_code == 404
+
+    cashier.close()
+    accountant.close()

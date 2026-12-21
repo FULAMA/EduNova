@@ -31,6 +31,7 @@ const navigationItems: NavigationItem[] = [
   { label: 'Présences', group: 'Vie scolaire', to: '/app/attendance', module: 'attendance', iconPath: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' },
   { label: 'Finances', group: 'Finances', to: '/app/finance', module: 'finance', iconPath: 'M3 6h18v14H3z M3 10h18 M7 15h4 M3 6l2-3h14l2 3' },
   { label: 'Secrétariat', group: 'Administration', to: '/app/document-requests', module: 'document-requests', iconPath: 'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5' },
+  { label: 'Annonces', group: 'Administration', to: '/app/announcements', module: 'communications', iconPath: 'M3 11v2l3 2 12 4V5L6 9l-3 2z M6 15l2 6h4l-3-5 M18 9a3 3 0 0 1 0 6' },
   { label: 'Suivi secrétariat', group: 'Administration', to: '/app/secretariat', module: 'document-requests', iconPath: 'M4 5h16 M4 12h16 M4 19h16 M8 3v4 M16 10v4 M11 17v4' },
   { label: 'Suivi pédagogique', group: 'Vie scolaire', to: '/app/pedagogy-support', module: 'pedagogy-support', iconPath: 'M12 3l9 5-9 5-9-5 9-5z M3 12l9 5 9-5 M3 16l9 5 9-5' },
   { label: 'Mes tâches', group: 'Administration', to: '/app/my-work', module: 'secretariat-my-work', iconPath: 'M9 11l3 3L22 4 M3 5h5 M3 12h3 M3 19h3' },

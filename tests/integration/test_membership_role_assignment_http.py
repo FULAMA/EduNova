@@ -178,3 +178,43 @@ def test_unknown_membership_is_rejected():
 
     response = assign_role(admin, uuid4(), "ACCOUNTANT")
     assert response.status_code == 404, response.text
+
+
+def test_staff_directory_is_tenant_scoped_and_filters_role_and_search():
+    container = ApplicationContainer(database_path=":memory:")
+    admin = make_role_client(container, "ADMIN")
+    teacher_id = seed_target_membership(container, TEST_TENANT_ID, "PROF")
+    seed_target_membership(container, OTHER_TENANT_ID, "PROF")
+    accountant_id = seed_target_membership(container, TEST_TENANT_ID, "ACCOUNTANT")
+
+    with container._database.connect() as connection:
+        teacher_email = connection.execute(
+            "SELECT u.email FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.id=?",
+            (str(teacher_id),),
+        ).fetchone()["email"]
+
+    response = admin.get("/memberships/staff?role=PROF&search=" + teacher_email.split("@")[0])
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["membership_id"] == str(teacher_id)
+    assert data[0]["email"] == teacher_email
+    assert data[0]["role"] == "PROF"
+    assert "password_hash" not in data[0]
+    assert all(row["tenant_id"] == str(TEST_TENANT_ID) for row in data)
+
+    paged = admin.get("/memberships/staff?limit=1&offset=0")
+    assert paged.status_code == 200
+    assert len(paged.json()) == 1
+
+    invalid = admin.get("/memberships/staff?role=STUDENT")
+    assert invalid.status_code == 400
+
+    assert accountant_id is not None
+
+
+def test_staff_directory_is_forbidden_to_non_management_roles():
+    container = ApplicationContainer(database_path=":memory:")
+    teacher = make_role_client(container, "PROF")
+    response = teacher.get("/memberships/staff")
+    assert response.status_code == 403

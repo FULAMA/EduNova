@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { ApiError } from '../../shared/api/client'
 import { useSchoolBranding } from '../setup/school-branding'
@@ -13,8 +14,14 @@ import {
   type TeacherGradePeriod,
   type TeacherGradebook,
 } from './teacher-portal.service'
+import TeacherAttendancePanel from './TeacherAttendancePanel'
+import PublishedAnnouncements from '../communications/PublishedAnnouncements'
 
 import './TeacherPortalPage.css'
+
+function getAssignmentKey(assignment: TeacherAssignment): string {
+  return `${assignment.academic_year_id}-${assignment.academic_class_id}-${assignment.subject_id}`
+}
 
 export default function TeacherPortalPage() {
   const { branding } = useSchoolBranding()
@@ -55,6 +62,9 @@ export default function TeacherPortalPage() {
     setStatus('loading')
     requestAssignments()
   }
+
+  const selectedAssignmentKey = selectedAssignment ? getAssignmentKey(selectedAssignment) : null
+  const gradeAssignmentKey = gradeAssignment ? getAssignmentKey(gradeAssignment) : null
 
   async function openRoster(assignment: TeacherAssignment) {
     setSelectedAssignment(assignment)
@@ -225,42 +235,87 @@ export default function TeacherPortalPage() {
       <p className="teacher-portal__eyebrow">{branding.platform_name} · Équipe pédagogique</p>
       <h1 id="teacher-portal-title">Espace enseignant</h1>
       <p>Vos affectations dans l’établissement actif.</p>
-      {status === 'loading' ? <p aria-busy="true">Chargement des affectations…</p> : null}
+      <PublishedAnnouncements />
+      {status === 'loading' ? <p role="status" aria-live="polite" aria-busy="true">Chargement de vos affectations…</p> : null}
       {status === 'error' ? (
         <div role="alert">
           <p>{errorMessage}</p>
           <button type="button" onClick={retry}>Réessayer</button>
+          {errorMessage.includes('session a expiré') ? (
+            <Link to="/login" state={{ from: { pathname: '/app/teacher-portal' } }}>Se reconnecter à mon portail</Link>
+          ) : null}
         </div>
       ) : null}
       {status === 'ready' && assignments.length === 0 ? (
-        <p role="status">Aucune affectation active n’est enregistrée pour votre compte.</p>
+        <div className="teacher-portal__empty" role="status">
+          <h2>Aucune classe ne vous est encore attribuée</h2>
+          <p>Demandez à la direction de vérifier votre rôle enseignant et votre affectation à une classe, une matière et une année scolaire active.</p>
+          <p>Une fois l’affectation enregistrée, revenez ici : vos classes et votre carnet de notes s’afficheront automatiquement.</p>
+        </div>
       ) : null}
       {status === 'ready' && assignments.length > 0 ? (
         <>
-          <p>{assignments.length} affectation{assignments.length === 1 ? '' : 's'} enregistrée{assignments.length === 1 ? '' : 's'}.</p>
-          <ul className="teacher-portal__list">
+          <p role="status" aria-live="polite">{assignments.length} affectation{assignments.length === 1 ? '' : 's'} enregistrée{assignments.length === 1 ? '' : 's'}. Choisissez une action pour commencer.</p>
+          <ul className="teacher-portal__list" aria-label="Mes affectations pédagogiques">
             {assignments.map((assignment) => (
-              <li className="teacher-portal__card" key={`${assignment.academic_year_id}-${assignment.academic_class_id}-${assignment.subject_id}`}>
+              <li className="teacher-portal__card" key={getAssignmentKey(assignment)}>
                 <h2>{assignment.subject_label ?? 'Matière indisponible'}</h2>
                 <p>Classe : {assignment.academic_class_label ?? 'Libellé indisponible'}</p>
                 <p>Année scolaire : {assignment.academic_year_label ?? 'Libellé indisponible'}</p>
                 <p>Attribuée le {new Date(assignment.assigned_at).toLocaleDateString('fr-FR')}</p>
                 <div className="teacher-portal__actions">
-                  <button type="button" onClick={() => void openRoster(assignment)}>
-                    Consulter les élèves
+                  <button
+                    type="button"
+                    aria-expanded={selectedAssignmentKey === getAssignmentKey(assignment)}
+                    aria-controls={selectedAssignmentKey === getAssignmentKey(assignment) ? 'teacher-roster-panel' : undefined}
+                    aria-label={`${selectedAssignmentKey === getAssignmentKey(assignment) ? 'Masquer' : 'Consulter'} les élèves de ${assignment.academic_class_label ?? 'la classe'}`}
+                    onClick={() => {
+                      if (selectedAssignmentKey === getAssignmentKey(assignment)) {
+                        setSelectedAssignment(null)
+                        setRosterStatus('idle')
+                      } else {
+                        void openRoster(assignment)
+                      }
+                    }}
+                  >
+                    {selectedAssignmentKey === getAssignmentKey(assignment) ? 'Masquer les élèves' : 'Consulter les élèves'}
                   </button>
-                  <button type="button" onClick={() => void openGradebook(assignment)}>
-                    Carnet de notes
+                  <button
+                    type="button"
+                    aria-expanded={gradeAssignmentKey === getAssignmentKey(assignment)}
+                    aria-controls={gradeAssignmentKey === getAssignmentKey(assignment) ? 'teacher-gradebook-panel' : undefined}
+                    aria-label={`Ouvrir le carnet de notes de ${assignment.subject_label ?? 'la matière'}, classe ${assignment.academic_class_label ?? 'inconnue'}`}
+                    onClick={() => {
+                      if (gradeAssignmentKey === getAssignmentKey(assignment)) {
+                        setGradeAssignment(null)
+                        setGradeStatus('idle')
+                      } else {
+                        void openGradebook(assignment)
+                      }
+                    }}
+                  >
+                    {gradeAssignmentKey === getAssignmentKey(assignment) ? 'Fermer le carnet' : 'Carnet de notes'}
                   </button>
                 </div>
               </li>
             ))}
           </ul>
+          <TeacherAttendancePanel assignments={assignments} />
           {selectedAssignment ? (
-            <section className="teacher-portal__roster" aria-labelledby="teacher-roster-title">
+            <section
+              className="teacher-portal__roster"
+              id="teacher-roster-panel"
+              aria-labelledby="teacher-roster-title"
+              aria-busy={rosterStatus === 'loading'}
+            >
               <h2 id="teacher-roster-title">Élèves · {selectedAssignment.academic_class_label ?? 'Classe'}</h2>
-              {rosterStatus === 'loading' ? <p aria-busy="true">Chargement de la liste des élèves…</p> : null}
-              {rosterStatus === 'error' ? <p role="alert">Impossible de charger cette liste. Vérifiez votre affectation et réessayez.</p> : null}
+              {rosterStatus === 'loading' ? <p role="status" aria-live="polite" aria-busy="true">Chargement de la liste des élèves…</p> : null}
+              {rosterStatus === 'error' ? (
+                <div role="alert">
+                  <p>Impossible de charger cette liste. Vérifiez votre connexion puis réessayez.</p>
+                  <button type="button" onClick={() => void openRoster(selectedAssignment)}>Recharger la liste</button>
+                </div>
+              ) : null}
               {rosterStatus === 'ready' && roster.length === 0 ? <p role="status">Aucun élève actif n’est affecté à cette classe pour cette année.</p> : null}
               {rosterStatus === 'ready' && roster.length > 0 ? (
                 <>
@@ -278,7 +333,12 @@ export default function TeacherPortalPage() {
             </section>
           ) : null}
           {gradeAssignment ? (
-            <section className="teacher-portal__gradebook" aria-labelledby="teacher-gradebook-title">
+            <section
+              className="teacher-portal__gradebook"
+              id="teacher-gradebook-panel"
+              aria-labelledby="teacher-gradebook-title"
+              aria-busy={gradeStatus === 'loading' || savingAll || savingStudentId !== null}
+            >
               <div>
                 <p className="teacher-portal__eyebrow">Saisie pédagogique</p>
                 <h2 id="teacher-gradebook-title">
@@ -286,8 +346,13 @@ export default function TeacherPortalPage() {
                 </h2>
                 <p>Une moyenne par élève et par période. Les dossiers doivent être initialisés par l’administration avant la saisie.</p>
               </div>
-              {gradeStatus === 'loading' ? <p aria-busy="true">Chargement du carnet de notes…</p> : null}
-              {gradeStatus === 'error' ? <p role="alert">{gradeError}</p> : null}
+              {gradeStatus === 'loading' ? <p role="status" aria-live="polite" aria-busy="true">Chargement du carnet de notes…</p> : null}
+              {gradeStatus === 'error' ? (
+                <div role="alert">
+                  <p>{gradeError}</p>
+                  <button type="button" onClick={() => void openGradebook(gradeAssignment)}>Recharger le carnet</button>
+                </div>
+              ) : null}
               {gradeStatus === 'ready' && gradePeriods.length === 0 ? (
                 <p role="status">Aucune période active n’est disponible pour cette année scolaire.</p>
               ) : null}
@@ -311,10 +376,11 @@ export default function TeacherPortalPage() {
                   <p>{gradebook.students.length} élève{gradebook.students.length === 1 ? '' : 's'} dans le carnet · {gradebook.period_name}</p>
                   {gradebook.students.some((student) => student.can_enter) ? (
                     <div className="teacher-portal__bulk-actions">
-                      <p>La saisie collective enregistre les élèves successivement. En cas d’erreur, les enregistrements déjà confirmés sont conservés.</p>
+                      <p id="teacher-bulk-save-help">Saisissez au moins une moyenne. Les lignes laissées vides seront ignorées. En cas d’erreur, les enregistrements déjà confirmés sont conservés.</p>
                       <button
                         type="button"
                         disabled={savingAll || savingStudentId !== null || !gradebook.students.some((student) => student.can_enter && (gradeInputs[student.student_id]?.trim() ?? '') !== '')}
+                        aria-describedby="teacher-bulk-save-help"
                         onClick={() => void saveAllAverages()}
                       >
                         {savingAll ? 'Enregistrement en cours…' : 'Enregistrer toutes les notes saisies'}
@@ -339,7 +405,7 @@ export default function TeacherPortalPage() {
                           {student.can_enter ? (
                             <div className="teacher-portal__grade-entry">
                               <label htmlFor={`grade-${student.student_id}`}>
-                                Moyenne / {student.grading_scale}
+                                Moyenne / {student.grading_scale ?? 20}
                               </label>
                               <input
                                 id={`grade-${student.student_id}`}
@@ -348,6 +414,7 @@ export default function TeacherPortalPage() {
                                 max={student.grading_scale ?? 20}
                                 step="0.01"
                                 inputMode="decimal"
+                                aria-label={`Moyenne de ${student.last_name} ${student.first_name} sur ${student.grading_scale ?? 20}`}
                                 value={gradeInputs[student.student_id] ?? ''}
                                 onChange={(event) => setGradeInputs((current) => ({
                                   ...current,
@@ -357,6 +424,7 @@ export default function TeacherPortalPage() {
                               <button
                                 type="button"
                                 disabled={savingStudentId !== null || savingAll}
+                                aria-label={`Enregistrer la moyenne de ${student.last_name} ${student.first_name}`}
                                 onClick={() => void saveAverage(student.student_id, student.grading_scale)}
                               >
                                 {savingStudentId === student.student_id ? 'Enregistrement…' : 'Enregistrer'}

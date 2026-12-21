@@ -472,7 +472,8 @@ def test_school_profile_api_isolates_profiles_between_tenants(application_contai
 
     read_response = api_client.get("/school-profile")
     assert read_response.status_code == 200
-    assert read_response.json() is None
+    assert read_response.json()["tenant_id"] == str(tenant_b_id)
+    assert read_response.json()["display_name"] != "École A"
 
     tenant_b_response = api_client.put(
         "/school-profile",

@@ -23,6 +23,7 @@ export default function TenantSelectionPage() {
     email?: string
     tenantSelectionToken?: string
     availableTenants?: TenantOption[]
+    from?: { pathname?: string }
   } | null
 
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -75,7 +76,7 @@ export default function TenantSelectionPage() {
           email: response.email || email,
           tenantId: selectedTenantId,
         })
-        navigate('/')
+        navigate(state?.from?.pathname ?? '/', { replace: true })
         return
       }
 
@@ -86,6 +87,8 @@ export default function TenantSelectionPage() {
             email: response.email || email,
             twoFactorToken: response.two_factor_token,
             tenantSelectionToken: null,
+            tenantId: selectedTenantId,
+            from: state?.from,
           },
           replace: true,
         })
@@ -99,6 +102,7 @@ export default function TenantSelectionPage() {
             email: response.email || email,
             tenantSelectionToken: response.tenant_selection_token,
             availableTenants: response.available_tenants,
+            from: state?.from,
           },
           replace: true,
         })
@@ -196,7 +200,10 @@ export default function TenantSelectionPage() {
               
               <button
                 type="button"
-                onClick={() => navigate('/login', { replace: true })}
+                onClick={() => navigate('/login', {
+                  replace: true,
+                  state: state?.from ? { from: state.from } : undefined,
+                })}
                 className="tenant-selection-page__cancel"
                 disabled={isSubmitting}
               >

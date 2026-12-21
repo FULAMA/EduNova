@@ -7,6 +7,7 @@ from src.academic.application.interfaces.report_card_renderer import ReportCardR
 
 from src.academic.application.use_cases.get_student_report_card import GetStudentReportCard
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
+from src.academic.application.use_cases.list_academic_periods import ListAcademicPeriods
 from src.academic.application.use_cases.list_student_report_cards import ListStudentReportCards
 from src.identity.application.dto.authenticated_user import AuthenticatedUser
 from src.identity.application.interfaces.parent_student_link_repository import (
@@ -26,6 +27,7 @@ from src.presentation.api.dependencies import (
     get_container,
     get_billing_service,
     get_list_student_attendance_use_case,
+    get_list_academic_periods_use_case,
     get_link_parent_student_use_case,
     get_list_parent_children_use_case,
     get_list_student_report_cards_use_case,
@@ -40,6 +42,7 @@ from src.presentation.api.dependencies.auth import (
 )
 from src.presentation.api.schemas.parent_portal import (
     LinkParentStudentRequest,
+    ParentAcademicPeriodResponse,
     ParentChildAttendanceResponse,
     ParentChildBillingResponse,
     ParentChildResponse,
@@ -190,6 +193,40 @@ def download_child_report_card_pdf(
 
 
 @router.get(
+    "/parent-portal/students/{student_id}/periods",
+    response_model=list[ParentAcademicPeriodResponse],
+    dependencies=_parent_only,
+)
+def list_child_academic_periods(
+    student_id: UUID,
+    tenant: TenantContext = Depends(get_tenant_context),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    link_repo: ParentStudentLinkRepository = Depends(get_parent_student_link_repository),
+    periods: ListAcademicPeriods = Depends(get_list_academic_periods_use_case),
+):
+    """Périodes de l'établissement pour le relevé de présence d'un enfant associé."""
+    if not link_repo.is_parent_of(tenant.tenant_id, current_user.id, student_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Acces refuse : cet eleve n est pas associe a votre compte parent.",
+        )
+    return [
+        {
+            "id": period.id,
+            "name": period.name,
+            "start_date": period.start_date,
+            "end_date": period.end_date,
+        }
+        for period in sorted(
+            periods.execute(tenant.tenant_id),
+            key=lambda item: item.start_date,
+            reverse=True,
+        )
+        if getattr(period.status, "value", period.status) != "DRAFT"
+    ]
+
+
+@router.get(
     "/parent-portal/students/{student_id}/attendance",
     response_model=list[ParentChildAttendanceResponse],
     dependencies=_parent_only,
@@ -239,7 +276,7 @@ def get_child_billing_summary(
             detail="Acces refuse : cet eleve n est pas associe a votre compte parent.",
         )
     try:
-        summary = billing.summary(tenant.tenant_id, student_id)
+        billing.summary(tenant.tenant_id, student_id)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     items = billing.list_finance_items(tenant.tenant_id, student_id=student_id)

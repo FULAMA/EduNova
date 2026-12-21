@@ -345,10 +345,10 @@ def test_promotion_rejects_an_assignment_from_another_tenant():
 
     response = client.post("/student-assignments/promote", json={
         "source_assignment_id": str(other_assignment_id),
-        "deliberation_id": str(uuid4()),
+        "annual_review_id": str(uuid4()),
         "target_year_id": str(uuid4()),
         "target_class_id": str(uuid4()),
     })
 
     assert response.status_code == 409
-    assert "introuvable" in response.json()["detail"]
+    assert response.json()["detail"] == "Affectation source introuvable."

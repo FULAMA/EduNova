@@ -49,8 +49,8 @@ def _seed_child(container, parent_id):
             (str(year_id), str(TEST_TENANT_ID), "2026-2027", "2026-09-01", "2027-07-31"),
         )
         connection.execute(
-            "INSERT INTO academic_periods (id, tenant_id, name, start_date, end_date, academic_year_id) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO academic_periods (id, tenant_id, name, start_date, end_date, academic_year_id, status) "
+            "VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE')",
             (str(period_id), str(TEST_TENANT_ID), "Trimestre 1",
              "2026-09-01", "2026-12-20", str(year_id)),
         )
@@ -94,6 +94,20 @@ def test_parent_reads_child_attendance():
     records = resp.json()
     assert len(records) == 2
     assert {r["status"] for r in records} == {"ABSENT", "PRESENT"}
+
+
+def test_parent_attendance_periods_are_scoped_to_linked_children():
+    container = ApplicationContainer(database_path=":memory:")
+    parent_client, _, parent = _client_for("PARENT", container)
+    student_id, period_id = _seed_child(container, parent.id)
+    other_parent_client, _, _ = _client_for("PARENT", container)
+
+    periods = parent_client.get(f"/parent-portal/students/{student_id}/periods")
+    assert periods.status_code == 200, periods.text
+    assert [period["id"] for period in periods.json()] == [str(period_id)]
+    assert other_parent_client.get(
+        f"/parent-portal/students/{student_id}/periods"
+    ).status_code == 403
 
 
 def test_unlinked_parent_is_rejected_for_attendance_and_fees():

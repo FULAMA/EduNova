@@ -81,3 +81,111 @@
   .teacher-portal__grade-state { grid-column: 1; }
   .teacher-portal__actions { display: grid; }
 }
+
+.teacher-portal__empty {
+  display: grid;
+  gap: 10px;
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid var(--color-border);
+  border-inline-start: 4px solid var(--color-accent);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.teacher-portal__empty h2,
+.teacher-portal__empty p {
+  margin: 0;
+}
+
+.teacher-portal__empty h2 {
+  color: var(--color-text);
+  font-size: 1.15rem;
+}
+
+.teacher-portal__empty p,
+.teacher-portal > p {
+  color: var(--color-text);
+  line-height: 1.6;
+}
+
+.teacher-portal__card p,
+.teacher-portal__gradebook p {
+  font-size: 0.9rem;
+}
+
+.teacher-portal button,
+.teacher-portal a,
+.teacher-portal select,
+.teacher-portal input {
+  touch-action: manipulation;
+}
+
+.teacher-portal button {
+  min-height: 44px;
+  line-height: 1.35;
+}
+
+.teacher-portal :is(button, a, input, select):focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.teacher-portal__grade-entry input {
+  min-height: 44px;
+}
+
+.teacher-portal__grade-entry button[aria-label] {
+  max-width: 100%;
+}
+
+.teacher-portal [role="alert"] {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--color-danger);
+  border-radius: 10px;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.teacher-portal [role="alert"] p {
+  margin: 0;
+}
+
+.teacher-portal [role="alert"] a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+@media (max-width: 42rem) {
+  .teacher-portal__grade-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+
+  .teacher-portal__grade-entry label {
+    grid-column: 1 / -1;
+  }
+
+  .teacher-portal__grade-entry input {
+    width: 100%;
+  }
+}
+
+@media (forced-colors: active) {
+  .teacher-portal__card,
+  .teacher-portal__empty,
+  .teacher-portal__roster,
+  .teacher-portal__gradebook,
+  .teacher-portal__grade-row {
+    border: 1px solid CanvasText;
+  }
+
+  .teacher-portal :is(button, a, input, select):focus-visible {
+    outline-color: Highlight;
+  }
+}

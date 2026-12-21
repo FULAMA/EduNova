@@ -73,6 +73,7 @@ describe('frontend routes', () => {
       'finance',
       'intelligence',
       'document-requests',
+      'announcements',
       'staff',
       'parent-portal',
       'student-portal',

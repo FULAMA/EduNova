@@ -23,6 +23,8 @@ export default function TwoFactorPage() {
     email?: string
     twoFactorToken?: string
     tenantSelectionToken?: string | null
+    tenantId?: string
+    from?: { pathname?: string }
   } | null
 
   const [code, setCode] = useState('')
@@ -66,11 +68,11 @@ export default function TwoFactorPage() {
         accessToken: response.access_token,
         refreshToken: response.refresh_token,
         email: email,
-        tenantId: '',
+        tenantId: state?.tenantId ?? '',
       })
 
-      // Redirection vers la page d'accueil
-      navigate('/')
+      // Retour vers l’espace demandé avant la connexion, si nécessaire.
+      navigate(state?.from?.pathname ?? '/', { replace: true })
 
     } catch (err) {
       const error = describeAuthError(err)

@@ -12,7 +12,10 @@ test.describe('EduNova UX smoke — authentification', () => {
       await expect(page.getByRole('heading', { name: 'Connexion' })).toBeVisible();
       await expect(page.getByLabel('Adresse e-mail')).toBeVisible();
       await expect(page.locator('input[autocomplete="current-password"]')).toBeVisible();
-      await expect(page.getByLabel(/Identifiant de l'établissement/)).toBeVisible();
+      const tenantDetails = page.locator('details.login-form__tenant');
+      await expect(tenantDetails).not.toHaveAttribute('open');
+      await tenantDetails.locator('summary').click();
+      await expect(page.getByRole('textbox', { name: /Identifiant de l.établissement/ })).toBeVisible();
 
       const dimensions = await page.evaluate(() => ({
         viewport: document.documentElement.clientWidth,

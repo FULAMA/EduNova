@@ -5,6 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../../../shared/api/client'
 import StudentPortalPage from './StudentPortalPage'
+
+vi.mock('../../../../features/communications/PublishedAnnouncements', () => ({ default: () => null }))
 import {
   getMyAcademicPeriods,
   getMyAcademicRecord,

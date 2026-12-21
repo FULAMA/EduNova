@@ -96,6 +96,7 @@ function LoginPage() {
           email: response.email || email.trim(),
           tenantSelectionToken: response.tenant_selection_token,
           availableTenants: response.available_tenants,
+          from: from ? { pathname: from } : undefined,
         },
         replace: true,
       })
@@ -109,6 +110,8 @@ function LoginPage() {
           email: response.email || email.trim(),
           twoFactorToken: response.two_factor_token,
           tenantSelectionToken: null,
+          tenantId: response.tenant_id ?? '',
+          from: from ? { pathname: from } : undefined,
         },
         replace: true,
       })
@@ -215,6 +218,17 @@ function LoginPage() {
             Espace <strong>{registered.tenantName}</strong> créé. Saisissez votre mot de passe pour vous connecter.
           </p>
         )}
+
+        <aside className="login-portal-access" aria-label="Accès au portail professeur">
+          <div>
+            <strong>Vous enseignez dans cet établissement ?</strong>
+            <p>Connectez-vous avec vos identifiants habituels pour ouvrir votre espace professeur.</p>
+          </div>
+          <Link to="/app/teacher-portal" className="login-portal-access__link">
+            Accéder au portail professeur
+            <span aria-hidden="true">→</span>
+          </Link>
+        </aside>
 
         <form className="login-form" onSubmit={handleLoginSubmit}>
           <label className="login-form__label">

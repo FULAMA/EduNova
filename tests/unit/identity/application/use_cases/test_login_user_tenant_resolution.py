@@ -172,6 +172,58 @@ def test_login_mono_tenant_with_explicit_tenant_id(tmp_path):
     assert resp.access_token is not None
 
 
+def test_login_with_establishment_identifier_resolves_and_authorizes_tenant(tmp_path):
+    _, tenant_repo, user_repo, membership_repo, _, hasher, _, login_uc, _ = (
+        setup_auth_environment(tmp_path)
+    )
+
+    tenant = Tenant(id=uuid4(), name="École Boboto", slug="ecole-boboto", active=True)
+    tenant_repo.save(tenant)
+    user = User(
+        id=uuid4(),
+        email="admin@boboto.cd",
+        password_hash=hasher.hash("Secret123!"),
+        role="ADMIN",
+        is_active=True,
+    )
+    user_repo.save(user)
+    membership_repo.save(Membership(
+        id=uuid4(), user_id=user.id, tenant_id=tenant.id, role="ADMIN", active=True
+    ))
+
+    response = login_uc.execute(LoginUserRequest(
+        email=user.email,
+        password="Secret123!",
+        tenant_identifier=" ECOLE-BOBOTO ",
+    ))
+
+    assert response.authenticated is True
+    assert response.access_token is not None
+
+
+def test_login_with_another_establishment_identifier_is_denied(tmp_path):
+    _, tenant_repo, user_repo, membership_repo, _, hasher, _, login_uc, _ = (
+        setup_auth_environment(tmp_path)
+    )
+    tenant = Tenant(id=uuid4(), name="École A", slug="ecole-a", active=True)
+    other = Tenant(id=uuid4(), name="École B", slug="ecole-b", active=True)
+    tenant_repo.save(tenant)
+    tenant_repo.save(other)
+    user = User(
+        id=uuid4(), email="admin@ecole-a.cd", password_hash=hasher.hash("Secret123!"),
+        role="ADMIN", is_active=True,
+    )
+    user_repo.save(user)
+    membership_repo.save(Membership(
+        id=uuid4(), user_id=user.id, tenant_id=tenant.id, role="ADMIN", active=True
+    ))
+
+    with pytest.raises(ValueError, match="Acces tenant refuse"):
+        login_uc.execute(LoginUserRequest(
+            email=user.email, password="Secret123!", tenant_identifier="ecole-b"
+        ))
+
+
 # 3. Login multi-tenant sans tenant_id
 def test_login_multi_tenant_without_tenant_id(tmp_path):
     _, tenant_repo, user_repo, membership_repo, _, hasher, _, login_uc, _ = (

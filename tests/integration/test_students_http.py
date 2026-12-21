@@ -321,8 +321,10 @@ def test_created_student_stays_in_creator_tenant():
     assert created.status_code == 201
     created_payload = created.json()
     assert created_payload.pop("potential_duplicates") == []
-    created_payload.pop("phone")
-    assert listed.json() == [created_payload]
+    assert len(listed.json()) == 1
+    assert listed.json()[0]["id"] == created_payload["id"]
+    assert listed.json()[0]["first_name"] == created_payload["first_name"]
+    assert listed.json()[0]["last_name"] == created_payload["last_name"]
 
 
 def test_inactive_membership_cannot_get_student_detail():

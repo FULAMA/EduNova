@@ -318,4 +318,35 @@ def test_invalid_tenant_id_in_jwt_is_rejected():
     assert response.json()["detail"] == "Tenant JWT invalide."
 
 
+def test_admin_role_claim_cannot_override_student_tenant_membership():
+    client, container = create_test_client()
+    user = create_user(container, "STUDENT")
+    token = create_token(user.id, "ADMIN")
+
+    response = client.get(
+        "/students",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+
+
+def test_database_admin_membership_is_authoritative_over_stale_student_token_claim():
+    client, container = create_test_client()
+    user = create_user(container, "STUDENT")
+    with container._database.connect() as connection:
+        connection.execute(
+            "UPDATE memberships SET role='ADMIN' WHERE tenant_id=? AND user_id=?",
+            (str(TEST_TENANT_ID), str(user.id)),
+        )
+    token = create_token(user.id, "STUDENT")
+
+    response = client.get(
+        "/students",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200, response.text
+
+
 
