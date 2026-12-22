@@ -50,7 +50,7 @@ Le suivi ferme trois lacunes visibles dans l’audit fonctionnel précédent : l
 | Haute | Les informations de santé et de famille des élèves sont sensibles. La conservation, l’export et la suppression n’ont pas été validés par l’école. | Définir les personnes habilitées, la durée, le motif, la suppression et les règles d’export avant d’activer ces champs en production. |
 | Moyenne | La migration depuis un ancien logiciel ne sait pas encore faire correspondre des colonnes inconnues aux champs personnalisés. L’import standard reste centré sur les élèves. | Compléter la passerelle guidée pour responsables, classes, inscriptions et soldes avec aperçu, rapprochement et reprise idempotente. |
 | Moyenne | Les annonces publiées sont visibles dans les portails; aucune preuve d’envoi SMS/e-mail ou de suivi de lecture n’est ajoutée. | Si l’école le demande, intégrer un fournisseur de notification et journaliser livraison/échec séparément de la publication. |
-| Moyenne | Les E2E qui créent un tenant ou modifient des comptes sont désactivés pour éviter d’écrire dans une base persistante. | Les exécuter en CI sur une base jetable dédiée, avec réinitialisation garantie. |
+| Moyenne | La suite navigateur couvre le parcours d’administration principal, mais pas encore chaque scénario enseignant, parent et élève. | Ajouter des parcours par rôle sur une base jetable avant une recette client; les contrats HTTP par rôle sont déjà testés. |
 
 ## Vérifications locales
 
@@ -59,13 +59,24 @@ Le suivi ferme trois lacunes visibles dans l’audit fonctionnel précédent : l
 | Tests frontend Vitest | 350 réussis, 75 fichiers |
 | Build et vérification TypeScript | Réussis |
 | Lint frontend | Code de sortie 0; avertissements React non bloquants sur quelques effets de chargement et l’actualisation rapide |
-| E2E navigateur | 8 réussis, 3 ignorés (parcours avec mutations de compte) |
+| E2E navigateur avec mutations activées | 12/12 réussis : inscription/connexion, affichage mobile et parcours élève → champs familiaux → frais → deux versements jusqu’à « En ordre » |
 | Tests backend ciblés après corrections | 13 réussis sur contrats, isolation tenant, paie et portail parent; un second contrôle sécurité ciblé : 6 réussis |
 | Suite backend complète | 1 971 réussis, 0 échec; 2 avertissements de dépréciation FastAPI/Starlette |
 | PostgreSQL réel isolé | 9/9 parcours réussis : inscription, année scolaire, isolation tenant, frais et PDF, paie et paiements partiels, droits Caissier/Comptable, présences parent et ciblage des annonces |
 | PostgreSQL, migration historique, charge et reprise | Migration d’une ancienne version, charge et sauvegarde/restauration non exécutées |
 
-Les neuf scénarios PostgreSQL ont chacun utilisé une base temporaire fraîche, supprimée après le scénario; aucune base de test temporaire ne reste sur le serveur. Les tests HTTP SQLite utilisent une base locale en mémoire. Les E2E utilisent un serveur API local en mémoire; la vérification santé a répondu HTTP 200. Aucun tenant de production ni aucune donnée client n’ont été modifiés.
+Les neuf scénarios PostgreSQL ciblés et les scénarios navigateur mutateurs ont utilisé des bases temporaires fraîches, supprimées ensuite; aucune base de test temporaire ne reste sur le serveur. Les tests HTTP SQLite utilisent une base locale en mémoire. Aucun tenant de production ni aucune donnée client n’ont été modifiés.
+
+### Couverture métier
+
+- **Identité et tenants :** inscription d’établissement, connexion, sélection de tenant, sessions, rôles, autorisations et séparation des données.
+- **Scolarité :** années et périodes, classes et structures, inscriptions/transferts, évaluations, délibérations, bulletins, présences, risque scolaire et horaires.
+- **Élèves et responsables :** création, modification, matricule, import, informations personnelles/familiales, liens parent-enfant, portails, demandes et documents officiels.
+- **Finances et RH :** frais, affectation à une classe, versements partiels/complets, reçus PDF, annulation/idempotence, rapports, paie nette saisie par période et droits Caissier/Comptable.
+- **Vie de l’établissement :** annonces, secrétariat, support, modules personnalisés, tableau de bord et contrôle de plateforme.
+- **Intelligence artificielle et services externes :** contrats API et replis testés localement; les fournisseurs IA, SMS, e-mail et paiement n’ont pas été appelés en direct.
+
+Le navigateur vérifie le parcours d’administration principal. Les scénarios des autres rôles sont vérifiés au niveau HTTP/intégration; une recette navigateur distincte pour chaque rôle reste utile avant une mise en service générale.
 
 ## Parcours quotidien le plus simple retenu
 

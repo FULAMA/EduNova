@@ -77,9 +77,9 @@ test.describe('EduNova Authentication E2E Tests', () => {
     expect(response.status()).toBe(201);
 
     const payload = await response.json() as { tenant_slug: string };
-    const success = page.getByRole('alert');
+    const success = page.getByRole('status');
     await expect(success).toContainText('Inscription réussie');
-    await expect(success).toContainText(payload.tenant_slug);
+    await expect(page.getByRole('code')).toHaveText(payload.tenant_slug);
     expect(payload.tenant_slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
   });
 
