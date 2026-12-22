@@ -170,6 +170,7 @@ def test_academic_record_returns_real_subject_and_period_labels():
     }).status_code == 201
     assert client.post(f"/academic-records/{student_id}/{period_id}/subjects", json={
         "subject_id": subject["id"], "average": 15,
+        "reason": "Saisie exceptionnelle de test", "provenance": "Relevé vérifié",
     }).status_code == 201
 
     record = client.get(f"/academic-records/{student_id}/{period_id}").json()

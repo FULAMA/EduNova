@@ -95,11 +95,17 @@ def test_report_card_is_published_only_after_validated_deliberation_and_is_stude
     assert prepared.status_code == 201
     report_card_id = prepared.json()["id"]
     assert prepared.json()["status"] == "DRAFT"
+    administrative_cards = admin_client.get(f"/report-cards/admin/students/{student_id}")
+    assert administrative_cards.status_code == 200
+    assert administrative_cards.json()[0]["id"] == report_card_id
+    assert administrative_cards.json()[0]["status"] == "DRAFT"
+    assert student_client.get(f"/report-cards/admin/students/{student_id}").status_code == 403
     assert student_client.get("/report-cards").json() == []
 
     published = admin_client.post(f"/report-cards/{report_card_id}/publish")
     assert published.status_code == 200
     assert published.json()["status"] == "ISSUED"
+    assert admin_client.get(f"/report-cards/admin/students/{student_id}").json()[0]["status"] == "ISSUED"
     cards = student_client.get("/report-cards")
     assert cards.status_code == 200
     assert cards.json()[0]["id"] == report_card_id

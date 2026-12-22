@@ -13,3 +13,5 @@ class AddSubjectResultRequest:
     coefficient: float | None = None
     actor_id: UUID | None = None
     teacher_user_id: UUID | None = None
+    reason: str | None = None
+    provenance: str | None = None

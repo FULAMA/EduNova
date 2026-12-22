@@ -30,6 +30,7 @@ describe('canAccess', () => {
     expect(canAccess('DIRECTION', 'enrollments')).toBe(true)
     expect(canAccess('DIRECTION', 'attendance')).toBe(true)
     expect(canAccess('DIRECTION', 'academic-catalogues')).toBe(false)
+    expect(canAccess('DIRECTION', 'academic-results')).toBe(true)
   })
 
   it('reserves class subject assignment to ADMIN only', () => {

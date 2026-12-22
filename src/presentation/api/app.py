@@ -139,6 +139,7 @@ from src.presentation.api.dependencies import (
     get_list_student_report_cards_use_case,
     get_student_report_card_use_case,
     get_correct_report_card_use_case,
+    get_report_card_repository,
     get_school_profile_use_case,
     update_school_profile_use_case,
     get_lifecycle_audit_repository,
@@ -318,6 +319,7 @@ def create_app(
     app.dependency_overrides[get_list_student_report_cards_use_case] = container.list_student_report_cards
     app.dependency_overrides[get_student_report_card_use_case] = container.get_student_report_card
     app.dependency_overrides[get_correct_report_card_use_case] = container.correct_report_card
+    app.dependency_overrides[get_report_card_repository] = container._report_card_repository
 
     app.add_middleware(
         CORSMiddleware,

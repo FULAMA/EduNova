@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '../../../../shared/api/client'
-import { addStudentSubjectResult, createStudentAcademicRecord, getStudent, getStudentAcademicHistory, getStudentAcademicRecord, prepareStudentDeliberation, listEligibleStudentPeriods, listEligibleStudentSubjects, listStudents, updateStudent, validateStudentAcademicRecord, validateStudentDeliberation } from '../../services/student.service'
+import { addStudentSubjectResult, createStudentAcademicRecord, getStudent, getStudentAcademicHistory, getStudentAcademicRecord, prepareStudentDeliberation, listAdministrativeReportCards, listEligibleStudentPeriods, listEligibleStudentSubjects, listStudents, updateStudent, validateStudentAcademicRecord, validateStudentDeliberation } from '../../services/student.service'
 import StudentsPage from '../StudentsPage/StudentsPage'
 import StudentDetailPage from './StudentDetailPage'
 import { personalDetailsDraft } from '../../types/student-personal-details'
@@ -13,13 +13,14 @@ import type { AuthenticatedUser } from '../../../auth/services/auth.service'
 import { CurrentUserContext } from '../../../auth/components/current-user.context'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-vi.mock('../../services/student.service', () => ({ addStudentSubjectResult: vi.fn(), correctStudentAcademicRecord: vi.fn(), createStudentAcademicRecord: vi.fn(), getStudent: vi.fn(), getStudentAcademicHistory: vi.fn(), getStudentAcademicRecord: vi.fn(), prepareStudentDeliberation: vi.fn(), listEligibleStudentPeriods: vi.fn(), listEligibleStudentSubjects: vi.fn(), listStudents: vi.fn(), updateStudent: vi.fn(), validateStudentAcademicRecord: vi.fn(), validateStudentDeliberation: vi.fn() }))
+vi.mock('../../services/student.service', () => ({ addStudentSubjectResult: vi.fn(), correctStudentAcademicRecord: vi.fn(), createStudentAcademicRecord: vi.fn(), getStudent: vi.fn(), getStudentAcademicHistory: vi.fn(), getStudentAcademicRecord: vi.fn(), prepareStudentDeliberation: vi.fn(), listAdministrativeReportCards: vi.fn(), prepareAdministrativeReportCard: vi.fn(), publishAdministrativeReportCard: vi.fn(), correctAdministrativeReportCard: vi.fn(), listEligibleStudentPeriods: vi.fn(), listEligibleStudentSubjects: vi.fn(), listStudents: vi.fn(), updateStudent: vi.fn(), validateStudentAcademicRecord: vi.fn(), validateStudentDeliberation: vi.fn() }))
 const mockGetStudent = vi.mocked(getStudent)
 const mockUpdateStudent = vi.mocked(updateStudent)
 const mockListStudents = vi.mocked(listStudents)
 const mockListPeriods = vi.mocked(listEligibleStudentPeriods)
 const mockGetRecord = vi.mocked(getStudentAcademicRecord)
 const mockPrepareDeliberation = vi.mocked(prepareStudentDeliberation)
+const mockReportCards = vi.mocked(listAdministrativeReportCards)
 const mockGetHistory = vi.mocked(getStudentAcademicHistory)
 const mockListSubjects = vi.mocked(listEligibleStudentSubjects)
 const mockCreateRecord = vi.mocked(createStudentAcademicRecord)
@@ -60,6 +61,7 @@ describe('Student detail route', () => {
     mockAddResult.mockResolvedValue({})
     mockPrepareDeliberation.mockResolvedValue({ student_id: 'student-1', academic_period_id: 'period-1', record_version: 1, average: 12, failed_subjects: 0, decision: 'ADMITTED', scope: 'PERIOD' })
     mockGetHistory.mockResolvedValue([])
+    mockReportCards.mockResolvedValue([])
   })
 
   afterEach(() => {
@@ -159,18 +161,25 @@ describe('Student detail route', () => {
     await act(async () => { createForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await Promise.resolve(); await Promise.resolve() })
     await settle()
     expect(mockCreateRecord).toHaveBeenCalledWith('student-1', 'period-1', 24)
-    expect(page.textContent).toContain('Saisir un résultat')
+    expect(page.textContent).toContain('Enregistrer le résultat exceptionnel')
     expect(page.textContent).toContain('coefficient 3')
 
     const average = page.querySelector('#result-average') as HTMLInputElement
+    const provenance = page.querySelector('#result-provenance') as HTMLInputElement
+    const reason = page.querySelector('#result-reason') as HTMLTextAreaElement
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setter?.call(average, '15'); average.dispatchEvent(new Event('input', { bubbles: true }))
+      setter?.call(provenance, 'Dossier scolaire papier'); provenance.dispatchEvent(new Event('input', { bubbles: true }))
+      const textareaSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+      textareaSetter?.call(reason, 'Reprise historique validée'); reason.dispatchEvent(new Event('input', { bubbles: true }))
     })
     const resultForm = average.closest('form')!
     await act(async () => { resultForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); await Promise.resolve(); await Promise.resolve() })
     await settle()
-    expect(mockAddResult).toHaveBeenCalledWith('student-1', 'period-1', 'subject-1', 15)
+    expect(mockAddResult).toHaveBeenCalledWith('student-1', 'period-1', 'subject-1', 15, {
+      reason: 'Reprise historique validée', provenance: 'Dossier scolaire papier',
+    })
     expect(page.textContent).toContain('Mathématiques')
     expect(page.textContent).toContain('15 / 20')
   })

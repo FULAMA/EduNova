@@ -116,12 +116,17 @@ class AddSubjectResult:
             average=subject_result.average,
             coefficient=subject_result.coefficient,
             record_version=updated_record.version,
+            actor_id=request.actor_id,
         )
         self._repository.save(
             updated_record,
             expected_version=record.version,
-            operation="SUBJECT_RESULT_ADDED",
+            operation="MANUAL_SUBJECT_RESULT_ADDED",
             actor_id=request.actor_id,
+            reason=(
+                f"Provenance: {request.provenance.strip()} | Motif: {request.reason.strip()}"
+                if request.provenance and request.reason else None
+            ),
             events=(event,),
         )
 

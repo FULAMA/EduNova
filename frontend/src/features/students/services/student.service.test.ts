@@ -225,11 +225,16 @@ describe('student service', () => {
     await expect(listEligibleStudentPeriods('student-1')).resolves.toMatchObject([{ id: 'period-1', has_record: false }])
     await expect(listEligibleStudentSubjects('student-1', 'period-1')).resolves.toEqual([{ id: 'subject-1', name: 'Maths', coefficient: 3 }])
     await createStudentAcademicRecord('student-1', 'period-1', 24)
-    await addStudentSubjectResult('student-1', 'period-1', 'subject-1', 15)
+    await addStudentSubjectResult('student-1', 'period-1', 'subject-1', 15, {
+      reason: 'Reprise historique validée', provenance: 'Dossier scolaire papier',
+    })
 
     expect(fetchMock.mock.calls[0][0]).toContain('/available-periods')
     expect(fetchMock.mock.calls[1][0]).toContain('/periods/period-1/subjects')
     expect(JSON.parse(String(fetchMock.mock.calls[2][1]?.body))).toEqual({ student_id: 'student-1', academic_period_id: 'period-1', total_credits: 24 })
-    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({ subject_id: 'subject-1', average: 15 })
+    expect(JSON.parse(String(fetchMock.mock.calls[3][1]?.body))).toEqual({
+      subject_id: 'subject-1', average: 15,
+      reason: 'Reprise historique validée', provenance: 'Dossier scolaire papier',
+    })
   })
 })

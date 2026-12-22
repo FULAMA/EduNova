@@ -666,6 +666,8 @@ describe('EnrollmentsPage', () => {
       academic_option_id: null, status: 'ACTIVE',
     }
     mockListYears.mockResolvedValue([sourceYear, ...defaultYears])
+    mockListOptions.mockResolvedValue([{ id: 'option-1', name: 'Sciences', code: 'SCI', active: true }])
+    mockListClassOptions.mockResolvedValue([{ id: 'class-option-1', academic_class_id: 'c1', academic_option_id: 'option-1', active: true }])
     mockListAssignments.mockResolvedValue([activeAssignment])
     mockGetAnnualReview.mockResolvedValue({
       year_closed: true, calendars: [{ id: 'calendar-1', name: 'Année scolaire' }],
@@ -681,6 +683,16 @@ describe('EnrollmentsPage', () => {
     const button = Array.from(host.querySelectorAll('button'))
       .find((item) => item.textContent?.includes('Confirmer le passage')) as HTMLButtonElement
     expect(button).not.toBeNull()
+    expect(button.disabled).toBe(true)
+    const optionSelect = Array.from(host.querySelectorAll('label'))
+      .find((label) => label.textContent?.includes('Option scolaire'))
+      ?.querySelector('select') as HTMLSelectElement
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+      setter?.call(optionSelect, 'option-1')
+      optionSelect.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(button.disabled).toBe(false)
     await act(async () => {
       button.click()
       await Promise.resolve()
@@ -689,6 +701,7 @@ describe('EnrollmentsPage', () => {
     expect(mockPromoteStudent).toHaveBeenCalledWith({
       source_assignment_id: 'source-1', annual_review_id: 'review-1',
       target_year_id: 'y1', target_class_id: 'c1',
+      target_option_id: 'option-1',
     })
     expect(host.textContent).toContain('Passage de classe enregistré')
   })

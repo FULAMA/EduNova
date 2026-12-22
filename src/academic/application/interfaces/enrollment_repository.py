@@ -125,6 +125,26 @@ class EnrollmentRepository(ABC):
             "Le dépôt doit garantir l’atomicité de l’admission et de l’affectation."
         )
 
+    def promote_with_assignment_atomically(
+        self,
+        source_enrollment: Enrollment,
+        source_assignment: StudentAssignment,
+        target_enrollment: Enrollment,
+        target_assignment: StudentAssignment,
+        annual_review_id: UUID,
+        actor_id: UUID,
+        occurred_at,
+    ) -> tuple[Enrollment, StudentAssignment]:
+        """Create an annual enrollment and its class assignment as one operation.
+
+        A repeated command may return the existing pair only when the stored
+        promotion audit proves that both objects came from the same review and
+        match the requested destination.
+        """
+        raise NotImplementedError(
+            "Le dépôt doit garantir l’atomicité de la promotion annuelle."
+        )
+
     def transfer_atomically(
         self,
         closed_previous: Enrollment,

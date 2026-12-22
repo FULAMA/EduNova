@@ -661,7 +661,7 @@ class SQLiteStudentAcademicRecordRepository(
                     student_id=UUID(student_id), academic_period_id=academic_period_id,
                     subject_id=subject_id, average=average, coefficient=coefficient,
                     source_assessment_ids=tuple(UUID(item) for item in sorted(set(source_ids))),
-                    record_version=updated_record.version,
+                    record_version=updated_record.version, actor_id=actor_id,
                 )
                 SQLiteOutboxRepository.enqueue(connection, event)
                 consolidated += 1

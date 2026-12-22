@@ -151,10 +151,13 @@ export function createStudentAcademicRecord(studentId: string, periodId: string,
   })
 }
 
-export function addStudentSubjectResult(studentId: string, periodId: string, subjectId: string, average: number) {
+export function addStudentSubjectResult(
+  studentId: string, periodId: string, subjectId: string, average: number,
+  audit: { reason: string; provenance: string },
+) {
   return apiRequest(`/academic-records/${encodeURIComponent(studentId)}/${encodeURIComponent(periodId)}/subjects`, {
     method: 'POST', authenticated: true,
-    body: JSON.stringify({ subject_id: subjectId, average }),
+    body: JSON.stringify({ subject_id: subjectId, average, ...audit }),
   })
 }
 
@@ -194,6 +197,43 @@ export function validateStudentDeliberation(
       body: JSON.stringify({ expected_version: expectedVersion }),
     },
   )
+}
+
+export type AdministrativeReportCard = {
+  id: string
+  student_id: string
+  academic_period_id: string
+  deliberation_id: string
+  deliberation_version: number
+  record_version: number
+  report_version: number
+  status: 'DRAFT' | 'ISSUED' | 'SUPERSEDED'
+  snapshot_hash: string
+  issued_at: string | null
+}
+
+export function listAdministrativeReportCards(studentId: string): Promise<AdministrativeReportCard[]> {
+  return apiRequest(`/report-cards/admin/students/${encodeURIComponent(studentId)}`, { authenticated: true })
+}
+
+export function prepareAdministrativeReportCard(studentId: string, periodId: string, deliberationId: string) {
+  return apiRequest<AdministrativeReportCard>(`/report-cards/${encodeURIComponent(studentId)}/${encodeURIComponent(periodId)}/prepare`, {
+    method: 'POST', authenticated: true,
+    body: JSON.stringify({ deliberation_id: deliberationId }),
+  })
+}
+
+export function publishAdministrativeReportCard(reportCardId: string) {
+  return apiRequest<AdministrativeReportCard>(`/report-cards/${encodeURIComponent(reportCardId)}/publish`, {
+    method: 'POST', authenticated: true,
+  })
+}
+
+export function correctAdministrativeReportCard(reportCardId: string, deliberationId: string) {
+  return apiRequest<AdministrativeReportCard>(`/report-cards/${encodeURIComponent(reportCardId)}/correct`, {
+    method: 'POST', authenticated: true,
+    body: JSON.stringify({ deliberation_id: deliberationId }),
+  })
 }
 
 export function getStudentAcademicHistory(studentId: string, academicPeriodId: AcademicPeriodId): Promise<AcademicRecordHistory[]> {

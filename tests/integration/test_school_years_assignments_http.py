@@ -7,6 +7,7 @@ from src.academic.domain.entities.academic_calendar import AcademicCalendar
 from src.academic.domain.entities.academic_class import AcademicClass
 from src.academic.domain.entities.academic_period import AcademicPeriod, AcademicPeriodStatus
 from src.academic.domain.entities.academic_year import AcademicYear, AcademicYearStatus
+from src.academic.domain.entities.enrollment import Enrollment
 from src.academic.domain.entities.student_academic_record import (
     AcademicRecordStatus,
     StudentAcademicRecord,
@@ -271,6 +272,10 @@ def test_promotion_uses_real_route_repositories_and_is_idempotent():
         None, StudentAssignmentStatus.ACTIVE, user.id, now, now,
     )
     assignment_repo.save_active(source_assignment)
+    container._enrollment_repository().save(Enrollment(
+        uuid4(), TEST_TENANT_ID, student_id, source_year_id, source_class_id,
+        date(2025, 9, 1),
+    ))
 
     container._academic_calendar_repository().save(
         AcademicCalendar(calendar_id, TEST_TENANT_ID, "Année scolaire")

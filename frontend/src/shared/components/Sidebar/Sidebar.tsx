@@ -27,6 +27,7 @@ const navigationItems: NavigationItem[] = [
   { label: 'Tableau de bord', group: 'Accueil', to: '/app', module: 'dashboard', iconPath: 'M3 3h8v8H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 14h8v7H3z' },
   { label: 'Élèves', group: 'Scolarité', to: '/app/students', module: 'students', iconPath: 'M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M20 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75' },
   { label: 'Classes', group: 'Scolarité', to: '/app/classes', module: 'classes', iconPath: 'M3 21h18 M5 21V7l7-4 7 4v14 M9 21v-8h6v8 M9 9h.01 M15 9h.01' },
+  { label: 'Notes et évaluations', group: 'Scolarité', to: '/app/academic-results', module: 'academic-results', iconPath: 'M4 4h16v16H4z M8 9h8 M8 13h5 M8 17h8' },
   { label: 'Inscriptions', group: 'Scolarité', to: '/app/enrollments', module: 'enrollments', iconPath: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8' },
   { label: 'Présences', group: 'Vie scolaire', to: '/app/attendance', module: 'attendance', iconPath: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' },
   { label: 'Finances', group: 'Finances', to: '/app/finance', module: 'finance', iconPath: 'M3 6h18v14H3z M3 10h18 M7 15h4 M3 6l2-3h14l2 3' },

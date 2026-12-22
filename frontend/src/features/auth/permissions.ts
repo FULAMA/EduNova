@@ -6,6 +6,7 @@ export type AppModule =
   | 'attendance'
   | 'finance'
   | 'academic-catalogues'
+  | 'academic-results'
   | 'school-branding'
   | 'parent-portal'
   | 'student-portal'
@@ -36,6 +37,7 @@ const MODULE_ROLES: Record<AppModule, readonly string[]> = {
   enrollments: ['ADMIN', 'DIRECTION'],
   attendance: ['ADMIN', 'DIRECTION'],
   'academic-catalogues': ['ADMIN'],
+  'academic-results': ['ADMIN', 'DIRECTION'],
   'school-branding': ['ADMIN', 'DIRECTION'],
   'parent-portal': ['PARENT'],
   'student-portal': ['STUDENT'],

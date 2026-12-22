@@ -121,6 +121,10 @@ export const routes: RouteObject[] = [
         lazy: lazyGuardedPage('academic-catalogues', () => import('../../features/academic-catalogues/AcademicCataloguesPage')),
       },
       {
+        path: 'academic-results',
+        lazy: lazyGuardedPage('academic-results', () => import('../../features/teachers/AssessmentReviewPage')),
+      },
+      {
         path: 'classes',
         lazy: lazyGuardedPage('classes', () => import('../../features/classes/ClassesPage')),
       },

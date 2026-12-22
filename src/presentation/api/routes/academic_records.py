@@ -98,7 +98,7 @@ router = APIRouter(
 @router.get(
     "/students/{student_id}/periods",
     response_model=list[dict[str, UUID | str | None]],
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def list_student_academic_periods(
     student_id: UUID,
@@ -110,7 +110,7 @@ def list_student_academic_periods(
     return use_case.execute_detailed(student_id, tenant_context.tenant_id)
 
 
-@router.get("/students/{student_id}/available-periods", response_model=list[EligibleAcademicPeriodResponse], dependencies=[Depends(require_role("ADMIN"))])
+@router.get("/students/{student_id}/available-periods", response_model=list[EligibleAcademicPeriodResponse], dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def list_eligible_student_periods(
     student_id: UUID,
     use_case: ListEligibleStudentPeriods = Depends(get_list_eligible_student_periods_use_case),
@@ -119,7 +119,7 @@ def list_eligible_student_periods(
     return use_case.execute(student_id, tenant_context.tenant_id)
 
 
-@router.get("/students/{student_id}/periods/{academic_period_id}/subjects", response_model=list[EligibleSubjectResponse], dependencies=[Depends(require_role("ADMIN"))])
+@router.get("/students/{student_id}/periods/{academic_period_id}/subjects", response_model=list[EligibleSubjectResponse], dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])
 def list_eligible_student_subjects(
     student_id: UUID,
     academic_period_id: UUID,
@@ -136,7 +136,7 @@ def list_eligible_student_subjects(
     "/{student_id}/{academic_period_id}",
     response_model=AcademicRecordResponse,
     response_model_exclude_none=True,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def get_academic_record(
     student_id: UUID,
@@ -381,7 +381,7 @@ def _mutation_error(exc: Exception) -> HTTPException:
 @router.post(
     "/{student_id}/{academic_period_id}/validate",
     response_model=AcademicRecordResponse,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def validate_academic_record(
     student_id: UUID,
@@ -406,7 +406,7 @@ def validate_academic_record(
 @router.post(
     "/{student_id}/{academic_period_id}/correct",
     response_model=AcademicRecordResponse,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def correct_academic_record(
     student_id: UUID,
@@ -437,7 +437,7 @@ def correct_academic_record(
 @router.get(
     "/{student_id}/{academic_period_id}/history",
     response_model=list[AcademicRecordHistoryResponse],
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def list_academic_record_history(
     student_id: UUID,
@@ -470,7 +470,7 @@ def list_academic_record_history(
     "/{student_id}/{academic_period_id}/subjects",
     response_model=AddSubjectResultResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_role("ADMIN", "PROF", "TEACHER"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def add_subject_result(
     student_id: UUID,
@@ -481,11 +481,11 @@ def add_subject_result(
     ),
     tenant_context: TenantContext = Depends(get_tenant_context),
     current_user: AuthenticatedUser = Depends(get_current_user),
-    actor_role: str = Depends(get_active_membership_role),
 ) -> AddSubjectResultResponse:
 
-    normalized_role = actor_role.strip().upper()
-    teacher_user_id = current_user.id if normalized_role in {"PROF", "TEACHER"} else None
+    if not data.reason.strip() or not data.provenance.strip():
+        raise HTTPException(status_code=422, detail="Le motif et la provenance de la saisie manuelle sont obligatoires.")
+
     request = AddSubjectResultRequest(
         tenant_id=tenant_context.tenant_id,
         student_id=student_id,
@@ -493,7 +493,8 @@ def add_subject_result(
         subject_id=data.subject_id,
         average=data.average,
         actor_id=current_user.id,
-        teacher_user_id=teacher_user_id,
+        reason=data.reason.strip(),
+        provenance=data.provenance.strip(),
     )
 
     try:
@@ -519,7 +520,7 @@ def add_subject_result(
     "",
     response_model=CreateAcademicRecordResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_role("ADMIN"))],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
 )
 def create_academic_record(
     data: CreateAcademicRecordRequestSchema,

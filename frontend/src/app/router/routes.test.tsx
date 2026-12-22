@@ -67,6 +67,7 @@ describe('frontend routes', () => {
       'students',
       'students/:studentId',
       'academic-catalogues',
+      'academic-results',
       'classes',
       'enrollments',
       'attendance',

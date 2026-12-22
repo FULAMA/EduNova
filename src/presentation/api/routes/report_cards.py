@@ -15,10 +15,12 @@ from src.presentation.api.dependencies import (
     get_prepare_report_card_use_case,
     get_publish_report_card_use_case,
     get_student_portal_profile_use_case,
+    get_report_card_repository,
 )
 from src.presentation.api.dependencies.auth import get_active_membership_role, get_current_user, get_tenant_context, require_role
 from src.presentation.api.schemas.report_card import PrepareReportCardRequest, ReportCardResponse
 from src.academic.application.interfaces.report_card_renderer import ReportCardRenderer
+from src.academic.application.interfaces.report_card_repository import ReportCardRepository
 from src.shared.application.context.tenant_context import TenantContext
 
 
@@ -105,6 +107,19 @@ def correct_report_card(
         ))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get(
+    "/admin/students/{student_id}",
+    response_model=list[ReportCardResponse],
+    dependencies=[Depends(require_role("ADMIN", "DIRECTION"))],
+)
+def list_student_report_cards_for_administration(
+    student_id: UUID,
+    repository: ReportCardRepository = Depends(get_report_card_repository),
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> list[ReportCardResponse]:
+    return [_response(item) for item in repository.list_for_student(tenant.tenant_id, student_id)]
 
 
 @router.get("/{report_card_id}", response_model=ReportCardResponse, dependencies=[Depends(require_role("STUDENT"))])

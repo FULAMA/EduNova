@@ -273,6 +273,8 @@ def test_add_subject_result_returns_created_result(application_container, api_cl
             json={
                 "subject_id": str(subject_id),
                 "average": 16,
+                "reason": "Saisie exceptionnelle de test",
+                "provenance": "Relevé vérifié",
             },
         )
 
@@ -306,6 +308,8 @@ def test_add_subject_result_returns_404_when_record_does_not_exist(application_c
             json={
                 "subject_id": str(uuid4()),
                 "average": 15,
+                "reason": "Reprise historique validée",
+                "provenance": "Dossier scolaire papier",
             },
         )
 
@@ -348,6 +352,8 @@ def test_add_subject_result_rejects_invalid_average(application_container, api_c
             json={
                 "subject_id": str(uuid4()),
                 "average": 25,
+                "reason": "Saisie exceptionnelle de test",
+                "provenance": "Relevé vérifié",
             },
         )
 
@@ -390,6 +396,8 @@ def test_add_subject_result_rejects_invalid_coefficient(application_container, a
                 "subject_id": str(uuid4()),
                 "average": 15,
                 "coefficient": 0,
+                "reason": "Saisie exceptionnelle de test",
+                "provenance": "Relevé vérifié",
             },
         )
 

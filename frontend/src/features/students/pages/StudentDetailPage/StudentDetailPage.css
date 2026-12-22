@@ -275,6 +275,10 @@
 .student-detail-page__academic-state p { margin: 0 0 var(--space-3); }
 
 .student-detail-page__academic-content { padding-top: var(--space-5); }
+.student-detail-page__report-card { display: grid; gap: .6rem; margin: 1rem 0; padding: 1rem; border: 1px solid #cdd9e6; border-radius: 12px; background: #f7faff; }
+.student-detail-page__report-card h3,
+.student-detail-page__report-card p { margin: 0; }
+.student-detail-page__report-card p { color: #435a74; }
 
 .student-detail-page__summary-grid {
   display: grid;

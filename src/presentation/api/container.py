@@ -457,9 +457,12 @@ class ApplicationContainer:
     def apply_student_promotion(self) -> ApplyStudentPromotion:
         return ApplyStudentPromotion(
             self._student_assignment_repository(),
+            self._enrollment_repository(),
             self._academic_year_repository(),
             self._academic_class_repository(),
             self.annual_review_service(),
+            self._academic_option_repository(),
+            self._class_option_repository(),
         )
 
     def validate_deliberation(self) -> ValidateDeliberation:

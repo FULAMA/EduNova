@@ -18,6 +18,7 @@ class StudentPromotionInput(BaseModel):
     annual_review_id: UUID
     target_year_id: UUID
     target_class_id: UUID
+    target_option_id: UUID | None = None
 
 
 class StudentAssignmentResponse(BaseModel):

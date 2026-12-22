@@ -19,12 +19,26 @@ class EncodedIntegrationEvent:
     aggregate_id: str
     occurred_at: str
     payload_json: str
+    correlation_id: str | None = None
+    causation_id: str | None = None
+    actor_id: str | None = None
 
 
 _EVENT_TYPE = "academic.subject_result_added"
 _CONSOLIDATED_EVENT_TYPE = "academic.subject_result_consolidated"
 _SCHEMA_VERSION = 1
 _DOCUMENT_REQUEST_EVENT_TYPE = "documents.school_request_resolved"
+
+
+def _envelope_metadata(event: DomainEvent) -> dict[str, str | None]:
+    def normalize(value: object) -> str | None:
+        return str(value) if isinstance(value, UUID) else None
+
+    return {
+        "correlation_id": normalize(getattr(event, "correlation_id", None)),
+        "causation_id": normalize(getattr(event, "causation_id", None)),
+        "actor_id": normalize(getattr(event, "actor_id", None)),
+    }
 
 
 def encode_integration_event(event: DomainEvent) -> EncodedIntegrationEvent:
@@ -47,6 +61,7 @@ def encode_integration_event(event: DomainEvent) -> EncodedIntegrationEvent:
             aggregate_id=f"{event.student_id}:{event.academic_period_id}",
             occurred_at=event.occurred_at.isoformat(),
             payload_json=json.dumps(payload, sort_keys=True, separators=(",", ":")),
+            **_envelope_metadata(event),
         )
     if type(event) is SubjectResultConsolidated:
         payload = {
@@ -68,6 +83,7 @@ def encode_integration_event(event: DomainEvent) -> EncodedIntegrationEvent:
             aggregate_id=f"{event.student_id}:{event.academic_period_id}",
             occurred_at=event.occurred_at.isoformat(),
             payload_json=json.dumps(payload, sort_keys=True, separators=(",", ":")),
+            **_envelope_metadata(event),
         )
     if type(event) is SchoolDocumentRequestResolved:
         payload = {
@@ -84,6 +100,7 @@ def encode_integration_event(event: DomainEvent) -> EncodedIntegrationEvent:
             aggregate_type="school_document_request", aggregate_id=str(event.request_id),
             occurred_at=event.occurred_at.isoformat(),
             payload_json=json.dumps(payload, sort_keys=True, separators=(",", ":")),
+            **_envelope_metadata(event),
         )
     raise ValueError(f"Unsupported integration event: {type(event).__name__}")
 

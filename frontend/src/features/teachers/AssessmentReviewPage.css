@@ -1,0 +1,144 @@
+.assessment-review {
+  display: grid;
+  gap: 1rem;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  color: #182b45;
+}
+
+.assessment-review__eyebrow {
+  margin: 0;
+  color: #52708f;
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.assessment-review > h1,
+.assessment-review > p { margin: 0; }
+.assessment-review > p { max-width: 70ch; color: #52667f; }
+
+.assessment-review__filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .8rem;
+  padding: 1rem;
+  border: 1px solid #d8e2ed;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.assessment-review__filters label,
+.assessment-review__actions label {
+  display: grid;
+  gap: .35rem;
+  color: #324b67;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.assessment-review select,
+.assessment-review textarea,
+.assessment-review input {
+  width: 100%;
+  min-height: 42px;
+  padding: .55rem .65rem;
+  border: 1px solid #bac9d8;
+  border-radius: 8px;
+  background: #fff;
+  color: #182b45;
+  font: inherit;
+}
+
+.assessment-review textarea { min-height: 76px; resize: vertical; }
+.assessment-review input { min-width: 110px; }
+
+.assessment-review__workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(300px, .85fr);
+  align-items: start;
+  gap: 1rem;
+}
+
+.assessment-review__list,
+.assessment-review__detail {
+  display: grid;
+  gap: .8rem;
+  padding: 1rem;
+  border: 1px solid #d8e2ed;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.assessment-review__list h2,
+.assessment-review__detail h2,
+.assessment-review__detail p { margin: 0; }
+
+.assessment-review__list h2 span {
+  margin-left: .45rem;
+  color: #8b4c0d;
+  font-size: .82rem;
+  font-weight: 600;
+}
+
+.assessment-review__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: .65rem;
+  padding: .75rem;
+  border: 1px solid #e0e8f0;
+  border-radius: 10px;
+}
+
+.assessment-review__item p { margin: .25rem 0 0; color: #60748b; font-size: .86rem; }
+.assessment-review__status { font-size: .8rem; font-weight: 700; }
+.assessment-review__status--submitted { color: #9a5709; }
+.assessment-review__status--approved { color: #187246; }
+.assessment-review__status--changes_requested { color: #a63737; }
+.assessment-review__status--draft { color: #52667f; }
+
+.assessment-review button {
+  min-height: 40px;
+  padding: .55rem .8rem;
+  border: 1px solid #2367b2;
+  border-radius: 8px;
+  background: #2367b2;
+  color: white;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.assessment-review button:disabled { opacity: .55; cursor: not-allowed; }
+.assessment-review .assessment-review__secondary,
+.assessment-review .assessment-review__close { border-color: #9aafc3; background: #fff; color: #244363; }
+.assessment-review__consolidate { justify-self: start; }
+.assessment-review__list > p { margin: 0; color: #52667f; font-size: .88rem; }
+.assessment-review__detail > p { color: #52667f; }
+.assessment-review__detail ul { display: grid; gap: .45rem; margin: 0; padding: 0; list-style: none; }
+.assessment-review__detail li { display: flex; justify-content: space-between; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid #e5ebf1; }
+.assessment-review__grade-person { display: grid; gap: .5rem; width: 100%; }
+.assessment-review__grade-correction { display: grid; grid-template-columns: minmax(90px, .45fr) minmax(180px, 1fr) auto; align-items: end; gap: .5rem; }
+.assessment-review__grade-correction label { display: grid; gap: .25rem; color: #52667f; font-size: .8rem; }
+.assessment-review__actions { display: grid; gap: .55rem; }
+.assessment-review__actions button { justify-self: start; }
+.assessment-review__close { justify-self: start; }
+.assessment-review__error { padding: .75rem; border-radius: 8px; background: #fff0ef; color: #922f2a !important; }
+.assessment-review__notice { padding: .75rem; border-radius: 8px; background: #ecf8f0; color: #17643c !important; }
+
+@media (max-width: 850px) {
+  .assessment-review__filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .assessment-review__workspace { grid-template-columns: 1fr; }
+  .assessment-review__grade-correction { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 560px) {
+  .assessment-review { padding: 1rem; }
+  .assessment-review__filters { grid-template-columns: 1fr; }
+  .assessment-review__item { grid-template-columns: 1fr auto; }
+  .assessment-review__item .assessment-review__status { grid-column: 1; }
+  .assessment-review__item button { grid-column: 2; grid-row: 1 / span 2; }
+}

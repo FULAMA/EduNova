@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 
 import { ApiError } from '../../shared/api/client'
-import type { AcademicClass } from '../classes/classes.service'
+import { listAcademicOptions, listClassOptions, type AcademicClass, type AcademicOption } from '../classes/classes.service'
 import { getAnnualReview, prepareAnnualReview, validateAnnualReview, type AnnualDecision, type AnnualReviewOptions } from './annualReview.service'
 import { promoteStudent, type AcademicYear, type StudentAssignment } from './enrollment.service'
 
@@ -32,6 +32,10 @@ export function AnnualPromotionPanel({ studentId, assignments, years, classes, o
   const [reason, setReason] = useState('')
   const [targetYearId, setTargetYearId] = useState('')
   const [targetClassId, setTargetClassId] = useState('')
+  const [targetOptionId, setTargetOptionId] = useState('')
+  const [targetOptions, setTargetOptions] = useState<AcademicOption[]>([])
+  const [optionsLoading, setOptionsLoading] = useState(false)
+  const [optionsError, setOptionsError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const key = studentId + ':' + sourceYearId
@@ -43,6 +47,26 @@ export function AnnualPromotionPanel({ studentId, assignments, years, classes, o
   const targetYear = targets.find((year) => year.id === targetYearId)?.id ?? targets[0]?.id ?? ''
   const targetClass = classes.some((item) => item.active && item.id === targetClassId)
     ? targetClassId : classes.find((item) => item.active)?.id ?? ''
+  const selectedTargetOption = targetOptions.find((item) => item.id === targetOptionId)?.id ?? ''
+
+  useEffect(() => {
+    let current = true
+    setTargetOptionId('')
+    setTargetOptions([])
+    setOptionsError('')
+    if (!targetClass) return () => { current = false }
+    setOptionsLoading(true)
+    void Promise.all([listClassOptions(targetClass), listAcademicOptions()]).then(([bindings, options]) => {
+      if (!current) return
+      const enabledIds = new Set(bindings.filter((item) => item.active).map((item) => item.academic_option_id))
+      setTargetOptions(options.filter((item) => item.active && enabledIds.has(item.id)))
+    }).catch((reason: unknown) => {
+      if (current) setOptionsError(message(reason))
+    }).finally(() => {
+      if (current) setOptionsLoading(false)
+    })
+    return () => { current = false }
+  }, [targetClass])
 
   useEffect(() => {
     let current = true
@@ -89,6 +113,7 @@ export function AnnualPromotionPanel({ studentId, assignments, years, classes, o
       await promoteStudent({
         source_assignment_id: source.id, annual_review_id: review.id,
         target_year_id: targetYear, target_class_id: targetClass,
+        target_option_id: selectedTargetOption || null,
       })
       await onPromoted()
     } catch (error) {
@@ -154,12 +179,25 @@ export function AnnualPromotionPanel({ studentId, assignments, years, classes, o
             </select>
           </label>
           <label>Classe cible
-            <select required value={targetClass} disabled={busy} onChange={(event) => setTargetClassId(event.target.value)}>
+            <select required value={targetClass} disabled={busy} onChange={(event) => {
+              setTargetClassId(event.target.value)
+              setTargetOptionId('')
+            }}>
               <option value="">Choisir une classe</option>
               {classes.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <button type="button" disabled={busy || !targetYear || !targetClass} onClick={() => void promote()}>
+          {optionsLoading ? <p role="status">Vérification des options de la classe…</p> : null}
+          {optionsError ? <p role="alert">{optionsError} La promotion reste bloquée tant que les options ne peuvent pas être vérifiées.</p> : null}
+          {!optionsLoading && targetOptions.length > 0 ? (
+            <label>Option scolaire
+              <select required value={selectedTargetOption} disabled={busy} onChange={(event) => setTargetOptionId(event.target.value)}>
+                <option value="">Choisir l’option de l’année cible</option>
+                {targetOptions.map((option) => <option key={option.id} value={option.id}>{option.name}</option>)}
+              </select>
+            </label>
+          ) : null}
+          <button type="button" disabled={busy || optionsLoading || Boolean(optionsError) || !targetYear || !targetClass || (targetOptions.length > 0 && !selectedTargetOption)} onClick={() => void promote()}>
             Confirmer le passage
           </button>
         </div> : null}

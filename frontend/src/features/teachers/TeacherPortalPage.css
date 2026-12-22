@@ -120,6 +120,38 @@
   touch-action: manipulation;
 }
 
+.teacher-assessments { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
+.teacher-assessments__header, .teacher-assessments__detail-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 14px; }
+.teacher-assessments h2, .teacher-assessments h3, .teacher-assessments p { margin: 0; }
+.teacher-assessments h2 { color: var(--color-text); font-size: 20px; }
+.teacher-assessments h3 { color: var(--color-text); font-size: 16px; }
+.teacher-assessments p { color: var(--color-text-muted); line-height: 1.5; }
+.teacher-assessments__field { display: grid; gap: 6px; color: var(--color-text); font-size: 13px; font-weight: 700; }
+.teacher-assessments__field input, .teacher-assessments__field select, .teacher-assessments__grade-inputs input { min-height: 42px; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-background); color: var(--color-text); font: inherit; }
+.teacher-assessments__field input, .teacher-assessments__field select { width: min(100%, 28rem); }
+.teacher-assessments__create, .teacher-assessments__list, .teacher-assessments__gradebook { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-background); }
+.teacher-assessments__form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.teacher-assessments__item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); }
+.teacher-assessments__item p { margin-top: 4px; font-size: 12px; }
+.teacher-assessments__status { padding: 4px 8px; border-radius: 999px; background: #edf3f1; color: var(--color-text); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.teacher-assessments__status--submitted { background: #fff4d8; }
+.teacher-assessments__status--approved { background: #e3f5ea; }
+.teacher-assessments__status--changes_requested { background: #fff0ec; }
+.teacher-assessments__secondary { border-color: var(--color-border) !important; background: var(--color-surface) !important; color: var(--color-text) !important; }
+.teacher-assessments__grade-row { display: grid; grid-template-columns: minmax(150px, .65fr) minmax(0, 1.35fr); align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); }
+.teacher-assessments__student { display: grid; gap: 4px; color: var(--color-text); font-size: 13px; }
+.teacher-assessments__student span { color: var(--color-text-muted); font-size: 12px; }
+.teacher-assessments__grade-inputs { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; }
+.teacher-assessments__grade-inputs label { display: grid; gap: 5px; color: var(--color-text-muted); font-size: 12px; }
+.teacher-assessments__grade-inputs input { width: min(100%, 11rem); }
+.teacher-assessments__locked { font-weight: 700; }
+.teacher-assessments__submit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; }
+.teacher-assessments__submit p { flex: 1 1 15rem; }
+.teacher-assessments__notice { padding: 10px 12px; border-radius: 9px; background: #e8f5ec; color: #165b33 !important; }
+.teacher-assessments__error { padding: 10px 12px; border-radius: 9px; background: #fff0ec; color: #8c2e1a !important; }
+@media (max-width: 48rem) { .teacher-assessments__form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .teacher-assessments__item { grid-template-columns: 1fr; } .teacher-assessments__grade-row { grid-template-columns: 1fr; } }
+@media (max-width: 30rem) { .teacher-assessments__form-grid { grid-template-columns: 1fr; } }
+
 .teacher-portal button {
   min-height: 44px;
   line-height: 1.35;

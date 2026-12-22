@@ -110,6 +110,8 @@ def test_add_subject_result_route_uses_injected_use_case():
         json={
             "subject_id": str(subject_id),
             "average": 15.5,
+            "reason": "Reprise historique validée",
+            "provenance": "Dossier scolaire papier",
         },
     )
 

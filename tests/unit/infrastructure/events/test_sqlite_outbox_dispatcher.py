@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 
 from src.academic.domain.events.subject_result_added import SubjectResultAdded
+from src.academic.domain.events.subject_result_consolidated import SubjectResultConsolidated
 from src.infrastructure.events.sqlite_outbox_dispatcher import SQLiteOutboxDispatcher
 from src.infrastructure.events.sqlite_outbox_repository import SQLiteOutboxRepository
 from src.infrastructure.persistence.database import SQLiteDatabase
@@ -117,7 +118,7 @@ def test_multiple_consumers_share_one_atomic_delivery_transaction():
         assert connection.execute("SELECT count(*) FROM test_projection").fetchone()[0] == 0
         assert connection.execute("SELECT count(*) FROM integration_inbox").fetchone()[0] == 0
         row = connection.execute("SELECT status,attempt_count FROM integration_outbox").fetchone()
-    assert row["status"] == "PENDING"
+    assert row["status"] == "RETRY"
     assert row["attempt_count"] == 1
 
 
@@ -175,6 +176,64 @@ def test_dispatcher_rejects_payload_tenant_uid_mismatch_with_outbox_envelope():
         ).fetchone()
         assert connection.execute("SELECT count(*) FROM test_projection").fetchone()[0] == 0
         assert connection.execute("SELECT count(*) FROM integration_inbox").fetchone()[0] == 0
-    assert row["status"] == "PENDING"
+    assert row["status"] == "RETRY"
     assert row["attempt_count"] == 1
     assert row["last_error"] == "ValueError"
+
+
+def test_unconsumed_known_event_is_visible_then_delivered_when_consumer_is_registered():
+    database, tenant_id = _database()
+    event = _event(tenant_id)
+    _enqueue(database, event)
+    dispatcher = SQLiteOutboxDispatcher(database)
+
+    assert dispatcher.dispatch_one()
+    with database.connect() as connection:
+        row = connection.execute(
+            "SELECT status,attempt_count,last_error FROM integration_outbox WHERE event_id=?",
+            (str(event.event_id),),
+        ).fetchone()
+    assert row["status"] == "NO_CONSUMER"
+    assert row["attempt_count"] == 0
+    assert "academic.subject_result_added" in row["last_error"]
+
+    dispatcher.register(SubjectResultAdded, "test.academic-projection", ProjectionHandler())
+    assert dispatcher.dispatch_one()
+    with database.connect() as connection:
+        row = connection.execute(
+            "SELECT status FROM integration_outbox WHERE event_id=?",
+            (str(event.event_id),),
+        ).fetchone()
+    assert row["status"] == "DELIVERED"
+
+
+def test_unknown_event_type_is_classified_without_retrying_forever():
+    database, tenant_id = _database()
+    now = datetime.now(timezone.utc).isoformat()
+    event_id = str(uuid4())
+    with database.connect() as connection:
+        connection.execute(
+            """INSERT INTO integration_outbox (
+                event_id,tenant_id,event_type,schema_version,aggregate_type,aggregate_id,
+                occurred_at,payload_json,status,attempt_count,available_at,created_at
+            ) VALUES (?,?,'future.unregistered_event',1,'future','aggregate','now','{}','PENDING',0,?,?)""",
+            (event_id, str(tenant_id), now, now),
+        )
+    dispatcher = SQLiteOutboxDispatcher(database)
+
+    assert dispatcher.dispatch_one()
+    assert not dispatcher.dispatch_one()
+    with database.connect() as connection:
+        row = connection.execute(
+            "SELECT status,attempt_count,last_error FROM integration_outbox WHERE event_id=?",
+            (event_id,),
+        ).fetchone()
+    assert row["status"] == "UNKNOWN_TYPE"
+    assert row["attempt_count"] == 0
+    assert "future.unregistered_event" in row["last_error"]
+
+
+def test_dispatcher_recognizes_subject_result_consolidated():
+    assert SQLiteOutboxDispatcher._event_key(SubjectResultConsolidated) == (
+        "academic.subject_result_consolidated"
+    )

@@ -84,6 +84,31 @@ def test_grade_correction_requires_reason_and_writes_audit_atomically():
         )
 
 
+def test_post_publication_grade_correction_is_admin_gated_by_versioned_audit():
+    repository = _repository()
+    actor_id = uuid4()
+    now = datetime.now(timezone.utc)
+    assert repository.submit_for_review(TENANT_ID, ASSESSMENT_ID, actor_id, now)
+    assert repository.publish(TENANT_ID, ASSESSMENT_ID, actor_id, now, 2)
+
+    with pytest.raises(ValueError, match="autorisation administrative"):
+        repository.correct_grade(
+            TENANT_ID, ASSESSMENT_ID, STUDENT_ID, 15, None, "Rectification signée",
+            actor_id, now, 1, 20,
+        )
+
+    result = repository.correct_grade(
+        TENANT_ID, ASSESSMENT_ID, STUDENT_ID, 15, None, "Rectification signée",
+        actor_id, now, 1, 20, allow_published=True,
+    )
+    assert result["version"] == 2
+    audit = repository.list_grade_audit(TENANT_ID, ASSESSMENT_ID, STUDENT_ID)
+    assert len(audit) == 1
+    assert audit[0]["before_score"] == 12
+    assert audit[0]["after_score"] == 15
+    assert audit[0]["reason"] == "Rectification signée"
+
+
 def test_assessment_cannot_be_submitted_without_any_grade():
     repository = _repository()
     connection = repository._database.connect()

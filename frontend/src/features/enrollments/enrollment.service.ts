@@ -116,6 +116,7 @@ export function promoteStudent(payload: {
   annual_review_id: string
   target_year_id: string
   target_class_id: string
+  target_option_id?: string | null
 }): Promise<StudentAssignment> {
   return apiRequest<StudentAssignment>('/student-assignments/promote', {
     method: 'POST',

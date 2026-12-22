@@ -1,8 +1,8 @@
 """SQLite Enrollment Repository - Infrastructure Layer."""
 
 import sqlite3
-from datetime import date
-from uuid import UUID
+from datetime import date, datetime
+from uuid import UUID, uuid4
 
 from src.academic.application.interfaces.enrollment_repository import (
     EnrollmentRepository,
@@ -186,6 +186,194 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
                 conn.rollback()
                 raise
         return enrollment
+
+    def promote_with_assignment_atomically(
+        self,
+        source_enrollment: Enrollment,
+        source_assignment: StudentAssignment,
+        target_enrollment: Enrollment,
+        target_assignment: StudentAssignment,
+        annual_review_id: UUID,
+        actor_id: UUID,
+        occurred_at: datetime,
+    ) -> tuple[Enrollment, StudentAssignment]:
+        """Persist a promotion pair and its provenance in one transaction."""
+        if (
+            source_enrollment.status is not EnrollmentStatus.ACTIVE
+            or source_enrollment.end_date is not None
+            or source_assignment.status is not StudentAssignmentStatus.ACTIVE
+            or source_assignment.closed_at is not None
+            or target_enrollment.status is not EnrollmentStatus.ACTIVE
+            or target_enrollment.end_date is not None
+            or target_assignment.status is not StudentAssignmentStatus.ACTIVE
+            or target_assignment.closed_at is not None
+            or source_enrollment.tenant_id != source_assignment.tenant_id
+            or source_enrollment.student_id != source_assignment.student_id
+            or source_enrollment.academic_year_id != source_assignment.academic_year_id
+            or source_enrollment.academic_class_id != source_assignment.academic_class_id
+            or target_enrollment.tenant_id != target_assignment.tenant_id
+            or target_enrollment.student_id != target_assignment.student_id
+            or target_enrollment.academic_year_id != target_assignment.academic_year_id
+            or target_enrollment.academic_class_id != target_assignment.academic_class_id
+            or source_enrollment.tenant_id != target_enrollment.tenant_id
+            or source_enrollment.student_id != target_enrollment.student_id
+            or source_enrollment.academic_year_id == target_enrollment.academic_year_id
+        ):
+            raise ValueError("Les inscriptions et affectations de la promotion sont incohérentes.")
+
+        tenant_id = source_enrollment.tenant_id
+
+        def record_audit(target_enrollment_id: str, target_assignment_id: str) -> None:
+            connection.execute(
+                """INSERT INTO student_annual_promotion_audit (
+                    id, tenant_id, student_id, annual_review_id,
+                    source_enrollment_id, source_assignment_id,
+                    target_enrollment_id, target_assignment_id,
+                    source_year_id, target_year_id, source_class_id, target_class_id,
+                    source_option_id, target_option_id, actor_user_id, occurred_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (str(uuid4()), str(tenant_id), str(source_enrollment.student_id),
+                 str(annual_review_id), str(source_enrollment.id), str(source_assignment.id),
+                 target_enrollment_id, target_assignment_id,
+                 str(source_enrollment.academic_year_id), str(target_enrollment.academic_year_id),
+                 str(source_enrollment.academic_class_id), str(target_enrollment.academic_class_id),
+                 str(source_assignment.academic_option_id) if source_assignment.academic_option_id else None,
+                 str(target_assignment.academic_option_id) if target_assignment.academic_option_id else None,
+                 str(actor_id), occurred_at.isoformat()),
+            )
+
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                source_enrollment_row = connection.execute(
+                    """SELECT id FROM enrollments
+                       WHERE id=? AND tenant_id=? AND student_id=? AND academic_year_id=?
+                         AND academic_class_id=? AND status='ACTIVE' AND end_date IS NULL""",
+                    (str(source_enrollment.id), str(tenant_id), str(source_enrollment.student_id),
+                     str(source_enrollment.academic_year_id), str(source_enrollment.academic_class_id)),
+                ).fetchone()
+                source_assignment_row = connection.execute(
+                    """SELECT id FROM student_assignments
+                       WHERE id=? AND tenant_id=? AND student_id=? AND academic_year_id=?
+                         AND academic_class_id=? AND status='ACTIVE' AND closed_at IS NULL""",
+                    (str(source_assignment.id), str(tenant_id), str(source_assignment.student_id),
+                     str(source_assignment.academic_year_id), str(source_assignment.academic_class_id)),
+                ).fetchone()
+                if source_enrollment_row is None or source_assignment_row is None:
+                    raise EnrollmentConflictError(
+                        "L'inscription ou l'affectation source a changé avant la promotion."
+                    )
+
+                audit = connection.execute(
+                    """SELECT * FROM student_annual_promotion_audit
+                       WHERE tenant_id=? AND annual_review_id=?""",
+                    (str(tenant_id), str(annual_review_id)),
+                ).fetchone()
+                if audit is not None:
+                    same_command = (
+                        audit["student_id"] == str(source_enrollment.student_id)
+                        and audit["source_enrollment_id"] == str(source_enrollment.id)
+                        and audit["source_assignment_id"] == str(source_assignment.id)
+                        and audit["target_year_id"] == str(target_enrollment.academic_year_id)
+                        and audit["target_class_id"] == str(target_enrollment.academic_class_id)
+                        and audit["target_option_id"] == (str(target_assignment.academic_option_id) if target_assignment.academic_option_id else None)
+                    )
+                    target_enrollment_row = connection.execute(
+                        "SELECT * FROM enrollments WHERE id=? AND tenant_id=?",
+                        (audit["target_enrollment_id"], str(tenant_id)),
+                    ).fetchone()
+                    target_assignment_row = connection.execute(
+                        "SELECT * FROM student_assignments WHERE id=? AND tenant_id=?",
+                        (audit["target_assignment_id"], str(tenant_id)),
+                    ).fetchone()
+                    if (
+                        not same_command
+                        or target_enrollment_row is None
+                        or target_assignment_row is None
+                        or target_enrollment_row["status"] != EnrollmentStatus.ACTIVE.value
+                        or target_enrollment_row["end_date"] is not None
+                        or target_assignment_row["status"] != StudentAssignmentStatus.ACTIVE.value
+                        or target_assignment_row["closed_at"] is not None
+                        or target_enrollment_row["student_id"] != str(source_enrollment.student_id)
+                        or target_assignment_row["student_id"] != str(source_enrollment.student_id)
+                        or target_enrollment_row["academic_year_id"] != audit["target_year_id"]
+                        or target_enrollment_row["academic_class_id"] != audit["target_class_id"]
+                        or target_enrollment_row["academic_year_id"] != target_assignment_row["academic_year_id"]
+                        or target_enrollment_row["academic_class_id"] != target_assignment_row["academic_class_id"]
+                        or target_assignment_row["academic_option_id"] != audit["target_option_id"]
+                    ):
+                        raise EnrollmentConflictError(
+                            "La promotion existe déjà, mais son inscription et son affectation ne concordent pas."
+                        )
+                    connection.commit()
+                    return self._row_to_entity(target_enrollment_row), self._assignment_from_row(target_assignment_row)
+
+                active_enrollment = connection.execute(
+                    """SELECT * FROM enrollments
+                       WHERE tenant_id=? AND student_id=? AND academic_year_id=?
+                         AND status='ACTIVE' AND end_date IS NULL""",
+                    (str(tenant_id), str(target_enrollment.student_id), str(target_enrollment.academic_year_id)),
+                ).fetchone()
+                active_assignment = connection.execute(
+                    """SELECT * FROM student_assignments
+                       WHERE tenant_id=? AND student_id=? AND academic_year_id=?
+                         AND status='ACTIVE' AND closed_at IS NULL""",
+                    (str(tenant_id), str(target_assignment.student_id), str(target_assignment.academic_year_id)),
+                ).fetchone()
+                if active_enrollment is not None or active_assignment is not None:
+                    pair_matches = (
+                        active_enrollment is not None
+                        and active_assignment is not None
+                        and active_enrollment["academic_class_id"] == str(target_enrollment.academic_class_id)
+                        and active_assignment["academic_class_id"] == str(target_assignment.academic_class_id)
+                        and active_enrollment["academic_year_id"] == str(target_enrollment.academic_year_id)
+                        and active_assignment["academic_year_id"] == str(target_assignment.academic_year_id)
+                        and active_enrollment["student_id"] == str(target_enrollment.student_id)
+                        and active_assignment["student_id"] == str(target_assignment.student_id)
+                        and active_assignment["academic_option_id"] == (
+                            str(target_assignment.academic_option_id)
+                            if target_assignment.academic_option_id else None
+                        )
+                    )
+                    if pair_matches:
+                        record_audit(active_enrollment["id"], active_assignment["id"])
+                        connection.commit()
+                        return self._row_to_entity(active_enrollment), self._assignment_from_row(active_assignment)
+                    raise EnrollmentConflictError(
+                        "Une inscription ou une affectation cible existe sans paire cohérente pour cette promotion."
+                    )
+
+                connection.execute(
+                    """INSERT INTO enrollments (
+                        id, tenant_id, student_id, academic_year_id, academic_class_id,
+                        enrollment_date, end_date, status, previous_establishment,
+                        previous_class, transfer_reason
+                    ) VALUES (?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', NULL, ?, NULL)""",
+                    (str(target_enrollment.id), str(tenant_id), str(target_enrollment.student_id),
+                     str(target_enrollment.academic_year_id), str(target_enrollment.academic_class_id),
+                     target_enrollment.enrollment_date.isoformat(), str(source_enrollment.academic_class_id)),
+                )
+                connection.execute(
+                    """INSERT INTO student_assignments (
+                        id, tenant_id, student_id, academic_year_id, academic_class_id,
+                        academic_option_id, status, created_by, created_at, updated_at, closed_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, NULL)""",
+                    (str(target_assignment.id), str(tenant_id), str(target_assignment.student_id),
+                     str(target_assignment.academic_year_id), str(target_assignment.academic_class_id),
+                     str(target_assignment.academic_option_id) if target_assignment.academic_option_id else None,
+                     str(actor_id), target_assignment.created_at.isoformat(), target_assignment.updated_at.isoformat()),
+                )
+                record_audit(str(target_enrollment.id), str(target_assignment.id))
+                connection.commit()
+            except sqlite3.IntegrityError as exc:
+                connection.rollback()
+                raise EnrollmentConflictError(
+                    "La promotion entre en conflit avec une inscription, une affectation ou une décision existante."
+                ) from exc
+            except Exception:
+                connection.rollback()
+                raise
+        return target_enrollment, target_assignment
 
     def transfer_atomically(
         self, closed_previous: Enrollment, next_enrollment: Enrollment
@@ -776,4 +964,17 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
             previous_establishment=row["previous_establishment"],
             previous_class=row["previous_class"],
             transfer_reason=row["transfer_reason"],
+        )
+
+    @staticmethod
+    def _assignment_from_row(row: sqlite3.Row) -> StudentAssignment:
+        return StudentAssignment(
+            id=UUID(row["id"]), tenant_id=UUID(row["tenant_id"]),
+            student_id=UUID(row["student_id"]), academic_year_id=UUID(row["academic_year_id"]),
+            academic_class_id=UUID(row["academic_class_id"]),
+            academic_option_id=UUID(row["academic_option_id"]) if row["academic_option_id"] else None,
+            status=StudentAssignmentStatus(row["status"]), created_by=UUID(row["created_by"]),
+            created_at=datetime.fromisoformat(row["created_at"]),
+            updated_at=datetime.fromisoformat(row["updated_at"]),
+            closed_at=datetime.fromisoformat(row["closed_at"]) if row["closed_at"] else None,
         )

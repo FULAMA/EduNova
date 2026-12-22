@@ -53,6 +53,13 @@ class SQLiteReportCardRepository(ReportCardRepository):
                 ORDER BY academic_period_id, report_version DESC""", (str(tenant_id), str(student_id))).fetchall()
         return tuple(self._to_domain(row) for row in rows)
 
+    def list_for_student(self, tenant_id: UUID, student_id: UUID) -> tuple[ReportCard, ...]:
+        with self._database.connect() as connection:
+            rows = connection.execute("""SELECT * FROM report_cards
+                WHERE tenant_id=? AND student_id=?
+                ORDER BY created_at DESC, report_version DESC""", (str(tenant_id), str(student_id))).fetchall()
+        return tuple(self._to_domain(row) for row in rows)
+
     def find_published_for_student(self, report_card_id: UUID, tenant_id: UUID, student_id: UUID) -> ReportCard | None:
         with self._database.connect() as connection:
             row = connection.execute("""SELECT * FROM report_cards

@@ -413,11 +413,13 @@ def correct_assessment_grade(
     actor_role: str = Depends(get_active_membership_role),
     assignments: TeacherAssignmentRepository = Depends(get_teacher_assignment_repository),
     repository: SQLiteAssessmentRepository = Depends(get_assessment_repository),
+    academic_records: SQLiteStudentAcademicRecordRepository = Depends(get_student_academic_record_repository),
 ):
     assessment = repository.find_assessment(tenant.tenant_id, assessment_id)
     if assessment is None:
         raise HTTPException(status_code=404, detail="Évaluation introuvable.")
-    if actor_role.upper() in {"PROF", "TEACHER"} and (
+    role = actor_role.upper()
+    if role in {"PROF", "TEACHER"} and (
         assessment["teacher_user_id"] != str(current_user.id)
         or not assignments.is_teacher_assigned(
             tenant.tenant_id, current_user.id, UUID(assessment["academic_class_id"]),
@@ -425,11 +427,25 @@ def correct_assessment_grade(
         )
     ):
         raise HTTPException(status_code=403, detail="Cette évaluation ne relève pas de votre affectation.")
+    post_publication = assessment["status"] == "PUBLISHED"
+    if assessment["status"] == "CLOSED":
+        raise HTTPException(status_code=409, detail="Une évaluation clôturée est verrouillée. Utilisez la procédure de révision académique.")
+    if post_publication and role not in {"ADMIN", "DIRECTION"}:
+        raise HTTPException(status_code=403, detail="Après publication, seule l’administration peut corriger une note avec un motif.")
+    if post_publication:
+        record = academic_records.find_by_student_and_period(
+            student_id, UUID(assessment["academic_period_id"]), tenant.tenant_id,
+        )
+        if record is not None and record.status.value == "VALIDATED":
+            raise HTTPException(status_code=409, detail="Le dossier académique est validé. Faites d’abord ouvrir une révision académique avant de corriger la note.")
+        if record is not None and any(result.subject_id == UUID(assessment["subject_id"]) for result in record.subject_results):
+            raise HTTPException(status_code=409, detail="Cette matière figure déjà dans le dossier académique. La correction doit être accompagnée d’une nouvelle consolidation avant toute validation.")
     try:
         result = repository.correct_grade(
             tenant.tenant_id, assessment_id, student_id, data.score, data.feedback,
             data.reason, current_user.id, datetime.now(timezone.utc),
             data.expected_version, float(assessment["maximum_score"]),
+            allow_published=post_publication and role in {"ADMIN", "DIRECTION"},
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -437,7 +453,9 @@ def correct_assessment_grade(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return result
+    if post_publication:
+        return {**result, "reconsolidation_required": True}
+    return {**result, "reconsolidation_required": False}
 
 
 @router.get("/{assessment_id}/grades/{student_id}/audit", dependencies=[Depends(require_role("ADMIN", "DIRECTION"))])

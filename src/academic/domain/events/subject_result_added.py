@@ -14,6 +14,7 @@ class SubjectResultAdded(DomainEvent):
     average: float
     coefficient: float
     record_version: int
+    actor_id: UUID | None = None
 
     @classmethod
     def create(
@@ -26,6 +27,7 @@ class SubjectResultAdded(DomainEvent):
         average: float,
         coefficient: float,
         record_version: int,
+        actor_id: UUID | None = None,
     ) -> "SubjectResultAdded":
         return cls(
             event_id=uuid4(),
@@ -37,4 +39,5 @@ class SubjectResultAdded(DomainEvent):
             average=average,
             coefficient=coefficient,
             record_version=record_version,
+            actor_id=actor_id,
         )

@@ -10,11 +10,78 @@ from typing import Any
 import psycopg
 from psycopg_pool import ConnectionPool
 
-from src.infrastructure.persistence.postgresql_schema import latest_postgresql_schema
+from src.infrastructure.persistence.postgresql_schema import (
+    latest_postgresql_schema,
+    translate_sqlite_trigger,
+)
 
 
 _ADVISORY_LOCK_KEY = 728_319_041
-_EXPECTED_SCHEMA_VERSION = "090"
+_EXPECTED_SCHEMA_VERSION = "091"
+
+
+def _apply_postgresql_091_upgrade(connection: PostgreSQLConnection) -> None:
+    """Apply the additive 090→091 schema change to existing PostgreSQL installs."""
+    connection.execute(
+        "ALTER TABLE integration_outbox DROP CONSTRAINT IF EXISTS integration_outbox_status_check"
+    )
+    connection.execute(
+        """ALTER TABLE integration_outbox ADD CONSTRAINT integration_outbox_status_check
+           CHECK (status IN (
+               'PENDING','PROCESSING','RETRY','NO_CONSUMER',
+               'UNKNOWN_TYPE','DELIVERED','DEAD'
+           ))"""
+    )
+    connection.execute("ALTER TABLE integration_outbox ADD COLUMN IF NOT EXISTS correlation_id TEXT")
+    connection.execute("ALTER TABLE integration_outbox ADD COLUMN IF NOT EXISTS causation_id TEXT")
+    connection.execute("ALTER TABLE integration_outbox ADD COLUMN IF NOT EXISTS actor_id TEXT")
+    connection.execute("""
+        CREATE TABLE student_annual_promotion_audit (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE RESTRICT,
+            student_id TEXT NOT NULL,
+            annual_review_id TEXT NOT NULL,
+            source_enrollment_id TEXT NOT NULL,
+            source_assignment_id TEXT NOT NULL,
+            target_enrollment_id TEXT NOT NULL,
+            target_assignment_id TEXT NOT NULL,
+            source_year_id TEXT NOT NULL,
+            target_year_id TEXT NOT NULL,
+            source_class_id TEXT NOT NULL,
+            target_class_id TEXT NOT NULL,
+            source_option_id TEXT,
+            target_option_id TEXT,
+            actor_user_id TEXT NOT NULL,
+            occurred_at TEXT NOT NULL,
+            UNIQUE (tenant_id, annual_review_id),
+            UNIQUE (tenant_id, target_enrollment_id),
+            UNIQUE (tenant_id, target_assignment_id)
+        )
+    """)
+    connection.execute(
+        "CREATE INDEX ix_student_annual_promotion_student "
+        "ON student_annual_promotion_audit(tenant_id, student_id, occurred_at)"
+    )
+    for trigger_sql in (
+        """CREATE TRIGGER trg_student_annual_promotion_audit_append_only_update
+           BEFORE UPDATE ON student_annual_promotion_audit
+           BEGIN
+               SELECT RAISE(ABORT, 'annual promotion audit is append-only');
+           END""",
+        """CREATE TRIGGER trg_student_annual_promotion_audit_append_only_delete
+           BEFORE DELETE ON student_annual_promotion_audit
+           BEGIN
+               SELECT RAISE(ABORT, 'annual promotion audit is append-only');
+           END""",
+    ):
+        function, trigger = translate_sqlite_trigger(trigger_sql)
+        connection.execute(function)
+        connection.execute(trigger)
+    connection.execute(
+        "INSERT INTO schema_migrations(version, applied_at) "
+        "VALUES (?, to_char(CURRENT_TIMESTAMP, 'YYYY-MM-DD\"T\"HH24:MI:SSOF'))",
+        ("091",),
+    )
 _NOCASE_LIKE = re.compile(
     r"\b(?P<column>[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?)"
     r"\s+LIKE\s+(?P<parameter>\?)\s+COLLATE\s+NOCASE\b",
@@ -320,6 +387,9 @@ class PostgreSQLDatabase:
                 latest = connection.execute(
                     "SELECT MAX(version) AS version FROM schema_migrations"
                 ).fetchone()
+                if latest is not None and latest["version"] == "090":
+                    _apply_postgresql_091_upgrade(connection)
+                    return
                 if latest is None or latest["version"] != _EXPECTED_SCHEMA_VERSION:
                     found = latest["version"] if latest else None
                     raise RuntimeError(

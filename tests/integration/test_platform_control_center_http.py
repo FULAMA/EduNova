@@ -141,6 +141,32 @@ def test_platform_owner_can_inspect_and_replay_dead_letter_event_with_audit(monk
     assert repeated.status_code == 409
 
 
+def test_platform_owner_can_see_events_without_consumers(monkeypatch):
+    client, container, _ = _client(monkeypatch, platform_owner=True)
+    event = SubjectResultAdded.create(
+        occurred_at=datetime.now(timezone.utc), tenant_id=TEST_TENANT_ID,
+        student_id=uuid4(), academic_period_id=uuid4(), subject_id=uuid4(),
+        average=12.5, coefficient=2.0, record_version=3,
+    )
+    with container._database.connect() as connection:
+        SQLiteOutboxRepository.enqueue(connection, event)
+
+    assert container.dispatch_integration_events() == 1
+    overview = client.get("/platform-control/integration-events/overview")
+    assert overview.status_code == 200
+    assert overview.json()["counts"]["NO_CONSUMER"] == 1
+    assert overview.json()["oldest_unconsumed_at"] is not None
+    listed = client.get(
+        "/platform-control/integration-events",
+        params={"status": "NO_CONSUMER"},
+    )
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 1
+    assert listed.json()["items"][0]["last_error"].startswith(
+        "Aucun consommateur activé"
+    )
+
+
 def test_platform_owner_can_schedule_maintenance(monkeypatch):
     client, _, _ = _client(monkeypatch, platform_owner=True)
     response = client.post("/platform-control/maintenance", json={

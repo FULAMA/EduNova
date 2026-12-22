@@ -275,7 +275,11 @@ def integration_event_overview(
             "SELECT status, COUNT(*) AS total FROM integration_outbox GROUP BY status"
         ).fetchall()
         oldest_pending = connection.execute(
-            "SELECT MIN(created_at) FROM integration_outbox WHERE status='PENDING'"
+            "SELECT MIN(created_at) FROM integration_outbox WHERE status IN ('PENDING','RETRY')"
+        ).fetchone()[0]
+        oldest_unconsumed = connection.execute(
+            """SELECT MIN(created_at) FROM integration_outbox
+               WHERE status IN ('NO_CONSUMER','UNKNOWN_TYPE')"""
         ).fetchone()[0]
         oldest_dead = connection.execute(
             "SELECT MIN(created_at) FROM integration_outbox WHERE status='DEAD'"
@@ -286,6 +290,7 @@ def integration_event_overview(
     return {
         "counts": {row["status"]: row["total"] for row in counts},
         "oldest_pending_at": oldest_pending,
+        "oldest_unconsumed_at": oldest_unconsumed,
         "oldest_dead_at": oldest_dead,
         "total_attempts": attempts,
     }
@@ -294,7 +299,8 @@ def integration_event_overview(
 @router.get("/integration-events")
 def list_integration_events(
     status_filter: str | None = Query(
-        None, alias="status", pattern=r"^(PENDING|DELIVERED|DEAD)$"
+        None, alias="status",
+        pattern=r"^(PENDING|PROCESSING|RETRY|NO_CONSUMER|UNKNOWN_TYPE|DELIVERED|DEAD)$",
     ),
     tenant_uid: UUID | None = Query(None),
     limit: int = Query(100, ge=1, le=500),
@@ -317,6 +323,7 @@ def list_integration_events(
             f"""
             SELECT event_id, tenant_id AS tenant_uid, event_type,
                    schema_version, aggregate_type, aggregate_id, status,
+                   correlation_id, causation_id, actor_id,
                    attempt_count, available_at, delivered_at, last_error,
                    created_at
             FROM integration_outbox

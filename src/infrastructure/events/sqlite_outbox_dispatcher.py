@@ -58,40 +58,74 @@ class SQLiteOutboxDispatcher:
     @staticmethod
     def _event_key(event_type: type[DomainEvent]) -> str:
         from src.academic.domain.events.subject_result_added import SubjectResultAdded
+        from src.academic.domain.events.subject_result_consolidated import SubjectResultConsolidated
         from src.school_documents.domain.events.school_document_request_resolved import SchoolDocumentRequestResolved
         if event_type is SubjectResultAdded:
             return "academic.subject_result_added"
+        if event_type is SubjectResultConsolidated:
+            return "academic.subject_result_consolidated"
         if event_type is SchoolDocumentRequestResolved:
             return "documents.school_request_resolved"
         raise ValueError(f"Unsupported integration event type: {event_type.__name__}")
 
     def dispatch_one(self) -> bool:
-        if not self._handlers:
-            return False
         keys = tuple(self._handlers)
-        placeholders = ",".join("?" for _ in keys)
         event_id: str | None = None
         try:
             with self._database.connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
                 now = datetime.now(timezone.utc).isoformat()
+                registered_events = ""
+                parameters: tuple[object, ...] = (now,)
+                if keys:
+                    placeholders = ",".join("?" for _ in keys)
+                    registered_events = (
+                        f" OR (status IN ('NO_CONSUMER','UNKNOWN_TYPE') "
+                        f"AND event_type IN ({placeholders}))"
+                    )
+                    parameters += keys
                 row = connection.execute(
                     f"""SELECT event_id, tenant_id, event_type, schema_version, payload_json
                         FROM integration_outbox
-                        WHERE status='PENDING' AND available_at<=?
-                          AND event_type IN ({placeholders})
+                        WHERE ((status IN ('PENDING','RETRY') AND available_at<=?)
+                               {registered_events})
                         ORDER BY created_at, event_id LIMIT 1""",
-                    (now, *keys),
+                    parameters,
                 ).fetchone()
                 if row is None:
                     connection.rollback()
                     return False
                 event_id = str(row["event_id"])
+                registrations = self._handlers.get(str(row["event_type"]), ())
+                if not registrations:
+                    from src.academic.domain.events.subject_result_added import SubjectResultAdded
+                    from src.academic.domain.events.subject_result_consolidated import SubjectResultConsolidated
+                    from src.school_documents.domain.events.school_document_request_resolved import SchoolDocumentRequestResolved
+
+                    known_types = {
+                        self._event_key(SubjectResultAdded),
+                        self._event_key(SubjectResultConsolidated),
+                        self._event_key(SchoolDocumentRequestResolved),
+                    }
+                    status = "NO_CONSUMER" if str(row["event_type"]) in known_types else "UNKNOWN_TYPE"
+                    reason = (
+                        f"Aucun consommateur activé pour {row['event_type']}"
+                        if status == "NO_CONSUMER"
+                        else f"Type d’événement inconnu : {row['event_type']}"
+                    )
+                    connection.execute(
+                        """UPDATE integration_outbox
+                           SET status=?, last_error=?
+                           WHERE event_id=? AND status IN ('PENDING','RETRY')""",
+                        (status, reason, event_id),
+                    )
+                    connection.commit()
+                    return True
                 event = decode_integration_event(
                     str(row["event_type"]), int(row["schema_version"]),
                     str(row["tenant_id"]), str(row["payload_json"]),
                 )
-                for registration in self._handlers[str(row["event_type"])]:
+                for registration in registrations:
                     already_processed = connection.execute(
                         """SELECT 1 FROM integration_inbox
                            WHERE tenant_id=? AND consumer_name=? AND event_id=?""",
@@ -109,7 +143,9 @@ class SQLiteOutboxDispatcher:
                 connection.execute(
                     """UPDATE integration_outbox
                        SET status='DELIVERED', delivered_at=?, last_error=NULL
-                       WHERE event_id=? AND status='PENDING'""",
+                       WHERE event_id=? AND status IN (
+                           'PENDING','RETRY','NO_CONSUMER','UNKNOWN_TYPE'
+                       )""",
                     (now, event_id),
                 )
                 connection.commit()
@@ -132,7 +168,8 @@ class SQLiteOutboxDispatcher:
         now = datetime.now(timezone.utc)
         with self._database.connect() as connection:
             row = connection.execute(
-                "SELECT attempt_count FROM integration_outbox WHERE event_id=? AND status='PENDING'",
+                "SELECT attempt_count FROM integration_outbox WHERE event_id=? "
+                "AND status IN ('PENDING','RETRY','NO_CONSUMER','UNKNOWN_TYPE')",
                 (event_id,),
             ).fetchone()
             if row is None:
@@ -144,7 +181,9 @@ class SQLiteOutboxDispatcher:
             connection.execute(
                 """UPDATE integration_outbox
                    SET attempt_count=?, status=?, available_at=?, last_error=?
-                   WHERE event_id=? AND status='PENDING'""",
-                (attempts, "DEAD" if dead else "PENDING", available_at,
+                   WHERE event_id=? AND status IN (
+                       'PENDING','RETRY','NO_CONSUMER','UNKNOWN_TYPE'
+                   )""",
+                (attempts, "DEAD" if dead else "RETRY", available_at,
                  type(error).__name__[:120], event_id),
             )

@@ -106,6 +106,7 @@ def promote_student(
         assignment = use_case.execute(
             tenant.tenant_id, data.source_assignment_id, data.annual_review_id,
             data.target_year_id, data.target_class_id, current_user.id,
+            data.target_option_id,
         )
     except sqlite3.IntegrityError as exc:
         raise HTTPException(status_code=409, detail="Le passage entre en conflit avec une affectation existante.") from exc

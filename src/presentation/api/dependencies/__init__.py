@@ -421,6 +421,10 @@ def get_correct_report_card_use_case() -> CorrectReportCard:
     return get_container().correct_report_card()
 
 
+def get_report_card_repository():
+    return get_container()._report_card_repository()
+
+
 def get_report_card_renderer() -> ReportCardRenderer:
     return PdfReportCardRenderer()
 

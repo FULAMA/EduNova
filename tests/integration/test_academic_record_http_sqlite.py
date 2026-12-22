@@ -202,7 +202,7 @@ def test_subject_result_and_integration_event_are_committed_together():
     subject_id = container._test_subjects[0].id
     response = client.post(
         f"/academic-records/{student_id}/{period_id}/subjects",
-        json={"subject_id": str(subject_id), "average": 15.0},
+        json={"subject_id": str(subject_id), "average": 15.0, "reason": "Reprise historique validée", "provenance": "Dossier scolaire papier"},
     )
     assert response.status_code == 201, response.text
 
@@ -213,12 +213,13 @@ def test_subject_result_and_integration_event_are_committed_together():
     assert [result.subject_id for result in persisted.subject_results] == [subject_id]
     with container._database.connect() as connection:
         event = connection.execute(
-            "SELECT event_type,status,payload_json FROM integration_outbox WHERE tenant_id=?",
+            "SELECT event_type,status,payload_json,actor_id FROM integration_outbox WHERE tenant_id=?",
             (str(TEST_TENANT_ID),),
         ).fetchone()
     assert event is not None
     assert event["event_type"] == "academic.subject_result_added"
     assert event["status"] == "PENDING"
+    assert event["actor_id"]
     assert str(subject_id) in event["payload_json"]
 
 
@@ -244,6 +245,8 @@ def test_full_academic_record_http_sqlite_workflow():
         json={
             "subject_id": str(math_subject_id),
             "average": 15.0,
+            "reason": "Saisie exceptionnelle de test",
+            "provenance": "Relevé vérifié",
         },
     )
 
@@ -254,6 +257,8 @@ def test_full_academic_record_http_sqlite_workflow():
         json={
             "subject_id": str(physics_subject_id),
             "average": 12.0,
+            "reason": "Saisie exceptionnelle de test",
+            "provenance": "Relevé vérifié",
         },
     )
 
@@ -298,7 +303,7 @@ def test_academic_record_read_returns_real_subject_values_without_mutation():
     client = create_authenticated_client(student_id, period_id=period_id)
     subject_id = client.app.state.container._test_subjects[0].id
     assert client.post("/academic-records", json={"student_id": str(student_id), "academic_period_id": str(period_id), "total_credits": 24.0}).status_code == 201
-    assert client.post(f"/academic-records/{student_id}/{period_id}/subjects", json={"subject_id": str(subject_id), "average": 14.5}).status_code == 201
+    assert client.post(f"/academic-records/{student_id}/{period_id}/subjects", json={"subject_id": str(subject_id), "average": 14.5, "reason": "Reprise historique validée", "provenance": "Dossier scolaire papier"}).status_code == 201
 
     before = client.get(f"/academic-records/{student_id}/{period_id}").json()
     after = client.get(f"/academic-records/{student_id}/{period_id}").json()
@@ -334,6 +339,14 @@ def test_academic_record_read_rejects_teacher_role():
     client = create_authenticated_client(student_id, role="TEACHER")
     response = client.get(f"/academic-records/{student_id}/{uuid4()}")
     assert response.status_code == 403
+
+
+def test_direction_can_access_administrative_academic_record_workflow():
+    student_id, period_id = uuid4(), uuid4()
+    client = create_authenticated_client(student_id, role="DIRECTION")
+    response = client.get(f"/academic-records/{student_id}/{period_id}")
+    assert response.status_code == 404
+    assert client.get(f"/academic-records/students/{student_id}/available-periods").status_code == 200
 
 
 def test_academic_record_validation_correction_and_version_conflict():
@@ -409,7 +422,7 @@ def test_http_correction_ignores_forged_aggregate_values():
     for subject, average in zip(subjects, (14.0, 8.0)):
         assert client.post(
             f"/academic-records/{student_id}/{period_id}/subjects",
-            json={"subject_id": str(subject.id), "average": average},
+            json={"subject_id": str(subject.id), "average": average, "reason": "Saisie exceptionnelle de test", "provenance": "Relevé vérifié"},
         ).status_code == 201
 
     validated = client.post(
@@ -553,6 +566,7 @@ def test_available_periods_and_subject_coefficients_come_from_eligible_assignmen
     assert forged.status_code == 422
     added = client.post(f"/academic-records/{student_id}/{period_id}/subjects", json={
         "subject_id": str(container._test_subjects[0].id), "average": 15,
+        "reason": "Reprise historique validée", "provenance": "Dossier scolaire papier",
     })
     assert added.status_code == 201
     assert added.json()["coefficient"] == 2.0
@@ -574,6 +588,7 @@ def test_inactive_class_subject_is_not_available_or_writable():
     }).status_code == 201
     rejected = client.post(f"/academic-records/{student_id}/{period_id}/subjects", json={
         "subject_id": str(subject_id), "average": 15,
+        "reason": "Reprise historique validée", "provenance": "Dossier scolaire papier",
     })
     assert rejected.status_code == 404
 
@@ -597,7 +612,7 @@ def test_unlinked_historical_period_remains_visible_but_cannot_start_a_new_recor
     ).json())
 
 
-def test_assigned_teacher_can_add_subject_result_and_unassigned_teacher_is_forbidden():
+def test_manual_subject_result_is_reserved_to_administration():
     student_id, period_id = uuid4(), uuid4()
     admin_client = create_authenticated_client(student_id, period_id=period_id)
     container = admin_client.app.state.container
@@ -655,20 +670,28 @@ def test_assigned_teacher_can_add_subject_result_and_unassigned_teacher_is_forbi
         client.headers.update({"Authorization": f"Bearer {token}"})
         return client
 
-    allowed = teacher_client(assigned_teacher)
-    accepted = allowed.post(
+    assigned_response = teacher_client(assigned_teacher).post(
         f"/academic-records/{student_id}/{period_id}/subjects",
-        json={"subject_id": str(subject.id), "average": 15.5},
+        json={"subject_id": str(subject.id), "average": 15.5, "reason": "Correction", "provenance": "Relevé"},
     )
-    assert accepted.status_code == 201
+    assert assigned_response.status_code == 403
 
+    manual_result = admin_client.post(
+        f"/academic-records/{student_id}/{period_id}/subjects",
+        json={"subject_id": str(subject.id), "average": 15.5,
+              "reason": "Reprise historique validée", "provenance": "Relevé signé"},
+    )
+    assert manual_result.status_code == 201
     history = admin_client.get(f"/academic-records/{student_id}/{period_id}/history")
     assert history.status_code == 200
-    assert history.json()[-1]["actor_id"] == str(assigned_teacher.id)
+    assert history.json()[-1]["actor_id"]
+    assert history.json()[-1]["operation"] == "MANUAL_SUBJECT_RESULT_ADDED"
+    assert "Reprise historique validée" in history.json()[-1]["reason"]
+    assert "Relevé signé" in history.json()[-1]["reason"]
 
     denied = teacher_client(unassigned_teacher).post(
         f"/academic-records/{student_id}/{period_id}/subjects",
-        json={"subject_id": str(container._test_subjects[1].id), "average": 12.0},
+        json={"subject_id": str(container._test_subjects[1].id), "average": 12.0, "reason": "Correction", "provenance": "Relevé"},
     )
     assert denied.status_code == 403
 
@@ -732,7 +755,7 @@ def test_new_record_snapshots_active_school_policy_and_enforces_its_scale():
     subject_id = container._test_subjects[0].id
     accepted = client.post(
         f"/academic-records/{student_id}/{period_id}/subjects",
-        json={"subject_id": str(subject_id), "average": 75},
+        json={"subject_id": str(subject_id), "average": 75, "reason": "Reprise historique validée", "provenance": "Dossier scolaire papier"},
     )
     assert accepted.status_code == 201, accepted.text
     persisted = container._student_academic_record_repository().find_by_student_and_period(
@@ -755,7 +778,7 @@ def test_new_record_snapshots_active_school_policy_and_enforces_its_scale():
 
     rejected = client.post(
         f"/academic-records/{student_id}/{period_id}/subjects",
-        json={"subject_id": str(container._test_subjects[1].id), "average": 101},
+        json={"subject_id": str(container._test_subjects[1].id), "average": 101, "reason": "Correction", "provenance": "Relevé vérifié"},
     )
     assert rejected.status_code == 422
     assert "0 et 100" in rejected.json()["detail"]

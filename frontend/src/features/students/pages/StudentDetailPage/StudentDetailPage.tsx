@@ -19,7 +19,12 @@ import {
   correctStudentAcademicRecord,
   prepareStudentDeliberation,
   validateStudentDeliberation,
+  listAdministrativeReportCards,
+  prepareAdministrativeReportCard,
+  publishAdministrativeReportCard,
+  correctAdministrativeReportCard,
   getStudentAcademicHistory,
+  type AdministrativeReportCard,
 } from '../../services/student.service'
 import type { AcademicPeriod, AcademicRecord, AcademicRecordHistory, Deliberation, EligibleSubject } from '../../types/student-detail.types'
 import type { Student } from '../../types/student.types'
@@ -73,6 +78,7 @@ function StudentDetailPage() {
   const [selectedPeriod, setSelectedPeriod] = useState('')
   const [record, setRecord] = useState<AcademicRecord>()
   const [deliberation, setDeliberation] = useState<Deliberation>()
+  const [reportCards, setReportCards] = useState<AdministrativeReportCard[]>([])
   const [history, setHistory] = useState<AcademicRecordHistory[]>([])
   const [recordCompletedPeriod, setRecordCompletedPeriod] = useState<string | null>(null)
   const [recordError, setRecordError] = useState<string | null>(null)
@@ -88,6 +94,8 @@ function StudentDetailPage() {
   const [totalCredits, setTotalCredits] = useState('')
   const [selectedSubjectId, setSelectedSubjectId] = useState('')
   const [subjectAverage, setSubjectAverage] = useState('')
+  const [manualResultReason, setManualResultReason] = useState('')
+  const [manualResultProvenance, setManualResultProvenance] = useState('')
   const [selectedYearId, setSelectedYearId] = useState('')
   const mutationLock = useRef(false)
 
@@ -153,17 +161,22 @@ function StudentDetailPage() {
               setDeliberation(decision.record_version === result.version ? decision : undefined)
             })
             .catch(() => { if (isCurrent()) setDeliberation(undefined) })
+          void listAdministrativeReportCards(studentId)
+            .then((cards) => { if (isCurrent()) setReportCards(cards) })
+            .catch(() => { if (isCurrent()) setReportCards([]) })
           void getStudentAcademicHistory(studentId, selectedPeriod)
             .then((entries) => { if (isCurrent()) setHistory(entries) })
             .catch(() => { if (isCurrent()) setHistory([]) })
         } else {
           setDeliberation(undefined)
+          setReportCards([])
         }
       }
     } catch (reason: unknown) {
       if (isCurrent()) {
         setRecord(undefined)
         setDeliberation(undefined)
+        setReportCards([])
         setHistory([])
         setRecordError(reason instanceof ApiError && reason.status === 404
           ? null
@@ -193,11 +206,13 @@ function StudentDetailPage() {
   const refreshValidatedMetadata = async (updatedRecord: AcademicRecord) => {
     setDeliberation(undefined)
     setHistory([])
+    setReportCards([])
     if (updatedRecord.status !== 'VALIDATED') return
 
-    const [deliberationResult, historyResult] = await Promise.allSettled([
+    const [deliberationResult, historyResult, reportCardsResult] = await Promise.allSettled([
       prepareStudentDeliberation(studentId, updatedRecord.academic_period_id),
       getStudentAcademicHistory(studentId, updatedRecord.academic_period_id),
+      listAdministrativeReportCards(studentId),
     ])
 
     if (deliberationResult.status === 'fulfilled'
@@ -205,6 +220,7 @@ function StudentDetailPage() {
       setDeliberation(deliberationResult.value)
     }
     if (historyResult.status === 'fulfilled') setHistory(historyResult.value)
+    if (reportCardsResult.status === 'fulfilled') setReportCards(reportCardsResult.value)
   }
 
   const loadStudentFromEffect = useEffectEvent(loadStudent)
@@ -249,6 +265,9 @@ function StudentDetailPage() {
     .map((result) => `${result.subject} : ${formatAverage(result.average)} sur 20`)
     .join('; ')
   const remainingSubjects = subjects.filter((subject) => !record?.subject_results.some((result) => result.subject_id === subject.id))
+  const periodReportCards = reportCards.filter((card) => card.academic_period_id === selectedPeriod)
+  const draftReportCard = periodReportCards.find((card) => card.status === 'DRAFT')
+  const issuedReportCard = periodReportCards.find((card) => card.status === 'ISSUED')
 
   const startProfileEdit = () => {
     if (!student) return
@@ -370,6 +389,58 @@ function StudentDetailPage() {
     }
   }
 
+  const refreshReportCards = async () => {
+    setReportCards(await listAdministrativeReportCards(studentId))
+  }
+
+  const prepareReportCard = async () => {
+    if (!record || !deliberation?.deliberation_id || deliberation.deliberation_status !== 'VALIDATED' || mutationLock.current) return
+    mutationLock.current = true
+    setMutating(true)
+    setMutationError(null)
+    try {
+      await prepareAdministrativeReportCard(studentId, record.academic_period_id, deliberation.deliberation_id)
+      await refreshReportCards()
+    } catch (reason: unknown) {
+      setMutationError(reason instanceof ApiError ? reason.message : 'Impossible de préparer le bulletin pour le moment.')
+    } finally {
+      mutationLock.current = false
+      setMutating(false)
+    }
+  }
+
+  const publishReportCard = async (reportCardId: string) => {
+    if (mutationLock.current) return
+    mutationLock.current = true
+    setMutating(true)
+    setMutationError(null)
+    try {
+      await publishAdministrativeReportCard(reportCardId)
+      await refreshReportCards()
+    } catch (reason: unknown) {
+      setMutationError(reason instanceof ApiError ? reason.message : 'Impossible de publier le bulletin pour le moment.')
+    } finally {
+      mutationLock.current = false
+      setMutating(false)
+    }
+  }
+
+  const replaceReportCard = async (reportCardId: string) => {
+    if (!deliberation?.deliberation_id || deliberation.deliberation_status !== 'VALIDATED' || mutationLock.current) return
+    mutationLock.current = true
+    setMutating(true)
+    setMutationError(null)
+    try {
+      await correctAdministrativeReportCard(reportCardId, deliberation.deliberation_id)
+      await refreshReportCards()
+    } catch (reason: unknown) {
+      setMutationError(reason instanceof ApiError ? reason.message : 'Impossible de créer la version corrigée du bulletin.')
+    } finally {
+      mutationLock.current = false
+      setMutating(false)
+    }
+  }
+
   const createRecord = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const credits = Number(totalCredits)
@@ -399,17 +470,22 @@ function StudentDetailPage() {
     const subjectId = remainingSubjects.some((subject) => subject.id === selectedSubjectId)
       ? selectedSubjectId
       : remainingSubjects[0]?.id ?? ''
-    if (!subjectId || !Number.isFinite(average) || average < 0 || average > 20 || !record) {
-      setMutationError('Sélectionnez une matière et saisissez une moyenne entre 0 et 20.')
+    if (!subjectId || !Number.isFinite(average) || average < 0 || average > 20 || !record
+      || manualResultReason.trim().length < 8 || manualResultProvenance.trim().length < 3) {
+      setMutationError('Indiquez la matière, une moyenne valide, la provenance et un motif d’au moins 8 caractères.')
       return
     }
     if (mutationLock.current) return
     mutationLock.current = true
     setMutating(true); setMutationError(null)
     try {
-      await addStudentSubjectResult(studentId, record.academic_period_id, subjectId, average)
+      await addStudentSubjectResult(studentId, record.academic_period_id, subjectId, average, {
+        reason: manualResultReason.trim(), provenance: manualResultProvenance.trim(),
+      })
       setRecord(await getStudentAcademicRecord(studentId, record.academic_period_id))
       setSubjectAverage('')
+      setManualResultReason('')
+      setManualResultProvenance('')
     } catch (reason: unknown) {
       setMutationError(reason instanceof ApiError && reason.status === 409
         ? 'Le dossier a été modifié entre-temps. Rechargez les résultats.'
@@ -578,6 +654,36 @@ function StudentDetailPage() {
                 ) : null}
               </aside>
             ) : null}
+            {record.status === 'VALIDATED' && deliberation?.deliberation_status === 'VALIDATED' ? (
+              <section className="student-detail-page__report-card" aria-labelledby="report-card-workflow-title">
+                <h3 id="report-card-workflow-title">Bulletin officiel</h3>
+                {draftReportCard ? (
+                  <>
+                    <p>Bulletin prêt à publier · version {draftReportCard.report_version} · empreinte {draftReportCard.snapshot_hash.slice(0, 12)}.</p>
+                    <button type="button" disabled={mutating} onClick={() => void publishReportCard(draftReportCard.id)}>
+                      {mutating ? 'Publication…' : 'Publier le bulletin'}
+                    </button>
+                  </>
+                ) : issuedReportCard && issuedReportCard.record_version === record.version
+                    && issuedReportCard.deliberation_id === deliberation.deliberation_id ? (
+                  <p role="status">Bulletin publié · version {issuedReportCard.report_version} · {issuedReportCard.issued_at ? new Date(issuedReportCard.issued_at).toLocaleString('fr-FR') : 'date non renseignée'}.</p>
+                ) : issuedReportCard ? (
+                  <>
+                    <p>Une version a déjà été émise. La nouvelle délibération exige une version de remplacement; l’ancien bulletin restera dans l’historique.</p>
+                    <button type="button" disabled={mutating} onClick={() => void replaceReportCard(issuedReportCard.id)}>
+                      {mutating ? 'Création…' : 'Émettre la version corrigée'}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <p>La délibération validée est prête. Le bulletin conservera une copie immuable de cette version du dossier.</p>
+                    <button type="button" disabled={mutating} onClick={() => void prepareReportCard()}>
+                      {mutating ? 'Préparation…' : 'Préparer le bulletin'}
+                    </button>
+                  </>
+                )}
+              </section>
+            ) : null}
             {record.status === 'VALIDATED' && history.length > 0 ? (
               <section aria-labelledby="academic-record-history-title">
                 <h3 id="academic-record-history-title">Historique du dossier</h3>
@@ -610,7 +716,8 @@ function StudentDetailPage() {
             {mutationError ? <p className="student-detail-page__academic-state" role="alert">{mutationError}</p> : null}
             {record.status === 'DRAFT' ? (
               <form className="student-detail-page__result-form" onSubmit={(event) => void addResult(event)}>
-                <h3>Saisir un résultat</h3>
+                <h3>Saisie manuelle exceptionnelle</h3>
+                <p>Réservée à une panne du moteur d’évaluations, à un historique importé ou à une correction approuvée. La direction doit documenter chaque saisie.</p>
                 {subjectsLoading ? <p role="status" aria-busy="true">Chargement des matières autorisées…</p> : null}
                 {subjectsError ? <p role="alert">{subjectsError}</p> : null}
                 {!subjectsLoading && !subjectsError && subjects.length === 0 ? <p>Aucune matière active n’est affectée à la classe de l’élève pour cette période.</p> : null}
@@ -621,7 +728,11 @@ function StudentDetailPage() {
                   </select>
                   <label htmlFor="result-average">Moyenne sur 20</label>
                   <input id="result-average" type="number" min="0" max="20" step="any" required value={subjectAverage} onChange={(event) => setSubjectAverage(event.target.value)} />
-                  <button type="submit" disabled={mutating || remainingSubjects.length === 0}>{mutating ? 'Enregistrement…' : 'Enregistrer le résultat'}</button>
+                  <label htmlFor="result-provenance">Provenance</label>
+                  <input id="result-provenance" required minLength={3} maxLength={120} value={manualResultProvenance} onChange={(event) => setManualResultProvenance(event.target.value)} placeholder="Ex. panne des évaluations" />
+                  <label htmlFor="result-reason">Motif documenté</label>
+                  <textarea id="result-reason" required minLength={8} maxLength={500} value={manualResultReason} onChange={(event) => setManualResultReason(event.target.value)} />
+                  <button type="submit" disabled={mutating || remainingSubjects.length === 0 || manualResultReason.trim().length < 8 || manualResultProvenance.trim().length < 3}>{mutating ? 'Enregistrement…' : 'Enregistrer le résultat exceptionnel'}</button>
                 </> : null}
               </form>
             ) : null}

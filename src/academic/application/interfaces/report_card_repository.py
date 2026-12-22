@@ -18,6 +18,11 @@ class ReportCardRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def list_for_student(self, tenant_id: UUID, student_id: UUID) -> tuple[ReportCard, ...]:
+        """List all report-card versions for an authorized administrative workflow."""
+        raise NotImplementedError
+
+    @abstractmethod
     def find_published_for_student(
         self, report_card_id: UUID, tenant_id: UUID, student_id: UUID
     ) -> ReportCard | None:

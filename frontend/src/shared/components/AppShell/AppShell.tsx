@@ -16,6 +16,7 @@ const PAGE_TITLES: Array<[RegExp, string]> = [
   [/^\/app\/branding/, 'Personnalisation'],
   [/^\/app\/setup/, 'Mise en service'],
   [/^\/app\/academic-catalogues/, 'Catalogues académiques'],
+  [/^\/app\/academic-results/, 'Notes et évaluations'],
   [/^\/app\/classes/, 'Classes'],
   [/^\/app\/enrollments/, 'Inscriptions'],
   [/^\/app\/attendance/, 'Présences'],

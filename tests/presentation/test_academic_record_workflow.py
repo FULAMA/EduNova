@@ -102,6 +102,8 @@ def test_academic_record_full_http_workflow():
         json={
             "subject_id": str(subjects[0].id),
             "average": 16,
+            "reason": "Saisie exceptionnelle de test",
+            "provenance": "Relevé vérifié",
         },
     )
 
@@ -114,6 +116,8 @@ def test_academic_record_full_http_workflow():
         json={
             "subject_id": str(subjects[1].id),
             "average": 12,
+            "reason": "Saisie exceptionnelle de test",
+            "provenance": "Relevé vérifié",
         },
     )
 

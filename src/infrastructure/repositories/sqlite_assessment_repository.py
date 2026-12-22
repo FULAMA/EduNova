@@ -204,7 +204,7 @@ class SQLiteAssessmentRepository:
     def correct_grade(
         self, tenant_id: UUID, assessment_id: UUID, student_id: UUID, score: float,
         feedback: str | None, reason: str, actor_id: UUID, now: datetime,
-        expected_version: int, maximum_score: float,
+        expected_version: int, maximum_score: float, *, allow_published: bool = False,
     ) -> dict:
         if not math.isfinite(score) or not math.isfinite(maximum_score) or score < 0 or score > maximum_score:
             raise ValueError("La note doit être finie, comprise entre zéro et le maximum de l'évaluation.")
@@ -217,8 +217,17 @@ class SQLiteAssessmentRepository:
             """, (str(tenant_id), str(assessment_id))).fetchone()
             if assessment is None:
                 raise LookupError("Évaluation introuvable.")
-            if assessment["status"] != "DRAFT" or assessment["review_status"] not in ("DRAFT", "CHANGES_REQUESTED"):
-                raise ValueError("Les notes ne peuvent être corrigées qu'avant publication et hors examen en cours.")
+            editable_before_publication = (
+                assessment["status"] == "DRAFT"
+                and assessment["review_status"] in ("DRAFT", "CHANGES_REQUESTED")
+            )
+            editable_after_publication = (
+                allow_published
+                and assessment["status"] == "PUBLISHED"
+                and assessment["review_status"] == "APPROVED"
+            )
+            if not editable_before_publication and not editable_after_publication:
+                raise ValueError("La correction exige un brouillon ou une autorisation administrative après publication.")
             grade = connection.execute("""
                 SELECT * FROM assessment_grades
                 WHERE tenant_id = ? AND assessment_id = ? AND student_id = ?
