@@ -87,7 +87,7 @@ export const routes: RouteObject[] = [
     path: '/activate-student',
     lazy: async () => {
       const { default: Page } = await import('../../features/students/pages/ActivateStudentPage')
-      return { Component: () => <RequireAuth><Page /></RequireAuth> }
+      return { Component: Page }
     },
   },
   {

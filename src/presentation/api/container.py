@@ -179,6 +179,7 @@ from src.tenancy.application.use_cases.manage_membership_lifecycle import (
     ListTenantMemberships,
 )
 from src.identity.application.use_cases.link_student_account import LinkStudentAccount
+from src.identity.application.use_cases.activate_student_account_invitation import ActivateStudentAccountInvitation
 from src.identity.application.use_cases.get_student_portal_profile import GetStudentPortalProfile
 from src.identity.application.use_cases.manage_student_account_invitation import ManageStudentAccountInvitation
 from src.identity.application.interfaces.student_account_invitation_repository import StudentAccountInvitationRepository
@@ -658,6 +659,13 @@ class ApplicationContainer:
         return ManageStudentAccountInvitation(
             self._student_account_invitation_repository(),
             self._student_repository(),
+        )
+
+    def activate_student_account_invitation(self) -> ActivateStudentAccountInvitation:
+        return ActivateStudentAccountInvitation(
+            invitations=self._student_account_invitation_repository(),
+            users=self._user_repository(),
+            password_hasher=self._password_hasher(),
         )
 
     def get_student_portal_profile(self) -> GetStudentPortalProfile:

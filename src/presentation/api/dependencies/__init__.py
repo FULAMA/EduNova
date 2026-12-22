@@ -135,6 +135,7 @@ from src.identity.application.use_cases.verify_two_factor import (
     VerifyTwoFactor,
 )
 from src.identity.application.use_cases.link_student_account import LinkStudentAccount
+from src.identity.application.use_cases.activate_student_account_invitation import ActivateStudentAccountInvitation
 from src.identity.application.use_cases.get_student_portal_profile import GetStudentPortalProfile
 from src.identity.application.use_cases.manage_student_account_invitation import ManageStudentAccountInvitation
 from src.identity.application.interfaces.user_repository import UserRepository
@@ -197,6 +198,10 @@ def get_link_student_account_use_case() -> LinkStudentAccount:
 
 def get_manage_student_account_invitation_use_case() -> ManageStudentAccountInvitation:
     return get_container().manage_student_account_invitation()
+
+
+def get_activate_student_account_invitation_use_case() -> ActivateStudentAccountInvitation:
+    return get_container().activate_student_account_invitation()
 
 
 def get_student_portal_profile_use_case() -> GetStudentPortalProfile:

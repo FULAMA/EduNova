@@ -150,7 +150,7 @@ class SQLiteUserRepository(UserRepository):
                 two_factor_enabled,
                 two_factor_secret
             FROM users
-            WHERE email = ?
+            WHERE lower(email) = lower(?)
             """
         )
         params = (email,)

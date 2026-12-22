@@ -18,13 +18,15 @@ import './LoginPage.css'
 type LoginLocationState = {
   from?: { pathname?: string }
   registeredEstablishment?: { email: string; tenantSlug: string; tenantName: string }
+  studentActivation?: { email: string }
 }
 
 function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const registered = (location.state as LoginLocationState | null)?.registeredEstablishment
-  const [email, setEmail] = useState(registered?.email ?? '')
+  const studentActivation = (location.state as LoginLocationState | null)?.studentActivation
+  const [email, setEmail] = useState(registered?.email ?? studentActivation?.email ?? '')
   const [password, setPassword] = useState('')
   const [tenantId, setTenantId] = useState(registered?.tenantSlug ?? '')
   const [tenantDetailsOpen, setTenantDetailsOpen] = useState(Boolean(registered))

@@ -9,6 +9,10 @@ from src.identity.domain.entities.student_account_invitation import (
 
 class StudentAccountInvitationRepository(ABC):
     @abstractmethod
+    def is_pending(self, token: str, now: datetime) -> bool:
+        raise NotImplementedError
+
+    @abstractmethod
     def find_active_enrollment_id(
         self, tenant_id: UUID, student_id: UUID
     ) -> UUID | None:
@@ -21,6 +25,20 @@ class StudentAccountInvitationRepository(ABC):
     def consume(
         self, tenant_id: UUID, token: str, user_id: UUID, now: datetime
     ) -> UUID:
+        raise NotImplementedError
+
+    @abstractmethod
+    def activate_account(
+        self,
+        token: str,
+        email: str,
+        user_id: UUID,
+        password_hash: str,
+        *,
+        create_user: bool,
+        now: datetime,
+    ) -> UUID:
+        """Atomically create or attach the student account and consume its invite."""
         raise NotImplementedError
 
     @abstractmethod

@@ -1,6 +1,6 @@
 import hashlib
 from datetime import datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from src.identity.application.interfaces.student_account_invitation_repository import (
     StudentAccountInvitationRepository,
@@ -14,6 +14,20 @@ from src.infrastructure.persistence.database import SQLiteDatabase
 class SQLiteStudentAccountInvitationRepository(StudentAccountInvitationRepository):
     def __init__(self, database: SQLiteDatabase):
         self._database = database
+
+    def is_pending(self, token: str, now: datetime) -> bool:
+        if not token or len(token) > 256:
+            return False
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self._database.connect() as connection:
+            row = connection.execute(
+                """
+                SELECT 1 FROM student_account_invitations
+                WHERE token_hash = ? AND status = 'PENDING' AND expires_at > ?
+                """,
+                (token_hash, now.isoformat()),
+            ).fetchone()
+        return row is not None
 
     def find_active_enrollment_id(
         self, tenant_id: UUID, student_id: UUID
@@ -175,6 +189,159 @@ class SQLiteStudentAccountInvitationRepository(StudentAccountInvitationRepositor
             )
             if updated.rowcount != 1:
                 raise ValueError("Invitation eleve deja consommee.")
+            return UUID(invitation["student_id"])
+
+    def activate_account(
+        self,
+        token: str,
+        email: str,
+        user_id: UUID,
+        password_hash: str,
+        *,
+        create_user: bool,
+        now: datetime,
+    ) -> UUID:
+        if not token or len(token) > 256:
+            raise ValueError("Invitation élève invalide.")
+        token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        normalized_email = email.strip().lower()
+
+        with self._database.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            invitation = connection.execute(
+                """
+                SELECT invitation.id, invitation.tenant_id, invitation.student_id,
+                       invitation.enrollment_id, invitation.expires_at, tenant.active
+                FROM student_account_invitations invitation
+                JOIN tenants tenant ON tenant.id = invitation.tenant_id
+                WHERE invitation.token_hash = ? AND invitation.status = 'PENDING'
+                """,
+                (token_hash,),
+            ).fetchone()
+            if invitation is None:
+                raise ValueError("Invitation invalide, expirée, révoquée ou déjà utilisée.")
+            if not invitation["active"]:
+                raise PermissionError("L’établissement associé à cette invitation est désactivé.")
+            if datetime.fromisoformat(invitation["expires_at"]) <= now:
+                connection.execute(
+                    "UPDATE student_account_invitations SET status = 'EXPIRED' WHERE id = ?",
+                    (invitation["id"],),
+                )
+                connection.commit()
+                raise ValueError("Invitation élève expirée.")
+
+            enrollment = connection.execute(
+                """
+                SELECT 1
+                FROM enrollments enrollment
+                JOIN academic_years academic_year
+                  ON academic_year.tenant_id = enrollment.tenant_id
+                 AND academic_year.id = enrollment.academic_year_id
+                JOIN students student
+                  ON student.tenant_id = enrollment.tenant_id
+                 AND student.id = enrollment.student_id
+                WHERE enrollment.tenant_id = ? AND enrollment.student_id = ?
+                  AND enrollment.id = ? AND enrollment.status = 'ACTIVE'
+                  AND enrollment.end_date IS NULL AND academic_year.status = 'ACTIVE'
+                  AND student.active = 1 AND student.lifecycle_status = 'ENROLLED'
+                """,
+                (
+                    invitation["tenant_id"], invitation["student_id"],
+                    invitation["enrollment_id"],
+                ),
+            ).fetchone()
+            if enrollment is None:
+                raise ValueError("L'inscription associée à cette invitation n'est plus active.")
+
+            existing_email = connection.execute(
+                "SELECT id FROM users WHERE lower(email) = ?",
+                (normalized_email,),
+            ).fetchone()
+            if create_user:
+                if existing_email is not None:
+                    raise PermissionError("Adresse e-mail ou mot de passe invalide.")
+                connection.execute(
+                    """
+                    INSERT INTO users (
+                        id, email, password_hash, role, is_active, lifecycle_status,
+                        two_factor_enabled, two_factor_secret
+                    ) VALUES (?, ?, ?, 'STUDENT', 1, 'ACTIVE', 0, NULL)
+                    """,
+                    (str(user_id), normalized_email, password_hash),
+                )
+            else:
+                account = connection.execute(
+                    """
+                    SELECT id, email, is_active, lifecycle_status
+                    FROM users WHERE id = ?
+                    """,
+                    (str(user_id),),
+                ).fetchone()
+                if (
+                    account is None
+                    or account["email"].strip().lower() != normalized_email
+                    or not account["is_active"]
+                    or account["lifecycle_status"] != "ACTIVE"
+                    or existing_email is None
+                    or existing_email["id"] != str(user_id)
+                ):
+                    raise PermissionError("Adresse e-mail ou mot de passe invalide.")
+
+            membership = connection.execute(
+                """
+                SELECT role, active, lifecycle_status
+                FROM memberships WHERE user_id = ? AND tenant_id = ?
+                """,
+                (str(user_id), invitation["tenant_id"]),
+            ).fetchone()
+            if membership is None:
+                connection.execute(
+                    """
+                    INSERT INTO memberships (
+                        id, user_id, tenant_id, role, active, lifecycle_status
+                    ) VALUES (?, ?, ?, 'STUDENT', 1, 'ACTIVE')
+                    """,
+                    (str(uuid4()), str(user_id), invitation["tenant_id"]),
+                )
+            elif (
+                membership["role"].strip().upper() != "STUDENT"
+                or not membership["active"]
+                or membership["lifecycle_status"] != "ACTIVE"
+            ):
+                raise PermissionError("Ce compte ne peut pas être associé comme élève dans cet établissement.")
+
+            existing_link = connection.execute(
+                """
+                SELECT 1 FROM student_user_links
+                WHERE tenant_id = ? AND (student_id = ? OR user_id = ?)
+                LIMIT 1
+                """,
+                (invitation["tenant_id"], invitation["student_id"], str(user_id)),
+            ).fetchone()
+            if existing_link is not None:
+                raise ValueError("Ce compte ou cet élève est déjà associé.")
+
+            connection.execute(
+                """
+                INSERT INTO student_user_links (
+                    tenant_id, user_id, student_id, created_by, created_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    invitation["tenant_id"], str(user_id), invitation["student_id"],
+                    str(user_id), now.isoformat(),
+                ),
+            )
+            updated = connection.execute(
+                """
+                UPDATE student_account_invitations
+                SET status = 'CONSUMED', consumed_at = ?
+                WHERE id = ? AND status = 'PENDING' AND expires_at > ?
+                """,
+                (now.isoformat(), invitation["id"], now.isoformat()),
+            )
+            if updated.rowcount != 1:
+                raise ValueError("Invitation élève déjà consommée.")
             return UUID(invitation["student_id"])
 
     def find_current(
