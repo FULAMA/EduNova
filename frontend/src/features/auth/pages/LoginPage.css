@@ -329,6 +329,11 @@
   background: var(--color-primary-soft);
 }
 
+.login-portal-access--family {
+  border-inline-start: 3px solid var(--color-accent);
+  background: var(--color-surface);
+}
+
 .login-portal-access strong {
   color: var(--color-text);
   font-size: var(--font-size-sm);

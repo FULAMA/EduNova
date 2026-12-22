@@ -221,6 +221,17 @@ function LoginPage() {
           </p>
         )}
 
+        <aside className="login-portal-access login-portal-access--family" aria-label="Accès au portail parent">
+          <div>
+            <strong>Vous êtes parent d’un élève ?</strong>
+            <p>Connectez-vous avec les identifiants remis par l’établissement. Si vous n’en avez pas, demandez au secrétariat de créer votre accès et de l’associer à votre enfant.</p>
+          </div>
+          <Link to="/app/parent-portal" className="login-portal-access__link">
+            Accéder au portail parent
+            <span aria-hidden="true">→</span>
+          </Link>
+        </aside>
+
         <aside className="login-portal-access" aria-label="Accès au portail professeur">
           <div>
             <strong>Vous enseignez dans cet établissement ?</strong>
