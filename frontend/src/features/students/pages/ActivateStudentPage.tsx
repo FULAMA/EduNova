@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ApiError, apiRequest } from '../../../shared/api/client'
+import './ActivateStudentPage.css'
 
 export default function ActivateStudentPage() {
   const navigate = useNavigate()
@@ -55,32 +56,43 @@ export default function ActivateStudentPage() {
   }
 
   return (
-    <main style={{ maxWidth: 520, margin: '10vh auto', padding: 24 }}>
-      <h1>Activation de l’espace élève</h1>
+    <main className="student-activation-page">
+      <section className="student-activation-card" aria-labelledby="student-activation-title">
+        <header className="student-activation-card__header">
+          <p className="student-activation-card__brand">EduNova</p>
+          <h1 id="student-activation-title">Activez votre espace élève</h1>
+          <p>Une dernière étape pour consulter vos résultats, vos frais scolaires et les informations de votre établissement.</p>
+        </header>
       {activated ? (
-        <>
-          <p role="status">Votre compte est maintenant associé à votre dossier scolaire.</p>
-          <p>Connectez-vous avec <strong>{email.trim().toLowerCase()}</strong> pour ouvrir votre espace élève.</p>
-          <button type="button" onClick={() => navigate('/login', { state: { studentActivation: { email: email.trim().toLowerCase() } } })}>Se connecter</button>
-        </>
+        <div className="student-activation-success" role="status">
+          <span className="student-activation-success__mark" aria-hidden="true">✓</span>
+          <h2>Votre accès est prêt</h2>
+          <p>Votre compte est associé à votre dossier scolaire. Connectez-vous avec <strong>{email.trim().toLowerCase()}</strong> pour ouvrir votre espace.</p>
+          <button className="student-activation-button" type="button" onClick={() => navigate('/login', { state: { studentActivation: { email: email.trim().toLowerCase() } } })}>Se connecter</button>
+        </div>
       ) : (
         <>
-          <p>Créez votre accès élève avec une adresse e-mail et un mot de passe. Votre invitation reliera automatiquement ce compte à votre établissement.</p>
-          {!token ? <p role="alert">Jeton d’activation manquant dans le lien.</p> : null}
-          {error ? <p role="alert">{error}</p> : null}
-          <form onSubmit={(event) => { event.preventDefault(); void activate() }}>
-            <label htmlFor="student-activation-email">Adresse e-mail</label>
-            <input id="student-activation-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
-            <label htmlFor="student-activation-password">Créer un mot de passe</label>
-            <input id="student-activation-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} />
-            <label htmlFor="student-activation-confirm-password">Confirmer le mot de passe</label>
-            <input id="student-activation-confirm-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
-            <button type="submit" disabled={busy || !token}>
+          <p className="student-activation-card__intro">Créez votre accès avec votre adresse e-mail et un mot de passe. L’invitation reliera automatiquement ce compte à votre établissement.</p>
+          {!token ? <p className="student-activation-message student-activation-message--error" role="alert">Le lien d’activation est incomplet. Demandez une nouvelle invitation à votre établissement.</p> : null}
+          {error ? <p className="student-activation-message student-activation-message--error" role="alert">{error}</p> : null}
+          <form className="student-activation-form" onSubmit={(event) => { event.preventDefault(); void activate() }}>
+            <label htmlFor="student-activation-email">Adresse e-mail
+              <input id="student-activation-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} />
+            </label>
+            <label htmlFor="student-activation-password">Créer un mot de passe
+              <input id="student-activation-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={(event) => setPassword(event.target.value)} aria-describedby="student-activation-password-help" />
+              <span className="student-activation-form__hint" id="student-activation-password-help">8 caractères minimum</span>
+            </label>
+            <label htmlFor="student-activation-confirm-password">Confirmer le mot de passe
+              <input id="student-activation-confirm-password" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={passwordConfirmation} onChange={(event) => setPasswordConfirmation(event.target.value)} />
+            </label>
+            <button className="student-activation-button" type="submit" disabled={busy || !token}>
               {busy ? 'Activation en cours…' : 'Créer mon accès élève'}
             </button>
           </form>
         </>
       )}
+      </section>
     </main>
   )
 }

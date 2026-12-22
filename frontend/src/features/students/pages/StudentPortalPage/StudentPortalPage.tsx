@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../../../../shared/api/client'
 import { formatMoney } from '../../../../shared/utils/format'
 import '../../../finance/FinancePage.css'
+import '../../../../shared/styles/portals.css'
+import './StudentPortalPage.css'
 import PublishedAnnouncements from '../../../communications/PublishedAnnouncements'
 import { PortalDocumentRequests } from '../../components/PortalDocumentRequests'
 import {
@@ -26,15 +28,31 @@ function errorMessage(reason: unknown): string {
     return 'Aucune connexion réseau. Les données scolaires ne sont pas enregistrées hors ligne. Réessayez lorsque le réseau sera disponible.'
   }
   if (reason instanceof ApiError && reason.status === 401) {
-    return 'Votre session a expire. Veuillez vous reconnecter.'
+    return 'Votre session a expiré. Veuillez vous reconnecter.'
   }
   if (reason instanceof ApiError && reason.status === 404) {
-    return 'Aucun dossier eleve n est associe a ce compte. Contactez votre etablissement.'
+    return 'Aucun dossier élève n’est associé à ce compte. Contactez votre établissement.'
   }
   if (reason instanceof ApiError && reason.status === 403) {
-    return 'Ce compte ne dispose pas des droits eleve necessaires.'
+    return 'Ce compte ne dispose pas des droits élève nécessaires.'
   }
-  return 'Le portail eleve est temporairement indisponible.'
+  return 'Le portail élève est temporairement indisponible.'
+}
+
+function billingStatusLabel(status: string): string {
+  const normalized = status.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replaceAll(' ', '_')
+  const labels: Record<string, string> = {
+    A_PAYER: 'À payer', PARTIELLEMENT_PAYE: 'Partiellement payé', EN_ORDRE: 'En ordre',
+    EN_RETARD: 'En retard', EXONERE: 'Exonéré',
+  }
+  return labels[normalized] ?? status
+}
+
+function portalDate(value: string | null): string {
+  if (!value) return 'Date non disponible'
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.split('-').reverse().join('/')
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('fr-CD', { dateStyle: 'medium' }).format(date)
 }
 
 export default function StudentPortalPage() {
@@ -93,7 +111,7 @@ export default function StudentPortalPage() {
           setRecordStatus('empty')
           return
         }
-        setRecordError('Les resultats de cette periode sont temporairement indisponibles.')
+        setRecordError('Les résultats de cette période sont temporairement indisponibles.')
         setRecordStatus('error')
       })
     void getMyAttendance(periodId)
@@ -152,87 +170,87 @@ export default function StudentPortalPage() {
   }, [])
 
   if (status === 'loading') {
-    return <main aria-busy="true">Chargement de votre espace eleve...</main>
+    return <section className="student-portal__state" aria-busy="true"><span className="student-portal__loader" aria-hidden="true" /><h1>Ouverture de votre espace élève</h1><p>Nous chargeons vos informations scolaires.</p></section>
   }
 
   if (status === 'error') {
     return (
-      <main role="alert">
-        <h1>Espace eleve indisponible</h1>
+      <section className="student-portal__state" role="alert">
+        <span className="student-portal__state-mark" aria-hidden="true">!</span>
+        <h1>Espace élève indisponible</h1>
         <p>{error}</p>
-        <button type="button" onClick={() => load()}>Reessayer</button>
-      </main>
+        <button type="button" onClick={() => load()}>Réessayer</button>
+      </section>
     )
   }
 
   if (!profile) return null
 
   return (
-    <section aria-labelledby="student-portal-title">
-      <p>Espace eleve</p>
-      <h1 id="student-portal-title">
-        {profile.student.first_name} {profile.student.last_name}
-      </h1>
-      <p>{profile.student.email ?? 'Adresse e-mail non renseignee'}</p>
+    <section className="portal-content student-portal" aria-labelledby="student-portal-title">
+      <header className="student-portal__hero">
+        <div className="student-portal__identity">
+          <span className="student-portal__avatar" aria-hidden="true">{profile.student.first_name.trim().charAt(0)}{profile.student.last_name.trim().charAt(0)}</span>
+          <div><p className="student-portal__eyebrow">Mon espace élève</p><h1 id="student-portal-title">{profile.student.first_name} {profile.student.last_name}</h1><p className="student-portal__email">{profile.student.email ?? 'Adresse e-mail non renseignée'}</p></div>
+        </div>
+        <div className={`student-portal__school-status${profile.assignment && profile.academic_year ? ' is-active' : ''}`}><span className="student-portal__status-dot" aria-hidden="true" /><div><strong>{profile.assignment && profile.academic_year ? 'Affectation active' : 'Affectation à confirmer'}</strong><span>{profile.academic_year?.label ?? 'Année scolaire non renseignée'}</span></div></div>
+      </header>
+      <nav className="student-portal__navigation" aria-label="Accès rapide"><a href="#student-fees">Mes frais</a><a href="#student-results">Résultats et présences</a><a href="#student-documents">Documents</a><a href="#student-report-cards">Bulletins</a></nav>
       <PublishedAnnouncements />
-      <section aria-labelledby="student-school-title">
-        <h2 id="student-school-title">Scolarite</h2>
+      <section className="portal-content__section" aria-labelledby="student-school-title">
+        <h2 id="student-school-title">Scolarité</h2>
         {profile.assignment && profile.academic_year ? (
           <p>
-            Affectation active pour l annee {profile.academic_year.label}.
+            Votre affectation est active pour l’année scolaire {profile.academic_year.label}.
           </p>
         ) : (
-          <p>Aucune affectation active n est disponible.</p>
+          <p>Aucune affectation active n’est disponible. Contactez le secrétariat de votre établissement si cette situation vous semble incorrecte.</p>
         )}
       </section>
-      <section aria-labelledby="student-billing-title">
-        <h2 id="student-billing-title">Mes frais scolaires</h2>
-        {billingStatus === 'loading' ? <p aria-busy="true">Chargement des frais…</p> : null}
-        {billingStatus === 'error' ? <p role="alert">La situation financière est temporairement indisponible. <button type="button" onClick={loadBilling}>Réessayer</button></p> : null}
+      <section className="portal-content__section" id="student-fees" aria-labelledby="student-billing-title">
+        <div className="student-portal__section-heading"><div><p className="student-portal__eyebrow">Suivi financier</p><h2 id="student-billing-title">Mes frais scolaires</h2></div>{billingStatus === 'ready' && billingItems.length > 0 ? <span className={`student-portal__billing-summary${billingItems.some((item) => Number(item.amount_remaining) > 0) ? ' has-balance' : ''}`}>{billingItems.some((item) => Number(item.amount_remaining) > 0) ? `${billingItems.filter((item) => Number(item.amount_remaining) > 0).length} frais à régler` : 'Tout est en ordre'}</span> : null}</div>
+        {billingStatus === 'loading' ? <p aria-busy="true">Chargement de vos frais…</p> : null}
+        {billingStatus === 'error' ? <p className="student-portal__inline-error" role="alert">La situation financière est temporairement indisponible. <button type="button" onClick={loadBilling}>Réessayer</button></p> : null}
         {billingStatus === 'ready' && billingItems.length === 0 ? <p>Aucun frais ne vous a été attribué pour le moment.</p> : null}
         {billingStatus === 'ready' && billingItems.length > 0 ? (
-          <div className="finance-table-scroll"><table className="finance-table">
-            <thead><tr><th>Frais</th><th>Période</th><th>Échéance</th><th>Dû</th><th>Payé</th><th>Reste</th><th>Statut</th></tr></thead>
+          <div className="portal-content__table-scroll"><table className="finance-table student-portal__table">
+            <thead><tr><th>Frais</th><th>Période</th><th>Échéance</th><th>Montant dû</th><th>Payé</th><th>Reste</th><th>Statut</th></tr></thead>
             <tbody>{billingItems.map((item) => <tr key={item.charge_id}>
-              <td>{item.fee_name}</td><td>{[item.academic_year_label, item.period_name].filter(Boolean).join(' · ') || '—'}</td><td>{item.due_date ?? '—'}</td>
-              <td>{formatMoney(item.amount_due, item.currency)}</td><td>{formatMoney(item.amount_paid, item.currency)}</td><td>{formatMoney(item.amount_remaining, item.currency)}</td><td>{item.status}</td>
+              <td><strong>{item.fee_name}</strong><span className="student-portal__fee-currency">{item.currency}</span></td><td>{[item.academic_year_label, item.period_name].filter(Boolean).join(' · ') || '—'}</td><td>{item.due_date ? portalDate(item.due_date) : '—'}</td>
+              <td>{formatMoney(item.amount_due, item.currency)}</td><td>{formatMoney(item.amount_paid, item.currency)}</td><td className={Number(item.amount_remaining) > 0 ? 'student-portal__amount-due' : ''}>{formatMoney(item.amount_remaining, item.currency)}</td><td><span className={`student-portal__badge student-portal__badge--${billingStatusLabel(item.status).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replaceAll(' ', '-')}`}>{billingStatusLabel(item.status)}</span></td>
             </tr>)}</tbody>
           </table></div>
         ) : null}
       </section>
-      <section aria-labelledby="student-data-title">
-        <h2 id="student-data-title">Donnees disponibles</h2>
+      <section className="portal-content__section" id="student-results" aria-labelledby="student-data-title">
+        <div className="student-portal__section-heading"><div><p className="student-portal__eyebrow">Vie scolaire</p><h2 id="student-data-title">Résultats et présences</h2></div></div>
         {periods.length === 0 ? (
-          <p>Aucun resultat academique disponible.</p>
+          <p>Aucun résultat académique n’est disponible pour le moment.</p>
         ) : (
           <>
-            <label htmlFor="student-period">Periode academique</label>
-            <select
-              id="student-period"
-              value={selectedPeriodId}
-              onChange={(event) => loadRecord(event.target.value)}
-            >
+            <label className="student-portal__period" htmlFor="student-period">Période scolaire
+            <select id="student-period" value={selectedPeriodId} onChange={(event) => loadRecord(event.target.value)}>
               {periods.map((period) => (
                 <option key={period.id} value={period.id}>
                   {period.name ?? period.id}
                 </option>
               ))}
-            </select>
-            {recordStatus === 'loading' && <p aria-busy="true">Chargement des resultats...</p>}
-            {recordStatus === 'empty' && <p>Aucun dossier academique pour cette periode.</p>}
+            </select></label>
+            {recordStatus === 'loading' && <p aria-busy="true">Chargement des résultats…</p>}
+            {recordStatus === 'empty' && <p>Aucun résultat n’est disponible pour cette période.</p>}
             {recordStatus === 'error' && <p role="alert">{recordError}</p>}
             {recordStatus === 'success' && record && (
-              <dl>
-                <div><dt>Moyenne generale</dt><dd>{record.general_average}</dd></div>
-                <div><dt>Matieres echouees</dt><dd>{record.failed_subjects}</dd></div>
-                <div><dt>Credits obtenus</dt><dd>{record.credits_obtained} / {record.total_credits}</dd></div>
+              <dl className="student-portal__metrics">
+                <div><dt>Moyenne générale</dt><dd>{record.general_average}</dd></div>
+                <div><dt>Matières à reprendre</dt><dd>{record.failed_subjects}</dd></div>
+                <div><dt>Crédits obtenus</dt><dd>{record.credits_obtained} <span>/ {record.total_credits}</span></dd></div>
               </dl>
             )}
             {recordStatus === 'success' && record && record.subject_results.length > 0 && (
-              <table>
-                <caption>Resultats par matiere</caption>
+              <div className="portal-content__table-scroll"><table className="student-portal__table">
+                <caption>Résultats par matière</caption>
                 <thead>
-                  <tr><th>Matiere</th><th>Moyenne</th><th>Coefficient</th></tr>
+                  <tr><th>Matière</th><th>Moyenne</th><th>Coefficient</th></tr>
                 </thead>
                 <tbody>
                   {record.subject_results.map((subject) => (
@@ -243,33 +261,31 @@ export default function StudentPortalPage() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             )}
-            <section aria-labelledby="student-attendance-title">
+            <section className="student-portal__attendance" aria-labelledby="student-attendance-title">
               <h3 id="student-attendance-title">Présences et absences</h3>
-              {attendanceStatus === 'loading' && <p aria-busy="true">Chargement des presences...</p>}
-              {attendanceStatus === 'error' && <p role="alert">Les presences sont temporairement indisponibles.</p>}
+              {attendanceStatus === 'loading' && <p aria-busy="true">Chargement des présences…</p>}
+              {attendanceStatus === 'error' && <p role="alert">Les présences sont temporairement indisponibles.</p>}
               {attendanceStatus === 'success' && attendance && (
                 attendance.records.length === 0 ? (
-                  <p>Aucun releve de presence pour cette periode.</p>
+                  <p>Aucun relevé de présence pour cette période.</p>
                 ) : (
                   <>
-                    <p>
-                      {attendance.statistics.absences} absence(s), {attendance.statistics.lates} retard(s).
-                    </p>
-                    <table>
-                      <caption>Releves de presence</caption>
-                      <thead><tr><th>Date</th><th>Statut</th><th>Justifie</th></tr></thead>
+                    <p className="student-portal__attendance-summary"><strong>{attendance.statistics.absences}</strong> {attendance.statistics.absences === 1 ? 'absence' : 'absences'} <span aria-hidden="true">·</span> <strong>{attendance.statistics.lates}</strong> {attendance.statistics.lates === 1 ? 'retard' : 'retards'}.</p>
+                    <div className="portal-content__table-scroll"><table className="student-portal__table">
+                      <caption>Relevés de présence</caption>
+                      <thead><tr><th>Date</th><th>Statut</th><th>Justifiée</th></tr></thead>
                       <tbody>
                         {attendance.records.map((entry) => (
                           <tr key={entry.id}>
-                            <td>{entry.attendance_date}</td>
-                            <td>{entry.status}</td>
+                            <td>{portalDate(entry.attendance_date)}</td>
+                            <td>{entry.status === 'ABSENT' ? 'Absent' : entry.status === 'LATE' ? 'En retard' : 'Présent'}</td>
                             <td>{entry.justified ? 'Oui' : 'Non'}</td>
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </table></div>
                   </>
                 )
               )}
@@ -277,22 +293,20 @@ export default function StudentPortalPage() {
           </>
         )}
       </section>
-      <PortalDocumentRequests audience="student" studentId={profile.student.id} />
-      <section aria-labelledby="student-report-cards-title">
-        <h2 id="student-report-cards-title">Bulletins officiels</h2>
-        {reportCardsStatus === 'loading' && <p aria-busy="true">Chargement des bulletins...</p>}
+      <div id="student-documents"><PortalDocumentRequests audience="student" studentId={profile.student.id} /></div>
+      <section className="portal-content__section" id="student-report-cards" aria-labelledby="student-report-cards-title">
+        <div className="student-portal__section-heading"><div><p className="student-portal__eyebrow">Documents scolaires</p><h2 id="student-report-cards-title">Bulletins officiels</h2></div></div>
+        {reportCardsStatus === 'loading' && <p aria-busy="true">Chargement des bulletins…</p>}
         {reportCardsStatus === 'error' && <p role="alert">Les bulletins sont temporairement indisponibles.</p>}
         {reportCardsStatus === 'success' && reportCards.length === 0 && (
           <p>Aucun bulletin officiel disponible.</p>
         )}
         {reportCardsStatus === 'success' && reportCards.length > 0 && (
-          <ul>
+          <ul className="student-portal__report-list">
             {reportCards.map((reportCard) => (
               <li key={reportCard.id}>
-                Version {reportCard.report_version} - {reportCard.issued_at ?? 'Date non disponible'}{' '}
-                <button type="button" onClick={() => void downloadReportCard(reportCard.id)}>
-                  Télécharger le PDF
-                </button>
+                <span className="student-portal__report-icon" aria-hidden="true">PDF</span><span className="student-portal__report-meta"><strong>Bulletin · version {reportCard.report_version}</strong><small>{reportCard.issued_at ? `Publié le ${portalDate(reportCard.issued_at)}` : 'Date non disponible'}</small></span>
+                <button type="button" onClick={() => void downloadReportCard(reportCard.id)}>Télécharger</button>
               </li>
             ))}
           </ul>

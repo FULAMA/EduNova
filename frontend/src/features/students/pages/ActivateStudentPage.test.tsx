@@ -54,6 +54,7 @@ it('lets an invitee create an account without an existing session', async () => 
       password: 'mot-de-passe-eleve',
     }),
   }))
-  expect(host.textContent).toContain('Votre compte est maintenant associé à votre dossier scolaire.')
+  expect(host.textContent).toContain('Votre accès est prêt')
+  expect(host.textContent).toContain('Votre compte est associé à votre dossier scolaire.')
   expect(host.textContent).toContain('Se connecter')
 })

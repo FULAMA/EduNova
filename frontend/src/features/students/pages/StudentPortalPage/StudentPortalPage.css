@@ -1,0 +1,76 @@
+.student-portal { gap: 18px; width: min(100%, 1080px); }
+.student-portal__hero { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: clamp(20px, 4vw, 34px); border: 1px solid var(--color-border); border-radius: 18px; background: linear-gradient(125deg, var(--color-primary-soft), var(--color-surface) 65%); box-shadow: var(--shadow-sm); }
+.student-portal__identity { display: flex; min-width: 0; align-items: center; gap: 16px; }
+.student-portal__avatar { display: grid; flex: 0 0 58px; width: 58px; height: 58px; place-items: center; border: 1px solid color-mix(in srgb, var(--color-primary) 20%, transparent); border-radius: 17px; background: var(--color-surface); color: var(--color-primary); font-size: 18px; font-weight: 800; letter-spacing: -.04em; }
+.student-portal__identity h1 { margin: 2px 0 4px; overflow-wrap: anywhere; color: var(--color-text); font-size: clamp(24px, 3.2vw, 34px); line-height: 1.12; letter-spacing: -.04em; }
+.student-portal__eyebrow { margin: 0; color: var(--color-accent); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.student-portal__email { margin: 0; color: var(--color-text-muted); font-size: 13px; }
+.student-portal__school-status { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.student-portal__school-status > div { display: grid; gap: 3px; }
+.student-portal__school-status strong { color: var(--color-text); font-size: 12px; }
+.student-portal__school-status span:last-child { color: var(--color-text-muted); font-size: 11px; }
+.student-portal__status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--color-warning); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-warning) 12%, transparent); }
+.student-portal__school-status.is-active .student-portal__status-dot { background: var(--color-success); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-success) 12%, transparent); }
+.student-portal__navigation { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 5px; scrollbar-width: thin; }
+.student-portal__navigation a { display: inline-flex; min-height: 40px; flex: 0 0 auto; align-items: center; padding: 0 14px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); color: var(--color-text); font-size: 12px; font-weight: 650; text-decoration: none; transition: background-color 150ms ease, border-color 150ms ease; }
+.student-portal__navigation a:hover { border-color: var(--color-accent); background: var(--color-primary-soft); }
+.student-portal :is(a, button, select):focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+.student-portal__section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.student-portal__section-heading h2 { margin: 3px 0 0; }
+.student-portal__billing-summary { padding: 7px 10px; border: 1px solid color-mix(in srgb, var(--color-success) 25%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--color-success) 8%, var(--color-surface)); color: var(--color-success); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.student-portal__billing-summary.has-balance { border-color: color-mix(in srgb, var(--color-warning) 30%, transparent); background: color-mix(in srgb, var(--color-warning) 8%, var(--color-surface)); color: var(--color-warning); }
+.student-portal__table { min-width: 640px !important; }
+.student-portal__table td { vertical-align: middle; }
+.student-portal__table td strong { color: var(--color-text); }
+.student-portal__fee-currency { display: block; margin-top: 2px; color: var(--color-text-muted); font-size: 10px; }
+.student-portal__amount-due { color: var(--color-warning); font-weight: 750; font-variant-numeric: tabular-nums; }
+.student-portal__badge { display: inline-flex; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-subtle); color: var(--color-text); font-size: 10px; font-weight: 700; white-space: nowrap; }
+.student-portal__badge--en-ordre { border-color: color-mix(in srgb, var(--color-success) 25%, transparent); background: color-mix(in srgb, var(--color-success) 8%, var(--color-surface)); color: var(--color-success); }
+.student-portal__badge--en-retard { border-color: color-mix(in srgb, var(--color-danger) 25%, transparent); background: color-mix(in srgb, var(--color-danger) 8%, var(--color-surface)); color: var(--color-danger); }
+.student-portal__badge--partiellement-paye, .student-portal__badge--partiellement-payé { border-color: color-mix(in srgb, var(--color-warning) 25%, transparent); background: color-mix(in srgb, var(--color-warning) 8%, var(--color-surface)); color: var(--color-warning); }
+.student-portal__period { display: grid; gap: 7px; max-width: 320px; color: var(--color-text); font-size: 12px; font-weight: 700; }
+.student-portal__period select { min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--color-surface); color: var(--color-text); font: inherit; }
+.student-portal__metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.student-portal__metrics > div { display: grid; gap: 7px; min-width: 0; padding: 15px; border: 1px solid var(--color-border); border-radius: 11px; background: var(--color-background); }
+.student-portal__metrics dt { color: var(--color-text-muted); font-size: 11px; }
+.student-portal__metrics dd { margin: 0; color: var(--color-primary); font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.student-portal__metrics dd span { color: var(--color-text-muted); font-size: 14px; font-weight: 600; }
+.student-portal__table caption { padding: 10px 0; color: var(--color-text-muted); font-size: 11px; text-align: left; }
+.student-portal__attendance { display: grid; gap: 12px; padding-top: 18px; border-top: 1px solid var(--color-border); }
+.student-portal__attendance h3 { margin: 0; color: var(--color-text); }
+.student-portal__attendance-summary { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--color-text-muted); font-size: 12px; }
+.student-portal__attendance-summary strong { color: var(--color-text); font-size: 15px; }
+.student-portal__report-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.student-portal__report-list li { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-background); }
+.student-portal__report-icon { display: grid; flex: 0 0 38px; height: 38px; place-items: center; border-radius: 9px; background: var(--color-primary-soft); color: var(--color-primary); font-size: 10px; font-weight: 800; }
+.student-portal__report-meta { display: grid; flex: 1; gap: 4px; min-width: 0; color: var(--color-text); font-size: 12px; }
+.student-portal__report-meta small { color: var(--color-text-muted); font-size: 11px; }
+.student-portal__report-list button, .student-portal__inline-error button { min-height: 40px; padding: 0 13px; border: 1px solid var(--color-primary); border-radius: 8px; background: var(--color-primary); color: var(--color-surface); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+.student-portal__inline-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.student-portal__inline-error button { margin-left: auto; }
+.student-portal__state { display: grid; width: min(calc(100% - 32px), 580px); min-height: 230px; align-content: center; justify-items: center; gap: 11px; margin: clamp(32px, 10vh, 100px) auto; padding: 28px; border: 1px solid var(--color-border); border-radius: 16px; background: var(--color-surface); text-align: center; }
+.student-portal__state h1 { margin: 0; color: var(--color-text); font-size: 23px; }
+.student-portal__state p { margin: 0; color: var(--color-text-muted); line-height: 1.6; }
+.student-portal__state button { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--color-primary); color: var(--color-surface); font: inherit; font-weight: 700; cursor: pointer; }
+.student-portal__loader { width: 28px; height: 28px; border: 3px solid var(--color-primary-soft); border-top-color: var(--color-primary); border-radius: 50%; animation: student-portal-spin 800ms linear infinite; }
+.student-portal__state-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--color-danger) 9%, var(--color-surface)); color: var(--color-danger); font-size: 19px; font-weight: 800; }
+@keyframes student-portal-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 700px) {
+  .student-portal { gap: 14px; }
+  .student-portal__hero { align-items: stretch; flex-direction: column; gap: 15px; }
+  .student-portal__school-status { align-self: flex-start; }
+  .student-portal__metrics { grid-template-columns: 1fr; }
+  .student-portal__report-list li { flex-wrap: wrap; }
+  .student-portal__report-list button { width: 100%; }
+}
+
+@media (max-width: 480px) {
+  .student-portal__avatar { flex-basis: 48px; width: 48px; height: 48px; border-radius: 14px; }
+  .student-portal__section-heading { align-items: flex-start; flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-portal__loader { animation: none; border-top-color: var(--color-primary-soft); }
+  .student-portal__navigation a { transition: none; }
+}

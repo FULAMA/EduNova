@@ -64,7 +64,7 @@ it('renders the authenticated student profile and explicit unavailable data stat
 
   expect(host.textContent).toContain('Ada Lovelace')
   expect(host.textContent).toContain('Aucune affectation active')
-  expect(host.textContent).toContain('Aucun resultat academique')
+  expect(host.textContent).toContain('Aucun résultat académique')
 })
 
 it('loads and renders the authenticated student academic record', async () => {
@@ -96,11 +96,11 @@ it('loads and renders the authenticated student academic record', async () => {
   await act(async () => root?.render(createElement(StudentPortalPage)))
 
   expect(mockRecord).toHaveBeenCalledWith('period-1')
-  expect(host.textContent).toContain('Moyenne generale13.2')
-  expect(host.textContent).toContain('Credits obtenus20 / 30')
+  expect(host.textContent).toContain('Moyenne générale13.2')
+  expect(host.textContent).toContain('Crédits obtenus20 / 30')
   expect(host.textContent).toContain('Mathematiques')
-  expect(host.textContent).toContain('2026-10-20')
-  expect(host.textContent).toContain('1 absence(s), 0 retard(s).')
+  expect(host.textContent).toContain('20/10/2026')
+  expect(host.textContent).toContain('1 absence · 0 retards.')
 })
 
 it('explains when the authenticated session has expired', async () => {
@@ -111,5 +111,5 @@ it('explains when the authenticated session has expired', async () => {
   root = createRoot(host)
   await act(async () => root?.render(createElement(StudentPortalPage)))
 
-  expect(host.textContent).toContain('Votre session a expire')
+  expect(host.textContent).toContain('Votre session a expiré')
 })
