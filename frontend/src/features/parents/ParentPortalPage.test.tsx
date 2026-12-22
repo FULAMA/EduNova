@@ -60,10 +60,12 @@ it('shows only official bulletins for linked children', async () => {
   await act(async () => root?.render(createElement(ParentPortalPage)))
 
   expect(host.textContent).toContain('Amina Kabila')
-  expect(host.textContent).toContain('Association enregistrée par l’établissement')
+  expect(host.textContent).toContain('Responsable légal')
   expect(host.textContent).toContain('Bulletin officiel · version 2')
+  expect(host.textContent).toContain('Présences et absences')
+  expect(host.textContent).toContain('Frais scolaires')
+  expect(host.querySelector('a[href="#parent-report-cards"]')).not.toBeNull()
   expect(host.textContent).not.toContain('Factures')
-  expect(host.textContent).not.toContain('Présences')
   expect(mockCards).toHaveBeenCalledWith('student-1')
 })
 
