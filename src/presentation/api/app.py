@@ -153,6 +153,7 @@ from src.presentation.api.dependencies import (
     get_list_tenant_memberships_use_case,
     get_change_membership_status_use_case,
     get_container,
+    get_activate_student_account_invitation_use_case,
 )
 
 from src.presentation.api.routes.academic_records import (
@@ -314,6 +315,7 @@ def create_app(
     app.dependency_overrides[get_link_student_account_use_case] = container.link_student_account
     app.dependency_overrides[get_student_portal_profile_use_case] = container.get_student_portal_profile
     app.dependency_overrides[get_manage_student_account_invitation_use_case] = container.manage_student_account_invitation
+    app.dependency_overrides[get_activate_student_account_invitation_use_case] = container.activate_student_account_invitation
     app.dependency_overrides[get_prepare_report_card_use_case] = container.prepare_report_card
     app.dependency_overrides[get_publish_report_card_use_case] = container.publish_report_card
     app.dependency_overrides[get_list_student_report_cards_use_case] = container.list_student_report_cards

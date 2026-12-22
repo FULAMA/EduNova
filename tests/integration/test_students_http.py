@@ -480,17 +480,9 @@ def test_student_account_status_reflects_verified_active_link():
     }
 
 
-def test_student_can_atomically_consume_invitation_and_link_existing_school_account():
-    admin_client, container, admin = create_client()
+def test_student_can_activate_invitation_and_create_tenant_account_without_prior_login():
+    admin_client, container, _ = create_client()
     student_id = insert_student(container)
-    student_user = User(uuid4(), "student-activation@example.test", "hashed-password", "STUDENT")
-    container._user_repository().save(student_user)
-    seed_membership(container, student_user.id, role="STUDENT")
-    student_token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
-        user_id=student_user.id, role="STUDENT", tenant_id=TEST_TENANT_ID,
-    )
-    student_client = TestClient(create_app(container))
-    student_client.headers["Authorization"] = f"Bearer {student_token}"
 
     invitation = admin_client.post(
         f"/students/{student_id}/account/invitations"
@@ -498,11 +490,32 @@ def test_student_can_atomically_consume_invitation_and_link_existing_school_acco
     assert invitation.status_code == 201, invitation.text
     token = invitation.json()["token"]
 
-    activated = student_client.post(
-        "/student-account/activate", json={"token": token}
+    activation_client = TestClient(create_app(container))
+    credentials = {
+        "email": "student-activation@example.test",
+        "password": "eleve-mot-de-passe-solide",
+    }
+    activated = activation_client.post(
+        "/student-account/activate", json={"token": token, **credentials}
     )
     assert activated.status_code == 200, activated.text
     assert activated.json() == {"status": "ACTIVATED", "student_id": str(student_id)}
+    student_user = container._user_repository().find_by_email(credentials["email"])
+    assert student_user is not None
+    assert student_user.role == "STUDENT"
+    membership = container._membership_repository().find_by_user_and_tenant(
+        student_user.id, TEST_TENANT_ID
+    )
+    assert membership is not None
+    assert membership.role.value == "STUDENT"
+    assert membership.active
+
+    student_token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
+        user_id=student_user.id, role="STUDENT", tenant_id=TEST_TENANT_ID,
+    )
+    student_client = TestClient(create_app(container))
+    student_client.headers["Authorization"] = f"Bearer {student_token}"
+    assert student_client.get("/me/student").status_code == 200
 
     with container._database.connect() as connection:
         link = connection.execute(
@@ -518,7 +531,9 @@ def test_student_can_atomically_consume_invitation_and_link_existing_school_acco
     assert link["created_by"] == str(student_user.id)
     assert invitation_status["status"] == "CONSUMED"
 
-    replay = student_client.post("/student-account/activate", json={"token": token})
+    replay = activation_client.post(
+        "/student-account/activate", json={"token": token, **credentials}
+    )
     assert replay.status_code == 409
 
     with container._database.connect() as connection:
@@ -533,14 +548,6 @@ def test_student_can_atomically_consume_invitation_and_link_existing_school_acco
 def test_student_activation_rechecks_enrollment_after_invitation_issue():
     admin_client, container, _ = create_client()
     student_id = insert_student(container)
-    student_user = User(uuid4(), "student-transfer@example.test", "hashed-password", "STUDENT")
-    container._user_repository().save(student_user)
-    seed_membership(container, student_user.id, role="STUDENT")
-    student_token = JwtService(secret_key=TEST_JWT_SECRET).create_access_token(
-        user_id=student_user.id, role="STUDENT", tenant_id=TEST_TENANT_ID,
-    )
-    student_client = TestClient(create_app(container))
-    student_client.headers["Authorization"] = f"Bearer {student_token}"
 
     invitation = admin_client.post(
         f"/students/{student_id}/account/invitations"
@@ -552,8 +559,13 @@ def test_student_activation_rechecks_enrollment_after_invitation_issue():
             (str(TEST_TENANT_ID), str(student_id)),
         )
 
-    response = student_client.post(
-        "/student-account/activate", json={"token": invitation.json()["token"]}
+    credentials = {
+        "email": "student-transfer@example.test",
+        "password": "eleve-mot-de-passe-solide",
+    }
+    response = TestClient(create_app(container)).post(
+        "/student-account/activate",
+        json={"token": invitation.json()["token"], **credentials},
     )
     assert response.status_code == 409
     with container._database.connect() as connection:
@@ -562,3 +574,39 @@ def test_student_activation_rechecks_enrollment_after_invitation_issue():
             (str(TEST_TENANT_ID), str(student_id)),
         ).fetchone()[0]
     assert links == 0
+    assert container._user_repository().find_by_email(credentials["email"]) is None
+
+
+def test_student_invitation_can_attach_an_existing_account_with_its_password():
+    admin_client, container, _ = create_client()
+    student_id = insert_student(container)
+    email = "already-registered-student@example.test"
+    password = "existing-eleve-password"
+    student_user = User(
+        uuid4(), email, container._password_hasher().hash(password), "STUDENT"
+    )
+    container._user_repository().save(student_user)
+
+    invitation = admin_client.post(f"/students/{student_id}/account/invitations")
+    assert invitation.status_code == 201, invitation.text
+    response = TestClient(create_app(container)).post(
+        "/student-account/activate",
+        json={
+            "token": invitation.json()["token"],
+            "email": email,
+            "password": password,
+        },
+    )
+
+    assert response.status_code == 200, response.text
+    membership = container._membership_repository().find_by_user_and_tenant(
+        student_user.id, TEST_TENANT_ID
+    )
+    assert membership is not None and membership.active
+    with container._database.connect() as connection:
+        link = connection.execute(
+            "SELECT user_id, student_id FROM student_user_links WHERE tenant_id = ? AND student_id = ?",
+            (str(TEST_TENANT_ID), str(student_id)),
+        ).fetchone()
+    assert link["user_id"] == str(student_user.id)
+    assert link["student_id"] == str(student_id)
