@@ -329,10 +329,8 @@
   background: var(--color-primary-soft);
 }
 
-.login-portal-access--family {
-  border-inline-start: 3px solid var(--color-accent);
-  background: var(--color-surface);
-}
+.login-portal-access { gap: 8px; margin-bottom: var(--space-4); padding: 12px 14px; }
+.login-portal-access__links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 
 .login-portal-access strong {
   color: var(--color-text);
@@ -364,6 +362,12 @@
   outline: 3px solid var(--color-primary);
   outline-offset: 3px;
 }
+
+.login-portal-access__link { min-height: 38px; font-size: 12px; }
+.login-portal-access__help { color: var(--color-text-muted); font-size: 12px; }
+.login-portal-access__help summary { width: fit-content; color: var(--color-primary); font-weight: 650; cursor: pointer; }
+.login-portal-access__help summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; border-radius: 2px; }
+.login-portal-access__help p { margin-top: 7px; }
 
 @media (forced-colors: active) {
   .login-portal-access { border: 1px solid CanvasText; }

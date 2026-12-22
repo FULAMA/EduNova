@@ -1,4 +1,5 @@
 import pyotp
+from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -6,6 +7,12 @@ from fastapi.testclient import TestClient
 from src.infrastructure.security.jwt_service import JwtService
 from src.identity.infrastructure.security.argon2_password_hasher import (
     Argon2PasswordHasher,
+)
+from src.identity.application.use_cases.verify_login_two_factor import (
+    VerifyLoginTwoFactor,
+)
+from src.identity.infrastructure.security.pyotp_two_factor_service import (
+    PyOtpTwoFactorService,
 )
 from src.identity.domain.entities.user import User
 from src.infrastructure.repositories.sqlite_user_repository import (
@@ -17,6 +24,17 @@ from tests.support.security import TEST_JWT_SECRET
 from tests.support.tenant import TEST_TENANT_ID, seed_membership
 
 
+
+
+class FixedTimeTwoFactorService(PyOtpTwoFactorService):
+    def __init__(self, fixed_time: float):
+        self._fixed_time = fixed_time
+
+    def verify_code(self, secret: str, code: str) -> bool:
+        if not secret.strip() or not code.isdigit() or len(code) != 6:
+            return False
+        fixed_datetime = datetime.fromtimestamp(self._fixed_time, timezone.utc)
+        return pyotp.TOTP(secret).verify(code, for_time=fixed_datetime)
 
 
 def create_test_environment():
@@ -193,6 +211,22 @@ def test_verify_login_two_factor_http_persists_across_restart():
     db_path = temp_file.name
 
     try:
+        # Freeze the TOTP clock so this persistence test cannot cross the
+        # 30-second boundary between generating and replaying the code.
+        fixed_time = 1_700_000_000.0
+
+        def create_fixed_time_use_case(container):
+            return VerifyLoginTwoFactor(
+                user_repository=container._user_repository(),
+                membership_repository=container._membership_repository(),
+                tenant_repository=container._tenant_repository(),
+                two_factor_service=FixedTimeTwoFactorService(fixed_time),
+                jwt_service=container._jwt_service(),
+                rate_limiter=container._rate_limiter(),
+                totp_anti_replay_repository=container._totp_anti_replay_repository(),
+                time_provider=lambda: fixed_time,
+            )
+
         # First process instance
         container1 = ApplicationContainer(database_path=db_path)
         hasher = Argon2PasswordHasher()
@@ -208,11 +242,16 @@ def test_verify_login_two_factor_http_persists_across_restart():
         )
         container1._user_repository().save(user)
         seed_membership(container1, user.id, tenant_id=TEST_TENANT_ID, role="ADMIN")
-        client1 = TestClient(create_app(container1))
+        client1 = TestClient(
+            create_app(
+                container1,
+                verify_login_two_factor_use_case=create_fixed_time_use_case(container1),
+            )
+        )
 
         jwt_service = container1._jwt_service()
         token1 = jwt_service.create_two_factor_token(user.id, TEST_TENANT_ID)
-        code = pyotp.TOTP(secret).now()
+        code = pyotp.TOTP(secret).at(int(fixed_time))
 
         # Session 1 on instance 1 succeeds
         resp1 = client1.post("/auth/2fa/login", json={"two_factor_token": token1, "code": code})
@@ -225,7 +264,12 @@ def test_verify_login_two_factor_http_persists_across_restart():
 
         # Second process instance on same db
         container2 = ApplicationContainer(database_path=db_path)
-        client2 = TestClient(create_app(container2))
+        client2 = TestClient(
+            create_app(
+                container2,
+                verify_login_two_factor_use_case=create_fixed_time_use_case(container2),
+            )
+        )
         token2 = container2._jwt_service().create_two_factor_token(user.id, TEST_TENANT_ID)
 
         # Replay attempt on instance 2 is rejected

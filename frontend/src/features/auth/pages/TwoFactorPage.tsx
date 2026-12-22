@@ -76,25 +76,18 @@ export default function TwoFactorPage() {
 
     } catch (err) {
       const error = describeAuthError(err)
-      setError(error.message)
+      const normalizedMessage = error.message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      const lockedOut = error.status === 429 || normalizedMessage.includes('tentatives')
+      const expired = normalizedMessage.includes('token 2fa') || normalizedMessage.includes('consomme')
+      setError(lockedOut
+        ? 'Trop de codes incorrects. Recommencez la connexion pour obtenir un nouveau code.'
+        : expired
+          ? 'Cette vérification a expiré. Recommencez la connexion pour recevoir un nouveau code.'
+          : error.message)
       
       // Nettoyage du code en cas d'erreur
       setCode('')
       
-      // Si le token 2FA a expiré ou été consommé (pas juste "invalide" qui peut être le code)
-      if (error.message.includes('Token 2FA') || error.message.includes('consomme')) {
-        setError('Votre session 2FA a expiré. Veuillez vous reconnecter.')
-        setTimeout(() => {
-          navigate('/login', { replace: true })
-        }, 3000)
-      }
-      
-      // Si trop de tentatives
-      if (error.message.includes('tentatives') || error.message.includes('2FA depasse')) {
-        setTimeout(() => {
-          navigate('/login', { replace: true })
-        }, 5000)
-      }
     } finally {
       setIsSubmitting(false)
     }
@@ -106,25 +99,17 @@ export default function TwoFactorPage() {
     setCode(numericValue)
   }
 
-  // Soumission automatique si 6 chiffres
-  function handleCodeComplete(value: string) {
-    if (value.length === 6 && !isSubmitting) {
-      handleSubmit(new Event('submit') as any)
-    }
-  }
-
   return (
     <main className="two-factor-page">
       <div className="two-factor-page__container">
         <div className="two-factor-page__card">
-          <h1 className="two-factor-page__title">
-            Vérification à deux facteurs
-          </h1>
+          <header className="two-factor-page__header">
+            <p className="two-factor-page__eyebrow">Sécurité du compte · étape 2 sur 2</p>
+            <h1 id="two-factor-title" className="two-factor-page__title">Vérification à deux facteurs</h1>
+          </header>
           
           <p className="two-factor-page__description">
-            Un code de vérification a été envoyé à votre application
-            <br />
-            d'authentification. Saisissez-le ci-dessous.
+            Saisissez le code affiché dans l’application d’authentification associée à votre compte.
           </p>
           
           <p className="two-factor-page__email">
@@ -132,12 +117,12 @@ export default function TwoFactorPage() {
           </p>
 
           {error && (
-            <div className="two-factor-page__error">
+            <div id="code-error" className="two-factor-page__error" role="alert" aria-live="assertive">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="two-factor-page__form">
+          <form onSubmit={handleSubmit} className="two-factor-page__form" aria-busy={isSubmitting}>
             <div className="two-factor-page__code-container">
               <label htmlFor="code" className="two-factor-page__code-label">
                 Code à 6 chiffres
@@ -153,7 +138,6 @@ export default function TwoFactorPage() {
                 onPaste={(e) => {
                   const pasted = e.clipboardData.getData('text')
                   handleCodeChange(pasted)
-                  handleCodeComplete(pasted)
                   e.preventDefault()
                 }}
                 inputMode="numeric"
@@ -167,7 +151,7 @@ export default function TwoFactorPage() {
                 aria-describedby={error ? 'code-error' : undefined}
               />
               <p className="two-factor-page__code-hint">
-                Le code expire après 30 secondes
+                Le code change régulièrement. Utilisez celui affiché actuellement.
               </p>
             </div>
 
@@ -182,7 +166,7 @@ export default function TwoFactorPage() {
                   Vérification en cours...
                 </>
               ) : (
-                'Vérifier'
+                'Valider et continuer'
               )}
             </button>
           </form>
@@ -190,7 +174,7 @@ export default function TwoFactorPage() {
           <div className="two-factor-page__footer">
             <button
               type="button"
-              onClick={() => navigate('/login', { replace: true })}
+              onClick={() => navigate('/login', { replace: true, state: state?.from ? { from: state.from } : undefined })}
               className="two-factor-page__cancel"
               disabled={isSubmitting}
             >

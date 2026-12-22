@@ -144,6 +144,8 @@ describe('TwoFactorPage', () => {
 
     const error = host.querySelector('.two-factor-page__error')
     expect(error?.textContent).toContain('Code 2FA invalide')
+    expect(error?.getAttribute('role')).toBe('alert')
+    expect(input.getAttribute('aria-describedby')).toBe('code-error')
   })
 
   it('calls verifyLoginTwoFactor with correct data', async () => {

@@ -217,3 +217,15 @@
 .two-factor-page__cancel:hover:not(:disabled) { color: var(--color-text); background: var(--color-surface-subtle); }
 .two-factor-page button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .two-factor-page * { animation: none !important; transition: none !important; } }
+
+.two-factor-page__header { display: grid; gap: 8px; }
+.two-factor-page__eyebrow { margin: 0; color: var(--color-accent); font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.two-factor-page__title { margin: 0; }
+.two-factor-page__description { margin-top: 12px; }
+.two-factor-page__email { overflow-wrap: anywhere; line-height: 1.5; }
+.two-factor-page__error { text-align: left; line-height: 1.5; }
+.two-factor-page__code-input { width: 100%; box-sizing: border-box; letter-spacing: .35em; }
+.two-factor-page :is(button, input):focus-visible { outline: 3px solid var(--color-accent); outline-offset: 3px; }
+.two-factor-page__submit, .two-factor-page__cancel { min-height: 46px; }
+@media (max-width: 480px) { .two-factor-page__code-input { font-size: 1.35rem; letter-spacing: .25em; } }
+@media (prefers-reduced-motion: reduce) { .two-factor-page__spinner { animation: none; } }

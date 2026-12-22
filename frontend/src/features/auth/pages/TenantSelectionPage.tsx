@@ -17,7 +17,7 @@ import { describeAuthError } from '../../../shared/api/client.errors'
 export default function TenantSelectionPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  
+
   // Récupérer les données passées depuis LoginPage
   const state = location.state as {
     email?: string
@@ -26,14 +26,16 @@ export default function TenantSelectionPage() {
     from?: { pathname?: string }
   } | null
 
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null)
-
   // Données par défaut si pas de state
   const tenantSelectionToken = state?.tenantSelectionToken || ''
   const availableTenants = state?.availableTenants || []
   const email = state?.email || ''
+
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(() =>
+    availableTenants.length === 1 ? availableTenants[0].tenant_id : null,
+  )
 
   // Redirection si pas de données nécessaires
   useEffect(() => {
@@ -46,9 +48,13 @@ export default function TenantSelectionPage() {
     return null
   }
 
-  // Sélection automatique si un seul tenant
-  if (availableTenants.length === 1 && !selectedTenantId) {
-    setSelectedTenantId(availableTenants[0].tenant_id)
+  function roleLabel(role: string): string {
+    const labels: Record<string, string> = {
+      ADMIN: 'Administration', DIRECTION: 'Direction', ACCOUNTANT: 'Comptabilité',
+      CASHIER: 'Caisse', PROF: 'Enseignant', TEACHER: 'Enseignant',
+      PARENT: 'Parent', STUDENT: 'Élève',
+    }
+    return labels[role.toUpperCase()] ?? role
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -114,15 +120,10 @@ export default function TenantSelectionPage() {
 
     } catch (err) {
       const error = describeAuthError(err)
-      setError(error.message)
-      
-      // Si le token de sélection a expiré ou été consommé
-      if (error.message.includes('Jeton de selection') || error.message.includes('consomme')) {
-        setError('Votre session de sélection a expiré. Veuillez vous reconnecter.')
-        setTimeout(() => {
-          navigate('/login', { replace: true })
-        }, 3000)
-      }
+      const normalizedMessage = error.message.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      setError(normalizedMessage.includes('jeton de selection') || normalizedMessage.includes('consomme')
+        ? 'Votre sélection a expiré. Retournez à la connexion pour recommencer.'
+        : error.message)
     } finally {
       setIsSubmitting(false)
     }
@@ -131,24 +132,24 @@ export default function TenantSelectionPage() {
   return (
     <main className="tenant-selection-page">
       <div className="tenant-selection-page__container">
-        <div className="tenant-selection-page__card">
-          <h1 className="tenant-selection-page__title">
+        <section className="tenant-selection-page__card" aria-labelledby="tenant-selection-title">
+          <header className="tenant-selection-page__header">
+            <p className="tenant-selection-page__eyebrow">Accès EduNova</p>
+          <h1 id="tenant-selection-title" className="tenant-selection-page__title">
             Sélectionner un établissement
           </h1>
-          
           <p className="tenant-selection-page__description">
-            Vous êtes connecté en tant que <strong>{email}</strong>.
-            <br />
-            Veuillez choisir l'établissement que vous souhaitez gérer.
+            Votre compte <strong>{email}</strong> donne accès à plusieurs établissements. Choisissez celui que vous souhaitez ouvrir.
           </p>
+          </header>
 
           {error && (
-            <div className="tenant-selection-page__error">
+            <div className="tenant-selection-page__error" role="alert" aria-live="assertive">
               {error}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="tenant-selection-page__form">
+          <form onSubmit={handleSubmit} className="tenant-selection-page__form" aria-busy={isSubmitting}>
             <fieldset className="tenant-selection-page__fieldset">
               <legend className="tenant-selection-page__legend">
                 Établissements disponibles
@@ -174,7 +175,7 @@ export default function TenantSelectionPage() {
                         {tenant.tenant_name}
                       </span>
                       <span className="tenant-selection-page__tenant-role">
-                        Rôle : {tenant.role}
+                        {roleLabel(tenant.role)}
                       </span>
                     </div>
                   </label>
@@ -191,7 +192,7 @@ export default function TenantSelectionPage() {
                 {isSubmitting ? (
                   <>
                     <span className="tenant-selection-page__spinner" />
-                    Connexion en cours...
+                    Connexion en cours…
                   </>
                 ) : (
                   'Continuer'
@@ -200,10 +201,7 @@ export default function TenantSelectionPage() {
               
               <button
                 type="button"
-                onClick={() => navigate('/login', {
-                  replace: true,
-                  state: state?.from ? { from: state.from } : undefined,
-                })}
+                onClick={() => navigate('/login', { replace: true, state: state?.from ? { from: state.from } : undefined })}
                 className="tenant-selection-page__cancel"
                 disabled={isSubmitting}
               >
@@ -211,7 +209,7 @@ export default function TenantSelectionPage() {
               </button>
             </div>
           </form>
-        </div>
+        </section>
       </div>
     </main>
   )

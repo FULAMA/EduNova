@@ -152,7 +152,9 @@ describe('Sidebar', () => {
     expect(directLinks).toEqual([
       '/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence',
     ])
-    expect(page.querySelector('.sidebar__all-modules summary')?.textContent).toContain('Tous les autres modules')
+    expect(page.querySelector('.sidebar__all-modules summary')?.textContent).toContain('Autres espaces')
+    expect(page.querySelector('.sidebar__daily-title')?.textContent).toBe('Actions fréquentes')
+    expect(page.querySelector('label[for="sidebar-search"]')?.textContent).toBe('Que voulez-vous faire ?')
     expect((page.querySelector('.sidebar__all-modules') as HTMLDetailsElement).open).toBe(false)
   })
 

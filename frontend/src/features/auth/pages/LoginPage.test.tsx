@@ -58,6 +58,8 @@ describe('LoginPage', () => {
     expect(host.querySelector('input[name="email"]')).not.toBeNull()
     expect(host.querySelector('input[name="password"]')).not.toBeNull()
     expect(host.querySelector('a[href="/app/parent-portal"]')?.textContent).toContain('Accéder au portail parent')
+    expect(host.querySelector('a[href="/app/student-portal"]')?.textContent).toContain('Accéder au portail élève')
+    expect(host.querySelector('a[href="/app/teacher-portal"]')?.textContent).toContain('Accéder au portail professeur')
   })
 
   it.each([

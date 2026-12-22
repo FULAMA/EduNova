@@ -221,26 +221,20 @@ function LoginPage() {
           </p>
         )}
 
-        <aside className="login-portal-access login-portal-access--family" aria-label="Accès au portail parent">
+        <aside className="login-portal-access" aria-label="Accès aux portails">
           <div>
-            <strong>Vous êtes parent d’un élève ?</strong>
-            <p>Connectez-vous avec les identifiants remis par l’établissement. Si vous n’en avez pas, demandez au secrétariat de créer votre accès et de l’associer à votre enfant.</p>
+            <strong>Choisissez votre espace</strong>
+            <p>Connectez-vous pour ouvrir votre portail selon votre rôle.</p>
           </div>
-          <Link to="/app/parent-portal" className="login-portal-access__link">
-            Accéder au portail parent
-            <span aria-hidden="true">→</span>
-          </Link>
-        </aside>
-
-        <aside className="login-portal-access" aria-label="Accès au portail professeur">
-          <div>
-            <strong>Vous enseignez dans cet établissement ?</strong>
-            <p>Connectez-vous avec vos identifiants habituels pour ouvrir votre espace professeur.</p>
-          </div>
-          <Link to="/app/teacher-portal" className="login-portal-access__link">
-            Accéder au portail professeur
-            <span aria-hidden="true">→</span>
-          </Link>
+          <nav className="login-portal-access__links" aria-label="Portails disponibles">
+            <Link to="/app/parent-portal" className="login-portal-access__link">Accéder au portail parent<span aria-hidden="true">→</span></Link>
+            <Link to="/app/student-portal" className="login-portal-access__link">Accéder au portail élève<span aria-hidden="true">→</span></Link>
+            <Link to="/app/teacher-portal" className="login-portal-access__link">Accéder au portail professeur<span aria-hidden="true">→</span></Link>
+          </nav>
+          <details className="login-portal-access__help">
+            <summary>Vous n’avez pas de compte parent ?</summary>
+            <p>Demandez au secrétariat de créer votre accès et de l’associer au dossier de votre enfant.</p>
+          </details>
         </aside>
 
         <form className="login-form" onSubmit={handleLoginSubmit}>

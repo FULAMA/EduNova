@@ -236,10 +236,10 @@ export function Sidebar({
 
         <nav className="sidebar__navigation" data-tour-target="navigation" aria-label="Rubriques de l’établissement">
           <div className="sidebar__search">
-            <label htmlFor="sidebar-search">Rechercher une action ou un espace</label>
+            <label htmlFor="sidebar-search">Que voulez-vous faire ?</label>
             <div className="sidebar__search-field">
               <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
-              <input id="sidebar-search" type="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex. ajouter un élève, payer un frais" />
+              <input id="sidebar-search" type="search" autoComplete="off" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Ex. inscrire un élève, noter un paiement" />
               {query && <button type="button" aria-label="Effacer la recherche" onClick={() => setQuery('')}><Icon name="close" size={16} /></button>}
             </div>
           </div>
@@ -249,14 +249,14 @@ export function Sidebar({
             <>
               {dailyItems.length > 0 && (
                 <section className="sidebar__daily" aria-label="Accès direct">
-                  <p className="sidebar__daily-title">Accès direct</p>
+                  <p className="sidebar__daily-title">Actions fréquentes</p>
                   {renderLinks(dailyItems)}
                 </section>
               )}
               {otherItems.length > 0 && (
                 <details className="sidebar__all-modules" open={otherItems.some(currentItem)}>
                   <summary className="sidebar__section-label">
-                    <span>Tous les autres modules</span>
+                    <span>Autres espaces</span>
                     <span className="sidebar__group-count">{otherItems.length}</span>
                   </summary>
                   <div className="sidebar__all-modules-content">{renderGroups(otherItems)}</div>

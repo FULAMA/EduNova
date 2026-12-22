@@ -32,6 +32,10 @@ test.describe('EduNova Authentication E2E Tests', () => {
     await expect(page.locator('input[type="password"]')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Accéder au portail professeur' }))
       .toHaveAttribute('href', '/app/teacher-portal');
+    await expect(page.getByRole('link', { name: 'Accéder au portail parent' }))
+      .toHaveAttribute('href', '/app/parent-portal');
+    await expect(page.getByRole('link', { name: 'Accéder au portail élève' }))
+      .toHaveAttribute('href', '/app/student-portal');
   });
 
   // Test 2: Navigation vers la page d'inscription

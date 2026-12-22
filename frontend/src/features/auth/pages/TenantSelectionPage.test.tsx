@@ -124,6 +124,30 @@ describe('TenantSelectionPage', () => {
     expect(tenantNames[1]?.textContent).toBe('Collège Henri IV')
   })
 
+  it('preselects the only available establishment without blocking the form', async () => {
+    const tenant = { tenant_id: 'tenant-one', tenant_name: 'École Centrale', tenant_slug: 'ecole-centrale', role: 'ADMIN' }
+    const router = createMemoryRouter([
+      { path: '/login/select-tenant', element: createElement(TenantSelectionPage) },
+    ], {
+      initialEntries: [{
+        pathname: '/login/select-tenant',
+        state: { email: 'admin@example.test', tenantSelectionToken: 'selection-token', availableTenants: [tenant] },
+      }],
+    })
+
+    act(() => {
+      root = createRoot(host)
+      root.render(createElement(RouterProvider, { router }))
+    })
+    await settle()
+
+    const radio = host.querySelector('input[type="radio"]') as HTMLInputElement
+    const submit = host.querySelector('.tenant-selection-page__submit') as HTMLButtonElement
+    expect(radio.checked).toBe(true)
+    expect(submit.disabled).toBe(false)
+    expect(host.textContent).toContain('Administration')
+  })
+
   it('shows error message on API error', async () => {
     const tenants = [
       { tenant_id: '00000000-0000-0000-0000-000000000001', tenant_name: 'Lycée Victor Hugo', tenant_slug: 'lycee-victor-hugo', role: 'ADMIN' },
