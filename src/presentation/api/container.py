@@ -172,6 +172,8 @@ from src.academic.application.use_cases.enroll_student import (
 )
 from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
 from src.infrastructure.repositories.sqlite_enrollment_repository import SQLiteEnrollmentRepository
+from src.admissions.application.use_cases.manage_admissions import ManageAdmissions
+from src.infrastructure.repositories.sqlite_admission_repository import SQLiteAdmissionRepository
 from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import SQLiteLifecycleAuditRepository
 from src.tenancy.application.use_cases.manage_membership_lifecycle import (
     AssignMembershipRole,
@@ -185,6 +187,9 @@ from src.identity.application.use_cases.manage_student_account_invitation import
 from src.identity.application.interfaces.student_account_invitation_repository import StudentAccountInvitationRepository
 from src.infrastructure.repositories.sqlite_student_account_invitation_repository import SQLiteStudentAccountInvitationRepository
 from src.infrastructure.repositories.sqlite_school_profile_repository import SQLiteSchoolProfileRepository
+from src.infrastructure.repositories.sqlite_report_card_snapshot_context_provider import (
+    SQLiteReportCardSnapshotContextProvider,
+)
 from src.school.application.use_cases.get_school_profile import GetSchoolProfile
 from src.school.application.use_cases.update_school_profile import UpdateSchoolProfile
 from src.infrastructure.repositories.sqlite_academic_period_repository import SQLiteAcademicPeriodRepository
@@ -480,6 +485,17 @@ class ApplicationContainer:
             self._student_academic_record_repository(),
             SQLiteDeliberationRepository(self._database),
             self._report_card_repository(),
+            SQLiteReportCardSnapshotContextProvider(
+                students=self._student_repository(),
+                periods=self._academic_period_repository(),
+                years=self._academic_year_repository(),
+                enrollments=self._enrollment_repository(),
+                assignments=self._student_assignment_repository(),
+                classes=self._academic_class_repository(),
+                options=self._academic_option_repository(),
+                subjects=self._subject_repository(),
+                school_profiles=self._school_profile_repository(),
+            ),
         )
 
     def publish_report_card(self) -> PublishReportCard:
@@ -1133,6 +1149,16 @@ class ApplicationContainer:
 
     def _enrollment_repository(self) -> SQLiteEnrollmentRepository:
         return SQLiteEnrollmentRepository(self._database)
+
+    def manage_admissions(self) -> ManageAdmissions:
+        return ManageAdmissions(
+            SQLiteAdmissionRepository(self._database),
+            self._student_repository(),
+            self._academic_year_repository(),
+            self._academic_class_repository(),
+            self._academic_option_repository(),
+            self._class_option_repository(),
+        )
 
     def change_student_status(self) -> ChangeStudentStatus:
         return ChangeStudentStatus(self._student_repository())

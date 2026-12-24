@@ -228,7 +228,7 @@ class GetDirectionDashboard:
         by_class_expected: dict[str | None, dict[str, Decimal]] = defaultdict(dict)
         by_class_paid: dict[str | None, dict[str, Decimal]] = defaultdict(dict)
         by_class_remaining: dict[str | None, dict[str, Decimal]] = defaultdict(dict)
-        overdue_count = None
+        overdue_count: int | None = None
         overdue_amounts: dict[str, Decimal] = {}
         if finance is not None:
             if finance.overdue_ids is not None:
@@ -237,7 +237,7 @@ class GetDirectionDashboard:
                 received = finance.paid_by_charge.get(charge.id, Decimal("0"))
                 outstanding = max(Decimal("0"), charge.amount - received)
                 if finance.overdue_ids is not None and charge.id in finance.overdue_ids and outstanding > 0:
-                    overdue_count += 1
+                    overdue_count = (overdue_count or 0) + 1
                     _add_amount(overdue_amounts, charge.currency, outstanding)
                 class_id = academic.student_classes.get(charge.student_id) if academic else None
                 for total, grouped, amount in (
@@ -262,13 +262,15 @@ class GetDirectionDashboard:
         financial = tuple(
             ClassFinancialSituationView(
                 class_id=UUID(class_id) if class_id else None,
-                class_name=names.get(class_id, "Sans classe" if class_id is None else "Classe inconnue"),
+                class_name=(
+                    "Sans classe" if class_id is None else names.get(class_id, "Classe inconnue")
+                ),
                 expected=_money_map_to_tuple(by_class_expected[class_id]),
                 paid=_money_map_to_tuple(by_class_paid[class_id]),
                 remaining=_money_map_to_tuple(by_class_remaining[class_id]),
             )
             for class_id in sorted(
-                by_class_expected, key=lambda key: (key is None, names.get(key, ""), key or "")
+                by_class_expected, key=lambda key: (key is None, names.get(key or "", ""), key or "")
             )
         )
         return DirectionDashboardView(

@@ -219,7 +219,7 @@ def add_user_message(
         step_payloads = []
         data_by_tool: dict[str, object] = {}
         source_names: list[str] = []
-        generated_at = None
+        generated_at: str | None = None
         for step_result in execution.results:
             audit_outcomes = {
                 "SUCCESS": "SUCCESS",
@@ -232,17 +232,21 @@ def add_user_message(
                 tool_name=step_result.tool_name, correlation_id=actor.correlation_id,
                 outcome=audit_outcomes[step_result.status],
             )
-            payload = {
+            payload: dict[str, object] = {
                 "tool": step_result.tool_name,
                 "status": step_result.status,
                 "reason": step_result.reason,
             }
             if step_result.result is not None:
                 data_by_tool[step_result.tool_name] = step_result.result.get("data", {})
-                source_names.append(str(step_result.result.get("source", "unknown")))
-                generated_at = step_result.result.get("generated_at") or generated_at
-                payload["source"] = step_result.result.get("source")
-                payload["generated_at"] = step_result.result.get("generated_at")
+                source_value = step_result.result.get("source", "unknown")
+                source = source_value if isinstance(source_value, str) else "unknown"
+                source_names.append(source)
+                payload["source"] = source
+                generated_value = step_result.result.get("generated_at")
+                if isinstance(generated_value, str):
+                    generated_at = generated_value
+                    payload["generated_at"] = generated_value
             step_payloads.append(payload)
         tool_context = {
             "mode": "READ_ONLY",

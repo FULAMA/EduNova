@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from src.academic.application.exceptions import ActiveConflictError
+from src.academic.application.exceptions import ActiveConflictError, EnrollmentConflictError
 from src.academic.application.use_cases.change_student_assignment_status import ChangeStudentAssignmentStatus
 from src.academic.application.use_cases.create_student_assignment import CreateStudentAssignment
 from src.presentation.api.dependencies import (
@@ -57,6 +57,8 @@ def activate_student_assignment(
 ) -> StudentAssignmentResponse:
     try:
         assignment = use_case.activate(assignment_id, tenant.tenant_id)
+    except EnrollmentConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ActiveConflictError as exc:
         raise HTTPException(status_code=409, detail="Une affectation active existe deja pour cet eleve et cette annee.") from exc
     except sqlite3.IntegrityError as exc:

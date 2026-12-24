@@ -74,8 +74,11 @@ def revoke_member_permission_override(
     tenant: TenantContext = Depends(get_tenant_context),
     actor: AuthenticatedUser = Depends(get_current_user),
 ):
-    return _handle(lambda: (repo.revoke_override(tenant.tenant_id, actor.id, user_id, permission_key)
-                            or {"status": "REVOKED"}))
+    def revoke_override() -> dict[str, str]:
+        repo.revoke_override(tenant.tenant_id, actor.id, user_id, permission_key)
+        return {"status": "REVOKED"}
+
+    return _handle(revoke_override)
 
 
 @router.get("/delegations", dependencies=[Depends(require_permission("permissions.delegate"))])
@@ -107,5 +110,8 @@ def revoke_permission_delegation(
     tenant: TenantContext = Depends(get_tenant_context),
     actor: AuthenticatedUser = Depends(get_current_user),
 ):
-    return _handle(lambda: (repo.revoke_delegation(tenant.tenant_id, actor.id, delegation_id)
-                            or {"status": "REVOKED"}))
+    def revoke_delegation() -> dict[str, str]:
+        repo.revoke_delegation(tenant.tenant_id, actor.id, delegation_id)
+        return {"status": "REVOKED"}
+
+    return _handle(revoke_delegation)

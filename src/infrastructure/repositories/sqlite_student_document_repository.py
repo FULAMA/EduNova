@@ -36,7 +36,7 @@ class SQLiteStudentDocumentRepository:
               str(actor_id), action, json.dumps(details, ensure_ascii=False), now))
 
     @staticmethod
-    def _cipher() -> AESGCM:
+    def cipher() -> AESGCM:
         encoded_key = os.environ.get("EDUNOVA_DOCUMENT_ENCRYPTION_KEY", "")
         try:
             key = base64.b64decode(encoded_key.encode("ascii"), altchars=b"-_", validate=True)
@@ -51,7 +51,7 @@ class SQLiteStudentDocumentRepository:
         document_id = uuid4()
         nonce = os.urandom(12)
         aad = f"{tenant_id}:{student_id}:{document_id}:v1".encode("ascii")
-        encrypted_content = self._cipher().encrypt(nonce, payload["content"], aad)
+        encrypted_content = self.cipher().encrypt(nonce, payload["content"], aad)
         with self._database.connect() as connection:
             student = connection.execute(
                 "SELECT 1 FROM students WHERE tenant_id = ? AND id = ?",
@@ -112,7 +112,7 @@ class SQLiteStudentDocumentRepository:
                 raise LookupError("Document introuvable ou archivé.")
             aad = f"{tenant_id}:{student_id}:{document_id}:{row['encryption_key_version']}".encode("ascii")
             try:
-                content = self._cipher().decrypt(bytes(row["content_nonce"]), bytes(row["content"]), aad)
+                content = self.cipher().decrypt(bytes(row["content_nonce"]), bytes(row["content"]), aad)
             except Exception as exc:
                 raise RuntimeError("Déchiffrement du document impossible : clé ou intégrité invalide.") from exc
             if hashlib.sha256(content).hexdigest() != row["sha256"]:

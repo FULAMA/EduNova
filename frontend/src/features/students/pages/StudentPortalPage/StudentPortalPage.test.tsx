@@ -14,6 +14,7 @@ import {
   getMyReportCards,
   getMyStudentBillingSummary,
   getMyStudentProfile,
+  searchAcademicResources,
 } from '../../services/student-portal.service'
 
 vi.mock('../../services/student-portal.service', () => ({
@@ -23,6 +24,7 @@ vi.mock('../../services/student-portal.service', () => ({
   getMyAttendance: vi.fn(),
   getMyReportCards: vi.fn(),
   getMyStudentBillingSummary: vi.fn(),
+  searchAcademicResources: vi.fn(),
 }))
 
 const mockProfile = vi.mocked(getMyStudentProfile)
@@ -31,6 +33,7 @@ const mockRecord = vi.mocked(getMyAcademicRecord)
 const mockAttendance = vi.mocked(getMyAttendance)
 const mockReportCards = vi.mocked(getMyReportCards)
 const mockBilling = vi.mocked(getMyStudentBillingSummary)
+const mockResourceSearch = vi.mocked(searchAcademicResources)
 let root: Root | undefined
 let host: HTMLDivElement
 
@@ -112,4 +115,88 @@ it('explains when the authenticated session has expired', async () => {
   await act(async () => root?.render(createElement(StudentPortalPage)))
 
   expect(host.textContent).toContain('Votre session a expire')
+})
+
+it('searches and displays academic resources with source and licence', async () => {
+  setupProfile()
+  mockResourceSearch.mockResolvedValue({
+    query: 'biologie',
+    source: 'Wikiversité',
+    source_url: 'https://fr.wikiversity.org/',
+    license_name: 'CC BY-SA 3.0',
+    license_url: 'https://creativecommons.org/licenses/by-sa/3.0/deed.fr',
+    resources: [{
+      title: 'Leçon de biologie',
+      url: 'https://fr.wikiversity.org/wiki/Le%C3%A7on_de_biologie',
+      excerpt: 'Une introduction au vivant.',
+    }],
+  })
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => root?.render(createElement(StudentPortalPage)))
+
+  const input = host.querySelector<HTMLInputElement>('#student-resource-query')
+  const form = input?.closest('form')
+  expect(input).not.toBeNull()
+  expect(form).not.toBeNull()
+  await act(async () => {
+    if (!input || !form) return
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    valueSetter?.call(input, 'biologie')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+
+  expect(mockResourceSearch).toHaveBeenCalledWith('biologie')
+  expect(host.textContent).toContain('Leçon de biologie')
+  expect(host.textContent).toContain('Wikiversité')
+  expect(host.textContent).toContain('CC BY-SA 3.0')
+})
+
+it('shows a simple message when no resource matches', async () => {
+  setupProfile()
+  mockResourceSearch.mockResolvedValue({
+    query: 'astronomie',
+    source: 'Wikiversité',
+    source_url: 'https://fr.wikiversity.org/',
+    license_name: 'CC BY-SA 3.0',
+    license_url: 'https://creativecommons.org/licenses/by-sa/3.0/deed.fr',
+    resources: [],
+  })
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => root?.render(createElement(StudentPortalPage)))
+  const input = host.querySelector<HTMLInputElement>('#student-resource-query')
+  const form = input?.closest('form')
+  await act(async () => {
+    if (!input || !form) return
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    valueSetter?.call(input, 'astronomie')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+
+  expect(host.textContent).toContain('Aucune ressource trouvée pour ce thème')
+})
+
+it('explains when the resource catalogue is unavailable', async () => {
+  setupProfile()
+  mockResourceSearch.mockRejectedValue(new ApiError(503, 'unavailable'))
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+  await act(async () => root?.render(createElement(StudentPortalPage)))
+  const input = host.querySelector<HTMLInputElement>('#student-resource-query')
+  const form = input?.closest('form')
+  await act(async () => {
+    if (!input || !form) return
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    valueSetter?.call(input, 'biologie')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+  })
+
+  expect(host.textContent).toContain('Le catalogue de ressources est temporairement indisponible')
 })

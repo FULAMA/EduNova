@@ -1135,9 +1135,21 @@ class SQLiteBillingRepository:
 
     def receipt_by_number(self, tenant_id: UUID, number: str):
         with self._database.connect() as connection:
-            return connection.execute("""SELECT r.*, p.recorded_by, p.charge_id, p.student_id
-                FROM billing_receipts r JOIN billing_payments p ON p.tenant_id = r.tenant_id AND p.id = r.payment_id
-                WHERE r.tenant_id = ? AND r.number = ?""", (str(tenant_id), number)).fetchone()
+            return connection.execute("""SELECT r.*, p.recorded_by, p.recorded_at,
+                       p.payment_method, p.charge_id, p.student_id,
+                       c.description AS charge_description,
+                       s.first_name AS student_first_name,
+                       s.last_name AS student_last_name,
+                       s.registration_number
+                FROM billing_receipts r
+                JOIN billing_payments p
+                  ON p.tenant_id = r.tenant_id AND p.id = r.payment_id
+                JOIN billing_charges c
+                  ON c.tenant_id = p.tenant_id AND c.id = p.charge_id
+                JOIN students s
+                  ON s.tenant_id = p.tenant_id AND s.id = p.student_id
+                WHERE r.tenant_id = ? AND r.number = ?""",
+                (str(tenant_id), number)).fetchone()
 
     @staticmethod
     def _fee_type(row):

@@ -250,7 +250,12 @@ def test_receipt_pdf_content_type():
     pdf_response = client.get(f"/billing/receipts/{receipt_number}/pdf")
     assert pdf_response.status_code == 200
     assert pdf_response.headers["content-type"] == "application/pdf"
-    # Le PDF doit être non vide
+    pdf_text = pdf_response.content.decode("latin-1", errors="replace")
+    assert "RECU DE PAIEMENT" in pdf_text
+    assert receipt_number in pdf_text
+    assert "Test Student" in pdf_text
+    assert "Frais test" in pdf_text
+    assert "80.00 USD" in pdf_text
     assert len(pdf_response.content) > 100
 
 

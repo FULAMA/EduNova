@@ -102,6 +102,7 @@ class AgentRuntime:
         if not message or not message.strip() or len(message) > 20000:
             raise ValueError("La demande de l'agent est vide ou trop volumineuse.")
         normalized = self._normalize(message)
+        selected: tuple[str, ...]
         if any(term in normalized for term in self.FULL_REPORT_TERMS):
             selected = READ_ONLY_TOOL_ORDER
             intent = "SCHOOL_FULL_OVERVIEW"

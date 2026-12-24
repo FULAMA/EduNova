@@ -87,7 +87,7 @@ def test_billing_correction_preserves_payment_and_marks_receipt_reversed():
     pdf = client.get(f"/billing/receipts/{payment['receipt_number']}/pdf")
     assert pdf.status_code == 200
     assert pdf.headers["content-type"].startswith("application/pdf")
-    assert pdf.content.startswith(b"%PDF-1.4")
+    assert pdf.content.startswith(b"%PDF-")
 
 
 def test_billing_rejects_unauthorized_role():

@@ -106,6 +106,28 @@ export type StudentReportCard = {
   issued_at: string | null
 }
 
+export type AcademicResource = {
+  title: string
+  url: string
+  excerpt: string
+}
+
+export type AcademicResourceSearch = {
+  query: string
+  source: string
+  source_url: string
+  license_name: string
+  license_url: string
+  resources: AcademicResource[]
+}
+
+export function searchAcademicResources(query: string): Promise<AcademicResourceSearch> {
+  return apiRequest<AcademicResourceSearch>(
+    `/me/student/academic-resources?query=${encodeURIComponent(query)}`,
+    { authenticated: true },
+  )
+}
+
 export function getMyStudentProfile(): Promise<StudentPortalProfile> {
   return apiRequest<StudentPortalProfile>('/me/student', { authenticated: true })
 }

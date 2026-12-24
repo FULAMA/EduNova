@@ -171,41 +171,38 @@ class SQLiteStudentRepository(StudentRepository):
             and normalize(row["last_name"]) == normalized_last
         )
 
-    def save(self, student: Student) -> None:
+    @staticmethod
+    def insert_student(connection, student: Student) -> None:
         lifecycle_status = student.status
         if lifecycle_status is None:
             raise RuntimeError("Le statut de l'élève n'a pas été initialisé.")
-        with self._database.connect() as connection:
-            try:
-                connection.execute(
-                    f"""
-                    INSERT INTO students (
-                        id, tenant_id, first_name, last_name, email, phone,
-                        registration_number, active, lifecycle_status, {", ".join(PERSONAL_DETAIL_FIELDS)}
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {", ".join("?" for _ in PERSONAL_DETAIL_FIELDS)})
-                    """,
-                    (
-                        str(student.id),
-                        str(student.tenant_id),
-                        student.first_name,
-                        student.last_name,
-                        student.email,
-                        student.phone,
-                        student.registration_number,
-                        int(student.active),
-                        lifecycle_status.value,
-                        *student.personal_details.database_values(),
-                    ),
-                )
-                if student.lifecycle_event is not None:
-                    SQLiteLifecycleAuditRepository.save_event(
-                        student.lifecycle_event,
-                        connection,
-                    )
-            except sqlite3.IntegrityError as exc:
-                if "registration_number" in str(exc).lower() or "uq_students_tenant_registration_number" in str(exc).lower():
-                    raise ValueError("Le matricule scolaire est deja attribue dans cet etablissement.") from exc
-                raise
+        try:
+            connection.execute(
+                f"""
+                INSERT INTO students (
+                    id, tenant_id, first_name, last_name, email, phone,
+                    registration_number, active, lifecycle_status, {", ".join(PERSONAL_DETAIL_FIELDS)}
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, {", ".join("?" for _ in PERSONAL_DETAIL_FIELDS)})
+                """,
+                (
+                    str(student.id), str(student.tenant_id), student.first_name, student.last_name,
+                    student.email, student.phone, student.registration_number, int(student.active),
+                    lifecycle_status.value, *student.personal_details.database_values(),
+                ),
+            )
+            if student.lifecycle_event is not None:
+                SQLiteLifecycleAuditRepository.save_event(student.lifecycle_event, connection)
+        except sqlite3.IntegrityError as exc:
+            if "registration_number" in str(exc).lower() or "uq_students_tenant_registration_number" in str(exc).lower():
+                raise ValueError("Le matricule scolaire est deja attribue dans cet etablissement.") from exc
+            raise
+
+    def save(self, student: Student, connection=None) -> None:
+        if connection is not None:
+            self.insert_student(connection, student)
+            return
+        with self._database.connect() as own_connection:
+            self.insert_student(own_connection, student)
 
     def update(self, student: Student) -> None:
         with self._database.connect() as connection:

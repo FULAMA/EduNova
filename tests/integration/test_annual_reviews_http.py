@@ -123,6 +123,10 @@ def test_annual_review_can_be_prepared_validated_and_used_for_promotion():
     )
     assert sum(item.academic_year_id == UUID(promotion["target_year_id"])
                for item in target_assignments) == 1
+    source_assignment = container._student_assignment_repository().find_by_id(
+        UUID(promotion["source_assignment_id"]), TEST_TENANT_ID,
+    )
+    assert source_assignment.status is StudentAssignmentStatus.CLOSED
     with container._database.connect() as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM student_annual_promotion_audit WHERE tenant_id=? AND annual_review_id=?",

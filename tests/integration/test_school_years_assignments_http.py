@@ -1,5 +1,5 @@
 from datetime import date, datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from fastapi.testclient import TestClient
 
@@ -51,6 +51,18 @@ def seed_school_data(container: ApplicationContainer) -> tuple[str, str]:
     return str(student_id), str(class_id)
 
 
+def seed_active_enrollment(
+    container: ApplicationContainer,
+    student_id: str,
+    year_id: str,
+    class_id: str,
+) -> None:
+    container._enrollment_repository().save(Enrollment(
+        uuid4(), TEST_TENANT_ID, UUID(student_id), UUID(year_id), UUID(class_id),
+        date(2026, 9, 1),
+    ))
+
+
 def create_year(client: TestClient) -> str:
     response = client.post(
         "/academic-years",
@@ -73,6 +85,7 @@ def test_year_lifecycle_and_assignment_activation():
     activated_year = client.post(f"/academic-years/{year_id}/activate")
     assert activated_year.status_code == 200
     assert activated_year.json()["status"] == "ACTIVE"
+    seed_active_enrollment(container, student_id, year_id, class_id)
 
     draft = client.post(
         "/student-assignments",
@@ -92,6 +105,53 @@ def test_year_lifecycle_and_assignment_activation():
     assert active.json()["created_by"] == str(user.id)
 
 
+def test_assignment_activation_requires_matching_active_enrollment():
+    client, container, _ = client_for()
+    student_id, class_id = seed_school_data(container)
+    year_id = create_year(client)
+    assert client.post(f"/academic-years/{year_id}/activate").status_code == 200
+
+    draft = client.post("/student-assignments", json={
+        "student_id": student_id,
+        "academic_year_id": year_id,
+        "academic_class_id": class_id,
+    })
+    assert draft.status_code == 201
+
+    rejected = client.post(f"/student-assignments/{draft.json()['id']}/activate")
+
+    assert rejected.status_code == 409
+    assert "inscription active" in rejected.json()["detail"]
+    stored = container._student_assignment_repository().find_by_id(
+        UUID(draft.json()["id"]), TEST_TENANT_ID,
+    )
+    assert stored is not None and stored.status is StudentAssignmentStatus.DRAFT
+
+
+def test_assignment_activation_rejects_an_enrollment_in_another_class():
+    client, container, _ = client_for()
+    student_id, enrolled_class_id = seed_school_data(container)
+    target_class_id = uuid4()
+    container._academic_class_repository().save(
+        AcademicClass(target_class_id, TEST_TENANT_ID, "Classe cible")
+    )
+    year_id = create_year(client)
+    assert client.post(f"/academic-years/{year_id}/activate").status_code == 200
+    seed_active_enrollment(container, student_id, year_id, enrolled_class_id)
+
+    draft = client.post("/student-assignments", json={
+        "student_id": student_id,
+        "academic_year_id": year_id,
+        "academic_class_id": str(target_class_id),
+    })
+    assert draft.status_code == 201
+
+    rejected = client.post(f"/student-assignments/{draft.json()['id']}/activate")
+
+    assert rejected.status_code == 409
+    assert "même année et la même classe" in rejected.json()["detail"]
+
+
 def test_only_one_active_assignment_is_allowed():
     client, container, _ = client_for()
     student_id, class_id = seed_school_data(container)
@@ -101,6 +161,7 @@ def test_only_one_active_assignment_is_allowed():
     )
     year_id = create_year(client)
     assert client.post(f"/academic-years/{year_id}/activate").status_code == 200
+    seed_active_enrollment(container, student_id, year_id, class_id)
 
     first = client.post("/student-assignments", json={
         "student_id": student_id, "academic_year_id": year_id,
@@ -120,6 +181,7 @@ def test_active_assignment_can_be_closed_and_remains_in_history():
     student_id, class_id = seed_school_data(container)
     year_id = create_year(client)
     assert client.post(f"/academic-years/{year_id}/activate").status_code == 200
+    seed_active_enrollment(container, student_id, year_id, class_id)
 
     draft = client.post("/student-assignments", json={
         "student_id": student_id,
@@ -224,6 +286,7 @@ def test_direction_can_manage_school_year_and_student_assignment_workflow():
     year_id = year_response.json()["id"]
     assert client.get("/academic-years").status_code == 200
     assert client.post(f"/academic-years/{year_id}/activate").status_code == 200
+    seed_active_enrollment(container, student_id, year_id, class_id)
 
     draft = client.post(
         "/student-assignments",
@@ -320,7 +383,7 @@ def test_promotion_uses_real_route_repositories_and_is_idempotent():
     assert first.json()["id"] == second.json()["id"]
     history = assignment_repo.list_by_student(student_id, TEST_TENANT_ID)
     assert len(history) == 2
-    assert any(item.id == source_assignment.id and item.status is StudentAssignmentStatus.ACTIVE for item in history)
+    assert any(item.id == source_assignment.id and item.status is StudentAssignmentStatus.CLOSED for item in history)
     assert sum(item.academic_year_id == target_year_id for item in history) == 1
 
 

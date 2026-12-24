@@ -62,7 +62,7 @@ class OpenAICompatibleChatClient:
         *,
         api_key: str | None = None,
     ) -> dict[str, Any] | None:
-        selected = (provider or os.getenv("EDUNOVA_AI_PROVIDER", "gemini")).strip().lower()
+        selected = (provider or os.getenv("EDUNOVA_AI_PROVIDER") or "gemini").strip().lower()
         if selected == "auto":
             candidates = self.configured_providers()
         elif selected in PROVIDERS:

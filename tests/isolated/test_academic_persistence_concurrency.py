@@ -185,6 +185,12 @@ def setup_assignment_tables_with_fks(conn: sqlite3.Connection, tenant_id: UUID, 
     conn.execute("CREATE TABLE IF NOT EXISTS students (tenant_id TEXT, id TEXT, PRIMARY KEY (tenant_id, id))")
     conn.execute("CREATE TABLE IF NOT EXISTS academic_classes (tenant_id TEXT, id TEXT, PRIMARY KEY (tenant_id, id))")
     conn.execute("CREATE TABLE IF NOT EXISTS academic_options (tenant_id TEXT, id TEXT, PRIMARY KEY (tenant_id, id))")
+    conn.execute("""CREATE TABLE IF NOT EXISTS enrollments (
+        id TEXT NOT NULL, tenant_id TEXT NOT NULL, student_id TEXT NOT NULL,
+        academic_year_id TEXT NOT NULL, academic_class_id TEXT NOT NULL,
+        enrollment_date TEXT NOT NULL, end_date TEXT, status TEXT NOT NULL,
+        previous_establishment TEXT, previous_class TEXT, transfer_reason TEXT,
+        PRIMARY KEY (tenant_id, id))""")
     conn.execute("INSERT INTO students VALUES (?, ?)", (str(tenant_id), str(student_id)))
     conn.execute("INSERT INTO academic_classes VALUES (?, ?)", (str(tenant_id), str(class_id)))
 
@@ -213,7 +219,17 @@ def test_sqlite_assignment_save_and_conditional_update(tmp_path: Path):
     assert found is not None
     assert found.status is StudentAssignmentStatus.DRAFT
 
-    # Valid conditional update DRAFT -> ACTIVE
+    # An assignment cannot become operational before its matching enrollment exists.
+    with pytest.raises(EnrollmentConflictError, match="inscription active"):
+        repo.update(assignment.activate(), expected_status=StudentAssignmentStatus.DRAFT.value)
+    unchanged = repo.find_by_id(assignment.id, tenant_id)
+    assert unchanged is not None and unchanged.status is StudentAssignmentStatus.DRAFT
+
+    with db.connect() as conn:
+        conn.execute("INSERT INTO enrollments VALUES (?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', NULL, NULL, NULL)",
+                     (str(uuid4()), str(tenant_id), str(student_id), str(year_id), str(class_id), "2026-09-01"))
+
+    # Valid conditional update DRAFT -> ACTIVE once the matching enrollment exists.
     activated = assignment.activate()
     repo.update(activated, expected_status=StudentAssignmentStatus.DRAFT.value)
     updated_assignment = repo.find_by_id(assignment.id, tenant_id)
@@ -238,6 +254,8 @@ def test_sqlite_assignment_concurrent_activations(tmp_path: Path):
         setup_assignment_tables_with_fks(conn, tenant_id, student_id, year_id, class_id)
         conn.execute("INSERT INTO academic_years (id, tenant_id, label, start_date, end_date, status) VALUES (?, ?, ?, ?, ?, ?)",
                      (str(year_id), str(tenant_id), "2026-2027", "2026-09-01", "2027-07-31", "ACTIVE"))
+        conn.execute("INSERT INTO enrollments VALUES (?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', NULL, NULL, NULL)",
+                     (str(uuid4()), str(tenant_id), str(student_id), str(year_id), str(class_id), "2026-09-01"))
 
     repo = SQLiteStudentAssignmentRepository(db)
     now = datetime.now(timezone.utc)
@@ -291,7 +309,7 @@ def test_sqlite_assignment_concurrent_activations(tmp_path: Path):
 # Tests End-to-End Use Cases with SQLite and Concurrency (Lot 4)
 # =========================================================================
 
-from src.academic.application.exceptions import ActiveConflictError  # noqa: E402
+from src.academic.application.exceptions import ActiveConflictError, EnrollmentConflictError  # noqa: E402
 from src.academic.application.use_cases.change_academic_year_status import ChangeAcademicYearStatus  # noqa: E402
 from src.academic.application.use_cases.change_student_assignment_status import ChangeStudentAssignmentStatus  # noqa: E402
 
@@ -398,6 +416,8 @@ def test_use_case_assignment_concurrent_activations_end_to_end(tmp_path: Path):
         setup_assignment_tables_with_fks(conn, tenant_id, student_id, year_id, class_id)
         conn.execute("INSERT INTO academic_years (id, tenant_id, label, start_date, end_date, status) VALUES (?, ?, ?, ?, ?, ?)",
                      (str(year_id), str(tenant_id), "2026-2027", "2026-09-01", "2027-07-31", "ACTIVE"))
+        conn.execute("INSERT INTO enrollments VALUES (?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', NULL, NULL, NULL)",
+                     (str(uuid4()), str(tenant_id), str(student_id), str(year_id), str(class_id), "2026-09-01"))
 
     repo = SQLiteStudentAssignmentRepository(db)
     now = datetime.now(timezone.utc)
@@ -525,6 +545,8 @@ def test_http_409_translation_for_both_errors(tmp_path: Path):
     class_id = uuid4()
     with db.connect() as conn:
         setup_assignment_tables_with_fks(conn, tenant_id, student_id, year1.id, class_id)
+        conn.execute("INSERT INTO enrollments VALUES (?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', NULL, NULL, NULL)",
+                     (str(uuid4()), str(tenant_id), str(student_id), str(year1.id), str(class_id), "2026-09-01"))
 
     now = datetime.now(timezone.utc)
     assign1 = StudentAssignment(

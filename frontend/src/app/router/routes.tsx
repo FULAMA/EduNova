@@ -10,6 +10,10 @@ import { HomePage } from './HomePage'
 
 type DefaultPageModule = { default: ComponentType }
 
+function RouteLoading() {
+  return <div role="status" aria-live="polite">Chargement de la page…</div>
+}
+
 function guarded(module: AppModule, element: ReactNode): ReactNode {
   return <RequireRole module={module}>{element}</RequireRole>
 }
@@ -17,14 +21,14 @@ function guarded(module: AppModule, element: ReactNode): ReactNode {
 function lazyPage(loader: () => Promise<DefaultPageModule>) {
   return async () => {
     const { default: Page } = await loader()
-    return { Component: Page }
+    return { Component: Page, HydrateFallback: RouteLoading }
   }
 }
 
 function lazyGuardedPage(module: AppModule, loader: () => Promise<DefaultPageModule>) {
   return async () => {
     const { default: Page } = await loader()
-    return { Component: () => guarded(module, <Page />) }
+    return { Component: () => guarded(module, <Page />), HydrateFallback: RouteLoading }
   }
 }
 
@@ -35,21 +39,21 @@ const previewRoutes: RouteObject[] = import.meta.env.DEV
         path: '/preview',
         lazy: async () => {
           const { PreviewLayout } = await import('../../features/preview/components/PreviewLayout')
-          return { Component: PreviewLayout }
+          return { Component: PreviewLayout, HydrateFallback: RouteLoading }
         },
         children: [
           {
             index: true,
             lazy: async () => {
               const { PreviewDashboard } = await import('../../features/preview/pages/PreviewDashboard')
-              return { Component: PreviewDashboard }
+              return { Component: PreviewDashboard, HydrateFallback: RouteLoading }
             },
           },
           {
             path: 'portails/:role',
             lazy: async () => {
               const { PreviewRolePortals } = await import('../../features/preview/pages/PreviewRolePortals')
-              return { Component: PreviewRolePortals }
+              return { Component: PreviewRolePortals, HydrateFallback: RouteLoading }
             },
           },
         ],
@@ -71,7 +75,7 @@ export const routes: RouteObject[] = [
     path: '/platform-control',
     lazy: async () => {
       const { default: Page } = await import('../../features/platform-control/PlatformControlPage')
-      return { Component: () => <RequireAuth><Page /></RequireAuth> }
+      return { Component: () => <RequireAuth><Page /></RequireAuth>, HydrateFallback: RouteLoading }
     },
   },
   { path: '/register-establishment', element: <Navigate to="/register" replace /> },
@@ -87,7 +91,7 @@ export const routes: RouteObject[] = [
     path: '/activate-student',
     lazy: async () => {
       const { default: Page } = await import('../../features/students/pages/ActivateStudentPage')
-      return { Component: Page }
+      return { Component: Page, HydrateFallback: RouteLoading }
     },
   },
   {
@@ -131,6 +135,10 @@ export const routes: RouteObject[] = [
       {
         path: 'enrollments',
         lazy: lazyGuardedPage('enrollments', () => import('../../features/enrollments/EnrollmentsPage')),
+      },
+      {
+        path: 'admissions',
+        lazy: lazyGuardedPage('admissions', () => import('../../features/admissions/AdmissionsPage')),
       },
       {
         path: 'attendance',
@@ -208,14 +216,14 @@ export const routes: RouteObject[] = [
         path: 'custom-modules',
         lazy: async () => {
           const { CustomModulesPage } = await import('../../features/custom-modules/CustomModulesPage')
-          return { Component: () => guarded('custom-modules', <CustomModulesPage />) }
+          return { Component: () => guarded('custom-modules', <CustomModulesPage />), HydrateFallback: RouteLoading }
         },
       },
       {
         path: 'custom-modules/:moduleId',
         lazy: async () => {
           const { CustomModulePage } = await import('../../features/custom-modules/CustomModulesPage')
-          return { Component: () => guarded('custom-modules', <CustomModulePage />) }
+          return { Component: () => guarded('custom-modules', <CustomModulePage />), HydrateFallback: RouteLoading }
         },
       },
       { path: '*', element: <NotFoundPage /> },

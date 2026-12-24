@@ -188,7 +188,7 @@ export default function StaffHRPage() {
             <label>Rôle<select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
               <option value="PROF">Enseignant</option>
               {user?.role === 'ADMIN' ? <><option value="ACCOUNTANT">Comptable</option><option value="CASHIER">Caissier</option>
-                <option value="DIRECTION">Direction</option><option value="ADMIN">Administrateur</option></> : null}
+                <option value="SECRETARIAT">Secrétariat</option><option value="DIRECTION">Direction</option><option value="ADMIN">Administrateur</option></> : null}
             </select></label>
             <button disabled={busy}>Créer l’invitation</button>
           </form>

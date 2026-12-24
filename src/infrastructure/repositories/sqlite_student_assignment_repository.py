@@ -1,6 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
+from src.academic.application.exceptions import EnrollmentConflictError
 from src.academic.application.interfaces.student_assignment_repository import StudentAssignmentRepository
 from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
 from src.infrastructure.persistence.database import SQLiteDatabase
@@ -55,6 +56,28 @@ class SQLiteStudentAssignmentRepository(StudentAssignmentRepository):
     def update(self, assignment: StudentAssignment, expected_status: str) -> StudentAssignment:
         with self._database.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            if (
+                expected_status == StudentAssignmentStatus.DRAFT.value
+                and assignment.status is StudentAssignmentStatus.ACTIVE
+            ):
+                enrollment = connection.execute(
+                    """SELECT 1 FROM enrollments
+                       WHERE tenant_id = ? AND student_id = ?
+                         AND academic_year_id = ? AND academic_class_id = ?
+                         AND status = 'ACTIVE' AND end_date IS NULL
+                       LIMIT 1""",
+                    (
+                        str(assignment.tenant_id),
+                        str(assignment.student_id),
+                        str(assignment.academic_year_id),
+                        str(assignment.academic_class_id),
+                    ),
+                ).fetchone()
+                if enrollment is None:
+                    raise EnrollmentConflictError(
+                        "Une affectation active exige une inscription active "
+                        "dans la même année et la même classe."
+                    )
             cursor = connection.execute(
                 """
                 UPDATE student_assignments

@@ -95,5 +95,8 @@ def mark_secretariat_notification_read(
     tenant: TenantContext = Depends(get_tenant_context),
     actor: AuthenticatedUser = Depends(get_current_user),
 ):
-    return _handle(lambda: (repo.mark_notification_read(tenant.tenant_id, actor.id, notification_id)
-                            or {"status": "READ"}))
+    def mark_read() -> dict[str, str]:
+        repo.mark_notification_read(tenant.tenant_id, actor.id, notification_id)
+        return {"status": "READ"}
+
+    return _handle(mark_read)

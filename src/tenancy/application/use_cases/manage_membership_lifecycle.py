@@ -17,7 +17,7 @@ class ListTenantMemberships:
 
 
 class AssignMembershipRole:
-    """Assign a financial role (ACCOUNTANT/CASHIER) to a tenant membership.
+    """Assign a scoped staff role to a tenant membership.
 
     Tenant scoping and privilege rules are enforced in the domain entity;
     the use case adds the explicit tenant ownership check (DM-005).

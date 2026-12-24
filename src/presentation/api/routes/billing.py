@@ -467,19 +467,19 @@ def download_fee_report(
         ("Payé", 18), ("Exonéré", 18), ("Reste", 18), ("Statut", 28),
     ]
     def draw_headers():
-        pdf.set_font("Helvetica", "B", 6.5)
+        pdf.set_font("Helvetica", "B", 7)
         pdf.set_fill_color(231, 240, 243)
         for label, width in columns:
             pdf.cell(width, 7, _pdf_text(label, 24), border=1, align="C", fill=True)
         pdf.ln()
 
     draw_headers()
-    pdf.set_font("Helvetica", size=6.5)
+    pdf.set_font("Helvetica", size=7)
     for item in items:
         if pdf.get_y() > 188:
             pdf.add_page()
             draw_headers()
-            pdf.set_font("Helvetica", size=6.5)
+            pdf.set_font("Helvetica", size=7)
         values = [
             item["registration_number"], item["student_name"], item["class_name"],
             item["fee_name"], item["academic_year_label"], item["period_name"],
@@ -523,33 +523,64 @@ def correct_payment(data: PaymentCorrectionRequest, payment_id: UUID, service: B
 
 
 @router.get("/receipts/{receipt_number}/pdf", dependencies=_finance)
-def get_receipt_pdf(receipt_number: str, service: BillingService = Depends(get_billing_service), tenant: TenantContext = Depends(get_tenant_context)):
+def get_receipt_pdf(
+    receipt_number: str,
+    service: BillingService = Depends(get_billing_service),
+    tenant: TenantContext = Depends(get_tenant_context),
+    container=Depends(get_container),
+):
     try:
         row = service.receipt_pdf(tenant.tenant_id, receipt_number)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Recu introuvable dans cet etablissement.") from exc
-    text = f"EduNova receipt {row['number']} | {row['amount']} {row['currency']} | {row['status']}"
-    escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    stream = f"BT /F1 12 Tf 50 760 Td ({escaped}) Tj ET".encode("ascii", "replace")
-    objects = [
-        b"<< /Type /Catalog /Pages 2 0 R >>",
-        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
-        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
-    ]
-    body = bytearray(b"%PDF-1.4\n")
-    offsets = [0]
-    for index, obj in enumerate(objects, 1):
-        offsets.append(len(body))
-        body.extend(f"{index} 0 obj\n".encode())
-        body.extend(obj)
-        body.extend(b"\nendobj\n")
-    xref = len(body)
-    body.extend(f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode())
-    body.extend(b"".join(f"{offset:010d} 00000 n \n".encode() for offset in offsets[1:]))
-    body.extend(f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode())
-    return Response(content=bytes(body), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="receipt-{receipt_number}.pdf"'})
+    profile = SQLiteSchoolProfileRepository(container._database).find_by_tenant(tenant.tenant_id)
+    pdf = FPDF(orientation="P", unit="mm", format="A5")
+    pdf.set_margins(12, 10, 12)
+    pdf.set_auto_page_break(auto=True, margin=12)
+    pdf.set_compression(False)
+    pdf.add_page()
+    has_logo = add_school_logo(pdf, profile.logo_url if profile else None, x=12, y=10, width=18)
+    text_x = 34 if has_logo else 12
+    pdf.set_xy(text_x, 10)
+    pdf.set_font("Helvetica", "B", 14)
+    pdf.cell(0, 7, _pdf_text(profile.display_name if profile else "EduNova", 80))
+    pdf.set_xy(text_x, 18)
+    pdf.set_font("Helvetica", size=8)
+    pdf.cell(0, 5, _pdf_text(f"ID établissement : {tenant.tenant_id}", 80))
+    if profile and profile.address:
+        pdf.set_xy(text_x, 23)
+        pdf.cell(0, 5, _pdf_text(profile.address, 80))
+
+    pdf.set_y(36 if has_logo else 30)
+    pdf.set_font("Helvetica", "B", 16)
+    pdf.cell(0, 9, "RECU DE PAIEMENT", new_x="LMARGIN", new_y="NEXT", align="C")
+    pdf.set_font("Helvetica", size=10)
+    pdf.cell(0, 7, _pdf_text(f"Numero : {row['number']}", 80), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, _pdf_text(f"Date : {row['issued_at']}", 80), new_x="LMARGIN", new_y="NEXT")
+    student_name = " ".join(filter(None, (row["student_first_name"], row["student_last_name"])))
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(0, 7, "Eleve", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", size=10)
+    pdf.cell(0, 7, _pdf_text(student_name, 80), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, _pdf_text(f"Matricule : {row['registration_number'] or '—'}", 80), new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 10)
+    pdf.cell(0, 7, "Paiement", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", size=10)
+    pdf.multi_cell(0, 7, _pdf_text(f"Motif : {row['charge_description']}", 120))
+    pdf.cell(0, 7, _pdf_text(f"Montant recu : {row['amount']} {row['currency']}", 80), new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 7, _pdf_text(f"Mode : {row['payment_method']}", 80), new_x="LMARGIN", new_y="NEXT")
+    receipt_status = "ANNULE" if row["status"] == "REVERSED" else "VALIDE"
+    pdf.cell(0, 7, f"Statut : {receipt_status}", new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(8)
+    pdf.set_font("Helvetica", "I", 8)
+    pdf.multi_cell(0, 5, "Ce recu confirme l'encaissement indique ci-dessus. Toute correction conserve une trace dans le compte de l'etablissement.")
+    return Response(
+        content=bytes(pdf.output()),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="receipt-{receipt_number}.pdf"'},
+    )
 
 
 

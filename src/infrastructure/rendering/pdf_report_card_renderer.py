@@ -9,6 +9,7 @@ from fpdf.enums import XPos, YPos
 
 from src.academic.application.interfaces.report_card_renderer import ReportCardRenderer
 from src.academic.domain.entities.report_card import ReportCard
+from src.infrastructure.rendering.pdf_branding import add_school_logo
 
 
 class PdfReportCardRenderer(ReportCardRenderer):
@@ -103,7 +104,8 @@ class PdfReportCardRenderer(ReportCardRenderer):
                             raise ValueError(f"La note {component_keys[position]} dépasse son maximum.")
                 first_three = values[:3]
                 if values[3] is not None and all(value is not None for value in first_three):
-                    if not math.isclose(sum(first_three), values[3], rel_tol=0, abs_tol=0.01):
+                    first_three_total = sum(value for value in first_three if value is not None)
+                    if not math.isclose(first_three_total, values[3], rel_tol=0, abs_tol=0.01):
                         raise ValueError(f"Le total de {semester_key} ne correspond pas à la somme des notes.")
 
             first_total = cls._optional_number((branch.get("semester_1") or {}).get("total"), "total semestre 1")
@@ -181,11 +183,12 @@ class PdfReportCardRenderer(ReportCardRenderer):
         pdf.cell(134, 4, self._text("ET NOUVELLE CITOYENNETE"), align="C")
 
         # Emplacement réservé au véritable emblème officiel fourni par l'établissement.
-        pdf.set_draw_color(70, 70, 70)
-        pdf.ellipse(179, 8, 21, 16)
-        pdf.set_xy(179, 13)
-        pdf.set_font(self._font_family, "B", 5)
-        pdf.cell(21, 4, self._text("EMBLEME"), align="C")
+        if not add_school_logo(pdf, school.get("logo_url"), x=179, y=8, width=21):
+            pdf.set_draw_color(70, 70, 70)
+            pdf.ellipse(179, 8, 21, 16)
+            pdf.set_xy(179, 13)
+            pdf.set_font(self._font_family, "B", 5)
+            pdf.cell(21, 4, self._text("EMBLEME"), align="C")
 
         # Identifiant administratif en cases, comme sur le bulletin de référence.
         pdf.set_xy(8, 27)
@@ -212,7 +215,7 @@ class PdfReportCardRenderer(ReportCardRenderer):
             ("CLASSE", " / ".join(filter(None, [student.get("class_name", ""), option]))),
             ("N° PERM. / SEXE", " / ".join(filter(None, [permanent, student.get("sex", "")]))),
         ]
-        pdf.set_font(self._font_family, size=6.5)
+        pdf.set_font(self._font_family, size=7)
         for index in range(4):
             y = 40 + index * 6
             pdf.set_xy(8, y)
@@ -255,7 +258,7 @@ class PdfReportCardRenderer(ReportCardRenderer):
 
     def _assessment_table(self, pdf: FPDF, snapshot: dict[str, Any]) -> None:
         subjects = snapshot.get("branches") or []
-        legacy_results = []
+        legacy_results: list[dict[str, Any]] = []
         if not subjects:
             legacy_results = snapshot.get("subject_results") or []
             subjects = [
@@ -287,24 +290,24 @@ class PdfReportCardRenderer(ReportCardRenderer):
 
         maxima = snapshot.get("maxima")
         if maxima:
-            pdf.set_font(self._font_family, "B", 5.5)
+            pdf.set_font(self._font_family, "B", 6)
             pdf.cell(widths[0], 5, self._text("MAXIMA"), border=1)
             for width, value in zip(widths[1:], maxima):
                 pdf.cell(width, 5, self._text(str(value if value not in (None, "") else "")), border=1, align="C")
             pdf.ln()
 
-        pdf.set_font(self._font_family, size=5.8)
+        pdf.set_font(self._font_family, size=6)
         for branch in subjects:
             row_type = str(branch.get("row_type") or "").upper()
             if row_type in {"MAXIMA", "GROUP_MAXIMA"} or branch.get("is_group_maximum"):
-                pdf.set_font(self._font_family, "B", 5.8)
+                pdf.set_font(self._font_family, "B", 6)
                 pdf.cell(widths[0], 4.7, self._text(str(branch.get("subject_name") or branch.get("name") or "MAXIMA")), border=1)
                 for width, value in zip(widths[1:], branch.get("values", [])):
                     pdf.cell(width, 4.7, self._text(str(value if value not in (None, "") else "")), border=1, align="C")
                 for width in widths[1 + len(branch.get("values", [])):]:
                     pdf.cell(width, 4.7, "", border=1)
                 pdf.ln()
-                pdf.set_font(self._font_family, size=5.8)
+                pdf.set_font(self._font_family, size=6)
                 continue
 
             values = [
@@ -327,7 +330,7 @@ class PdfReportCardRenderer(ReportCardRenderer):
 
         totals = snapshot.get("column_totals") or []
         if totals:
-            pdf.set_font(self._font_family, "B", 5.8)
+            pdf.set_font(self._font_family, "B", 6)
             pdf.cell(widths[0], 5, self._text("TOTAUX"), border=1)
             for width, value in zip(widths[1:], totals):
                 pdf.cell(width, 5, self._text(str(value if value not in (None, "") else "")), border=1, align="C")
@@ -369,7 +372,7 @@ class PdfReportCardRenderer(ReportCardRenderer):
     def _decision_and_signatures(self, pdf: FPDF, snapshot: dict[str, Any], report_card: ReportCard) -> None:
         deliberation = snapshot.get("deliberation") or {}
         pdf.ln(2)
-        pdf.set_font(self._font_family, "B", 6.5)
+        pdf.set_font(self._font_family, "B", 7)
         pdf.cell(0, 5, self._text("SYNTHESE GENERALE"), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
         summary = [
@@ -388,7 +391,7 @@ class PdfReportCardRenderer(ReportCardRenderer):
             pdf.cell(130, 5, self._text(f"{label} : {value if value not in (None, '') else ''}"), border=1)
             if index == 0:
                 pdf.rect(138, y, 64, 15)
-                pdf.set_font(self._font_family, "B", 5.5)
+                pdf.set_font(self._font_family, "B", 6)
                 decision_lines = [f"DECISION : {decision or '—'}", "PASSE (1)", "DOUBLE (1)", "LE ........ /20"]
                 for line_index, line in enumerate(decision_lines):
                     pdf.set_xy(139, y + 0.8 + line_index * 3.5)
@@ -399,21 +402,22 @@ class PdfReportCardRenderer(ReportCardRenderer):
                 pdf.ln()
 
         pdf.ln(2)
-        pdf.set_font(self._font_family, "I", 5.5)
+        pdf.set_font(self._font_family, "I", 6)
         pdf.multi_cell(194, 3.5, self._text(
             "L'élève ne pourra passer dans la classe supérieure qu'après avoir satisfait aux conditions de réussite et, le cas échéant, à l'examen de repêchage. "
             "Les mentions inutiles doivent être biffées. Le bulletin est sans valeur s'il est raturé ou surchargé."
         ))
 
         pdf.ln(2)
-        pdf.set_font(self._font_family, size=6.5)
+        pdf.set_font(self._font_family, size=7)
         pdf.cell(64, 7, self._text("Signature de l'élève"), align="C")
         pdf.cell(64, 7, self._text("Sceau de l'école"), align="C")
         pdf.cell(0, 7, self._text("Chef d'établissement\nNoms et signature"), align="C", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
         pdf.ln(1)
         pdf.set_font(self._font_family, "I", 5)
         pdf.cell(0, 3, self._text(
-            f"Document {report_card.id} | Version {report_card.report_version} | "
+            f"Document {report_card.id} | Etablissement {report_card.tenant_id} | "
+            f"Version {report_card.report_version} | "
             f"Émis le {report_card.issued_at.isoformat() if report_card.issued_at else '—'} | "
             f"Empreinte {report_card.snapshot_hash[:16]}"
         ), new_x=XPos.LMARGIN, new_y=YPos.NEXT)

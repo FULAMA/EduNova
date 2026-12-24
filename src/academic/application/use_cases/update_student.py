@@ -3,6 +3,7 @@ from uuid import UUID
 from src.academic.application.dto.student_summary import StudentSummary
 from src.academic.application.interfaces.student_repository import StudentRepository
 from src.academic.domain.entities.student import Student
+from src.academic.domain.entities.student_personal_details import StudentPersonalDetailsChanges
 
 
 def _optional_text(value: str | None) -> str | None:
@@ -26,7 +27,7 @@ class UpdateStudent:
         phone: str | None = None,
         active: bool | None = None,
         registration_number: str | None = None,
-        personal_details: dict[str, object] | None = None,
+        personal_details: StudentPersonalDetailsChanges | None = None,
     ) -> StudentSummary:
         existing = self._repository.get_by_id_and_tenant(student_id, tenant_id)
         if existing is None:

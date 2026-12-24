@@ -350,7 +350,7 @@ class SQLiteStaffHRRepository:
                           email: str, role: str, expires_in_hours: int = 72) -> tuple[dict, str]:
         email = email.strip().lower()
         role = role.strip().upper()
-        allowed = {"ADMIN", "DIRECTION", "PROF", "ACCOUNTANT", "CASHIER"}
+        allowed = {"ADMIN", "DIRECTION", "PROF", "ACCOUNTANT", "CASHIER", "SECRETARIAT"}
         if role not in allowed:
             raise ValueError("Rôle d'invitation non autorisé.")
         if actor_role != "ADMIN" and role != "PROF":

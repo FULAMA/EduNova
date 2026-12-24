@@ -27,6 +27,10 @@ def create_test_database(tmp_path):
     connection.execute("PRAGMA foreign_keys = ON")
 
     connection.executescript("""
+        CREATE TABLE tenants (
+            id TEXT PRIMARY KEY
+        );
+
         CREATE TABLE students (
             id TEXT PRIMARY KEY,
             tenant_id TEXT NOT NULL,
@@ -71,10 +75,19 @@ def create_test_database(tmp_path):
 
         CREATE TABLE integration_outbox (
             event_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, event_type TEXT NOT NULL,
-            schema_version INTEGER NOT NULL, aggregate_type TEXT NOT NULL, aggregate_id TEXT NOT NULL,
-            occurred_at TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL,
-            attempt_count INTEGER NOT NULL, available_at TEXT NOT NULL, delivered_at TEXT,
-            last_error TEXT, created_at TEXT NOT NULL
+            schema_version INTEGER NOT NULL CHECK (schema_version > 0),
+            aggregate_type TEXT NOT NULL, aggregate_id TEXT NOT NULL,
+            occurred_at TEXT NOT NULL, payload_json TEXT NOT NULL,
+            correlation_id TEXT, causation_id TEXT, actor_id TEXT,
+            status TEXT NOT NULL DEFAULT 'PENDING'
+                CHECK (status IN (
+                    'PENDING', 'PROCESSING', 'RETRY', 'NO_CONSUMER',
+                    'UNKNOWN_TYPE', 'DELIVERED', 'DEAD'
+                )),
+            attempt_count INTEGER NOT NULL DEFAULT 0 CHECK (attempt_count >= 0),
+            available_at TEXT NOT NULL, delivered_at TEXT,
+            last_error TEXT, created_at TEXT NOT NULL,
+            FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE RESTRICT
         );
 
         CREATE TABLE subject_results (
@@ -120,6 +133,10 @@ def make_record(tenant_id, student_id, period_id):
 
 def insert_student(database, student_id, tenant_id):
     with database.connect() as connection:
+        connection.execute(
+            "INSERT OR IGNORE INTO tenants (id) VALUES (?)",
+            (str(tenant_id),),
+        )
         connection.execute(
             """
             INSERT INTO students (

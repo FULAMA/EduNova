@@ -20,6 +20,17 @@ const labels: Record<string, string> = {
   'finance.analytics.read': 'Consulter les analyses financières', 'finance.reconciliation.read': 'Consulter les rapprochements',
   'finance.reconciliation.import': 'Importer les relevés financiers',
   'secretariat.queue.read': 'Consulter la file du secrétariat', 'secretariat.workflow.manage': 'Gérer les circuits du secrétariat',
+  'admission.policy.read': 'Consulter la politique d’admission', 'admission.policy.manage': 'Configurer les règles d’admission',
+  'admission.application.create': 'Créer une candidature', 'admission.application.read': 'Consulter les candidatures',
+  'admission.application.update': 'Mettre à jour les dossiers en cours',
+  'admission.documents.upload': 'Ajouter une pièce de candidature', 'admission.documents.read': 'Consulter les pièces de candidature',
+  'admission.documents.verify': 'Vérifier les pièces de candidature',
+  'admission.complement.request': 'Demander un complément de dossier',
+  'admission.application.submit': 'Soumettre un dossier',
+  'admission.application.prepare_decision': 'Préparer un dossier pour décision',
+  'admission.application.accept': 'Accepter une candidature', 'admission.application.refuse': 'Refuser une candidature',
+  'admission.application.convert': 'Convertir une candidature en inscription',
+  'admission.application.expire': 'Appliquer la politique d’expiration',
 }
 
 export default function PermissionsPage() {

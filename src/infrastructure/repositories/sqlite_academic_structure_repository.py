@@ -208,7 +208,7 @@ class SQLiteAcademicStructureRepository:
                 raise ValueError("Un cycle doit être un élément racine.")
             if node["node_type"] != "CYCLE" and parent is None:
                 raise ValueError("Un parcours ou un niveau doit avoir un parent.")
-            if allowed is not None and parent["node_type"] not in allowed:
+            if allowed is not None and parent is not None and parent["node_type"] not in allowed:
                 raise ValueError("Hiérarchie invalide : vérifiez le type du parent.")
             connection.execute(
                 """UPDATE academic_structure_nodes

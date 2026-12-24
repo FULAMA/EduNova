@@ -9,11 +9,14 @@ from src.academic.domain.entities.academic_year import AcademicYear, AcademicYea
 from src.academic.domain.entities.student_assignment import StudentAssignment, StudentAssignmentStatus
 from src.academic.domain.entities.deliberation import Deliberation, DeliberationDecision
 from src.academic.domain.entities.student_academic_record import AcademicRecordStatus, StudentAcademicRecord
+from src.academic.domain.entities.subject import Subject
+from src.academic.domain.value_objects.subject_result import SubjectResult
 from src.identity.domain.entities.user import User
 from src.infrastructure.repositories.sqlite_deliberation_repository import SQLiteDeliberationRepository
 from src.infrastructure.security.jwt_service import JwtService
 from src.presentation.api.app import create_app
 from src.presentation.api.container import ApplicationContainer
+from src.school.domain.entities.school_profile import SchoolProfile
 from tests.support.security import TEST_JWT_SECRET
 from tests.support.tenant import TEST_TENANT_ID, seed_membership
 
@@ -44,6 +47,18 @@ def test_report_card_is_published_only_after_validated_deliberation_and_is_stude
             "INSERT INTO students (id, tenant_id, first_name, last_name, email, phone, active) VALUES (?, ?, ?, ?, ?, ?, ?)",
             (str(student_id), str(TEST_TENANT_ID), "Eleve", "Bulletin", None, None, 1),
         )
+        connection.execute(
+            "UPDATE students SET registration_number = ? WHERE tenant_id = ? AND id = ?",
+            ("MAT-2026-001", str(TEST_TENANT_ID), str(student_id)),
+        )
+    container._school_profile_repository().save(
+        SchoolProfile(TEST_TENANT_ID, "Ecole Exemple", "Institut Umoja", address="Gombe"),
+        admin.id,
+    )
+    subject_id = uuid4()
+    container._subject_repository().save(
+        Subject(subject_id, TEST_TENANT_ID, "Mathématiques", "MATH", 2),
+    )
     year_id, class_id = uuid4(), uuid4()
     container._academic_year_repository().save(AcademicYear(
         year_id, TEST_TENANT_ID, "2026-2027", date(2026, 9, 1),
@@ -73,7 +88,7 @@ def test_report_card_is_published_only_after_validated_deliberation_and_is_stude
     ))
     container._student_academic_record_repository().save(StudentAcademicRecord(
         tenant_id=TEST_TENANT_ID, student_id=student_id, academic_period_id=period_id,
-        subject_results=(), general_average=14, failed_subjects=0,
+        subject_results=(SubjectResult(subject_id, 14, 2),), general_average=14, failed_subjects=0,
         credits_obtained=20, total_credits=30, status=AcademicRecordStatus.VALIDATED,
     ))
     deliberation = SQLiteDeliberationRepository(container._database).save(Deliberation(
@@ -105,6 +120,14 @@ def test_report_card_is_published_only_after_validated_deliberation_and_is_stude
     published = admin_client.post(f"/report-cards/{report_card_id}/publish")
     assert published.status_code == 200
     assert published.json()["status"] == "ISSUED"
+    snapshot = published.json()["snapshot"]
+    assert snapshot["school"]["display_name"] == "Institut Umoja"
+    assert snapshot["school"]["tenant_id"] == str(TEST_TENANT_ID)
+    assert snapshot["student"]["full_name"] == "Eleve Bulletin"
+    assert snapshot["student"]["registration_number"] == "MAT-2026-001"
+    assert snapshot["student"]["class_name"] == "Classe bulletin"
+    assert snapshot["academic"]["year_label"] == "2026-2027"
+    assert snapshot["subject_results"][0]["subject_name"] == "Mathématiques"
     assert admin_client.get(f"/report-cards/admin/students/{student_id}").json()[0]["status"] == "ISSUED"
     cards = student_client.get("/report-cards")
     assert cards.status_code == 200

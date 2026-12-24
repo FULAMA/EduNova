@@ -40,25 +40,27 @@ class FakeMembershipRepository:
 class RecordingPromotionUseCase:
     def __init__(self, error: str | None = None):
         self.error = error
-        self.calls: list[tuple[UUID, UUID, UUID, UUID, UUID, UUID]] = []
+        self.calls: list[tuple[UUID, UUID, UUID, UUID, UUID, UUID, UUID]] = []
 
     def execute(
         self,
         tenant_id: UUID,
         source_assignment_id: UUID,
-        deliberation_id: UUID,
+        annual_review_id: UUID,
         target_year_id: UUID,
         target_class_id: UUID,
         actor_id: UUID,
+        target_option_id: UUID | None = None,
     ) -> StudentAssignment:
         self.calls.append(
             (
                 tenant_id,
                 source_assignment_id,
-                deliberation_id,
+                annual_review_id,
                 target_year_id,
                 target_class_id,
                 actor_id,
+                target_option_id,
             )
         )
         if self.error is not None:
@@ -123,6 +125,7 @@ def test_promotion_http_uses_authenticated_tenant_and_actor() -> None:
             UUID(payload["target_year_id"]),
             UUID(payload["target_class_id"]),
             USER_ID,
+            None,
         )
     ]
 

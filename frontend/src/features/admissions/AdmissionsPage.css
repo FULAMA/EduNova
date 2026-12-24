@@ -1,0 +1,87 @@
+.admissions{display:grid;gap:1rem;max-width:1500px;margin:0 auto;color:var(--color-text,#172033)}
+.admissions__header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.admissions__header h1{margin:0;font-size:clamp(1.55rem,3vw,2.1rem)}
+.admissions__header p:last-child{margin:.4rem 0 0;max-width:65ch;color:#64748b}
+.admissions__eyebrow{margin:0 0 .35rem;color:#64748b;font-size:.76rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase}
+.admissions button,.admissions input,.admissions select,.admissions textarea{font:inherit}
+.admissions button{cursor:pointer}
+.admissions button:disabled{opacity:.55;cursor:not-allowed}
+.admissions__button{display:inline-flex;justify-content:center;align-items:center;gap:.4rem;border:1px solid #1d4ed8;border-radius:.55rem;background:#1d4ed8;color:white;padding:.62rem .9rem;font-weight:650}
+.admissions__button--light{background:white;color:#1e293b;border-color:#cbd5e1}
+.admissions__button--danger{background:#fff;color:#b42318;border-color:#f0b4ae}
+.admissions__message{margin:0;padding:.75rem .95rem;border-radius:.65rem}
+.admissions__message--error{background:#fef2f2;color:#991b1b}
+.admissions__message--success{background:#f0fdf4;color:#166534}
+.admissions__setup,.admissions__panel,.admissions__empty{border:1px solid #e2e8f0;border-radius:.85rem;background:#fff}
+.admissions__setup{overflow:hidden}
+.admissions__setup>summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.9rem 1rem;cursor:pointer;list-style:none}
+.admissions__setup>summary::-webkit-details-marker{display:none}
+.admissions__setup>summary span:first-child{display:grid;gap:.25rem}
+.admissions__setup>summary small,.admissions__setup>summary span:last-child{color:#64748b;font-size:.82rem}
+.admissions__setup-body{display:grid;gap:1rem;padding:0 1rem 1rem}
+.admissions__setup fieldset{display:flex;flex-wrap:wrap;gap:.5rem 1rem;min-width:0;margin:0;padding:.75rem;border:1px solid #e2e8f0;border-radius:.65rem}
+.admissions__setup legend{padding:0 .25rem;font-size:.88rem;font-weight:700}
+.admissions__checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));width:100%;gap:.4rem .7rem}
+.admissions__check{display:flex;align-items:center;gap:.5rem;color:#334155;font-size:.88rem}
+.admissions__check input{width:1rem;height:1rem;accent-color:#1d4ed8}
+.admissions__rule{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;width:100%;padding:.55rem .7rem;border:1px solid #e2e8f0;border-radius:.55rem}
+.admissions__rule small{color:#64748b}
+.admissions__rule-size{display:grid;gap:.2rem;color:#475569;font-size:.76rem;font-weight:600}
+.admissions__rule-size input{width:5.5rem!important;padding:.35rem .45rem!important}
+.admissions__inline{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.admissions__inline label,.admissions__deadlines label,.admissions__setup-body>fieldset>label:not(.admissions__check){display:grid;gap:.3rem;color:#334155;font-size:.85rem;font-weight:600}
+.admissions__inline input,.admissions__deadlines input,.admissions__setup select,.admissions__setup input:not([type=checkbox]){min-width:0;border:1px solid #cbd5e1;border-radius:.5rem;background:#fff;padding:.55rem .65rem;color:#0f172a}
+.admissions__deadlines{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}
+.admissions__hint{margin:0;color:#64748b;font-size:.82rem}
+.admissions__text-button{padding:.2rem .15rem;border:0;background:transparent;color:#1d4ed8;font-weight:650;text-decoration:underline;text-underline-offset:2px}
+.admissions__layout{display:grid;grid-template-columns:minmax(300px,.78fr) minmax(440px,1.22fr);align-items:start;gap:1rem}
+.admissions__panel{min-width:0;padding:1rem}
+.admissions__panel-title{display:flex;align-items:center;justify-content:space-between;gap:.7rem}
+.admissions__panel h2{margin:0;font-size:1.15rem}
+.admissions__panel-title p,.admissions__candidate-form>p{margin:.3rem 0 0;color:#64748b;font-size:.83rem}
+.admissions__search,.admissions__candidate-form label,.admissions__action-box label,.admissions__upload{display:grid;gap:.35rem;color:#334155;font-size:.84rem;font-weight:600}
+.admissions__search{margin:.9rem 0}
+.admissions input:not([type=checkbox]):not([type=file]),.admissions select,.admissions textarea{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:.5rem;background:white;padding:.57rem .65rem;color:#0f172a}
+.admissions textarea{min-height:4.4rem;resize:vertical}
+.admissions__list{display:grid;gap:.4rem;max-height:360px;overflow:auto;margin:0;padding:0;list-style:none}
+.admissions__list-item{display:flex;width:100%;align-items:center;justify-content:space-between;gap:.5rem;text-align:left;padding:.68rem;border:1px solid #e2e8f0;border-radius:.6rem;background:white;color:inherit}
+.admissions__list-item.is-selected{border-color:#2563eb;background:#eff6ff}
+.admissions__list-item>span:first-child{display:grid;gap:.25rem;min-width:0}
+.admissions__list-item small{color:#64748b;font-size:.77rem}
+.admissions__pagination{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-top:.7rem}
+.admissions__pagination span{color:#64748b;font-size:.78rem}
+.admissions__status,.admissions__document-status{display:inline-flex;width:max-content;max-width:100%;padding:.22rem .48rem;border-radius:99px;background:#f1f5f9;color:#334155;font-size:.72rem;font-weight:700;white-space:nowrap}
+.admissions__status--submitted,.admissions__status--incomplete{background:#fff7ed;color:#9a3412}
+.admissions__status--under_review,.admissions__status--ready_for_decision{background:#eff6ff;color:#1d4ed8}
+.admissions__status--accepted{background:#ecfdf3;color:#027a48}
+.admissions__status--refused,.admissions__status--cancelled,.admissions__status--expired{background:#fef2f2;color:#b42318}
+.admissions__candidate-form{display:grid;gap:.7rem;margin-top:1.1rem;padding-top:1rem;border-top:1px solid #e2e8f0}
+.admissions__form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+.admissions__detail-header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;padding-bottom:.9rem;border-bottom:1px solid #e2e8f0}
+.admissions__detail-header h2{margin:0 0 .45rem;font-size:1.3rem}
+.admissions__detail-header small{color:#64748b}
+.admissions__actions{display:grid;gap:.7rem;padding:1rem 0}
+.admissions__action-box{display:grid;gap:.55rem;padding:.75rem;border:1px solid #e2e8f0;border-radius:.65rem;background:#f8fafc}
+.admissions__action-box h3,.admissions__documents h3{margin:0;font-size:1rem}
+.admissions__action-box p,.admissions__documents p{margin:.25rem 0;color:#64748b;font-size:.83rem}
+.admissions__documents{display:grid;gap:.75rem;padding-top:.9rem;border-top:1px solid #e2e8f0}
+.admissions__upload{padding:.65rem;border:1px dashed #94a3b8;border-radius:.6rem;background:#f8fafc}
+.admissions__upload small{color:#64748b;font-weight:400}
+.admissions__documents-list{display:grid;gap:.45rem;margin:0;padding:0;list-style:none}
+.admissions__documents-list>li{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.65rem;border:1px solid #e2e8f0;border-radius:.6rem}
+.admissions__documents-list>li>div:first-child{display:grid;gap:.2rem;min-width:0}
+.admissions__documents-list span:not(.admissions__document-status),.admissions__documents-list small{color:#64748b;font-size:.78rem;overflow-wrap:anywhere}
+.admissions__document-status--verified{background:#ecfdf3;color:#027a48}
+.admissions__document-status--rejected,.admissions__document-status--replacement_requested{background:#fef2f2;color:#b42318}
+.admissions__empty{padding:1rem;color:#475569}
+.admissions__empty h2{margin:0 0 .35rem;font-size:1rem}
+.admissions__empty p{margin:0;color:#64748b;font-size:.86rem}
+.admissions__history{display:grid;gap:.55rem;padding-top:.9rem;border-top:1px solid #e2e8f0}
+.admissions__history h3{margin:0;font-size:1rem}
+.admissions__history ol{display:grid;gap:.5rem;margin:0;padding-left:1.25rem}
+.admissions__history li{padding:.45rem .55rem;border-left:2px solid #cbd5e1}
+.admissions__history li span{display:block;color:#334155;font-size:.83rem;font-weight:650;text-transform:capitalize}
+.admissions__history li small,.admissions__history li p,.admissions__history>p{margin:.2rem 0 0;color:#64748b;font-size:.78rem}
+@media(max-width:1000px){.admissions__layout{grid-template-columns:minmax(260px,.8fr) minmax(360px,1.2fr)}}
+@media(max-width:760px){.admissions__header{display:grid}.admissions__layout{grid-template-columns:1fr}.admissions__deadlines{grid-template-columns:1fr}.admissions__documents-list>li{align-items:flex-start;flex-direction:column}}
+@media(max-width:480px){.admissions__panel{padding:.75rem}.admissions__form-grid{grid-template-columns:1fr}.admissions__setup>summary{align-items:flex-start;flex-direction:column}}

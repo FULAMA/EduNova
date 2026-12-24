@@ -13,6 +13,10 @@ from src.academic.application.use_cases.analyze_student_academic_record import A
 from src.academic.application.use_cases.list_student_academic_periods import ListStudentAcademicPeriods
 from src.academic.application.use_cases.list_student_attendance import ListStudentAttendance
 from src.academic.application.use_cases.get_attendance_statistics import GetAttendanceStatistics
+from src.academic.application.services.wikiversity_resource_search import (
+    AcademicResourcesUnavailable,
+    WikiversityResourceSearch,
+)
 from src.presentation.api.dependencies import (
     get_billing_service,
     get_activate_student_account_invitation_use_case,
@@ -36,6 +40,7 @@ from src.presentation.api.schemas.student_portal import (
 )
 from src.presentation.api.schemas.academic_record import AcademicRecordResponse, SubjectResultResponse
 from src.presentation.api.schemas.attendance import AttendanceResponse, AttendanceStatisticsResponse
+from src.presentation.api.schemas.academic_resource import AcademicResourceSearchResponse
 from src.shared.application.context.tenant_context import TenantContext
 
 
@@ -128,6 +133,33 @@ def get_my_student_profile(
             status=year.status,
         ) if year else None,
     )
+
+
+@router.get(
+    "/me/student/academic-resources",
+    response_model=AcademicResourceSearchResponse,
+    dependencies=[Depends(require_role("STUDENT"))],
+)
+def search_student_academic_resources(
+    query: str,
+    search_service: WikiversityResourceSearch = Depends(WikiversityResourceSearch),
+) -> AcademicResourceSearchResponse:
+    """Search French Wikiversity for open learning material by topic."""
+    normalized_query = " ".join(query.split())
+    if len(normalized_query) < 2 or len(normalized_query) > 120:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Le thème doit contenir entre 2 et 120 caractères.",
+        )
+    try:
+        result = search_service.search(normalized_query)
+    except AcademicResourcesUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Le catalogue de ressources est temporairement indisponible. Réessayez plus tard.",
+            headers={"Retry-After": "30"},
+        ) from exc
+    return AcademicResourceSearchResponse(**result)
 
 
 @router.get(

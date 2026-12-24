@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Callable
+from decimal import Decimal
+from typing import Callable, Protocol, Sequence
 from uuid import UUID
 
 from src.intelligence_platform.application.orchestrator import IntelligenceOrchestrator
@@ -14,12 +15,66 @@ from src.intelligence_platform.domain.contracts import (
 )
 
 
+class _HeadcountItem(Protocol):
+    class_name: str
+    active_students: int
+
+
+class _CurrencyAmountItem(Protocol):
+    currency: str
+    amount: Decimal
+
+
+class _RecoveryRateItem(Protocol):
+    currency: str
+    rate_percent: Decimal | None
+
+
+class _DirectionDashboardData(Protocol):
+    active_students: int | None
+    headcount_by_class: Sequence[_HeadcountItem]
+    expected_amounts: Sequence[_CurrencyAmountItem]
+    paid_amounts: Sequence[_CurrencyAmountItem]
+    remaining_amounts: Sequence[_CurrencyAmountItem]
+    recovery_rates: Sequence[_RecoveryRateItem]
+
+
+def _as_mapping(value: object) -> dict[str, object]:
+    return value if isinstance(value, dict) else {}
+
+
+def _as_int(value: object) -> int:
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return 0
+    return 0
+
+
+def _as_float(value: object) -> float | None:
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str):
+        try:
+            return float(value)
+        except ValueError:
+            return None
+    return None
+
+
 class ReadOnlyBusinessTools:
     """Allowlisted, tenant-scoped read-only facade over business repositories/use cases."""
 
     def __init__(
         self,
-        dashboard_provider: Callable[[UUID], object],
+        dashboard_provider: Callable[[UUID], _DirectionDashboardData],
         hr_summary_provider: Callable[[UUID], dict[str, object]] | None = None,
         secretariat_summary_provider: Callable[[UUID], dict[str, object]] | None = None,
         attendance_summary_provider: Callable[[UUID], dict[str, object]] | None = None,
@@ -143,21 +198,22 @@ class ReadOnlyBusinessTools:
 
         if attendance_provider is not None and "direction.dashboard.read" in actor.permissions:
             attendance = attendance_provider(tenant_uid)
-            recent = attendance.get("last_30_days", {})
-            rate = recent.get("attendance_rate_percent")
-            sessions = int(recent.get("total_sessions", 0))
-            if rate is not None and sessions >= 20 and float(rate) < 90:
+            recent = _as_mapping(attendance.get("last_30_days"))
+            rate_value = recent.get("attendance_rate_percent")
+            rate = _as_float(rate_value)
+            sessions = _as_int(recent.get("total_sessions", 0))
+            if rate is not None and sessions >= 20 and rate < 90:
                 signals.append({
                     "code": "ATTENDANCE_RATE_LOW",
                     "severity": "WARNING",
                     "message": "Le taux de présence agrégé des 30 derniers jours est inférieur à 90 %.",
-                    "evidence": f"{rate}% sur {sessions} relevés",
+                    "evidence": f"{rate_value}% sur {sessions} relevés",
                 })
 
         if secretariat_provider is not None and "secretariat.queue.read" in actor.permissions:
             secretariat = secretariat_provider(tenant_uid)
-            overdue = int(secretariat.get("overdue_open_items", 0))
-            unassigned = int(secretariat.get("requests_awaiting_assignment", 0))
+            overdue = _as_int(secretariat.get("overdue_open_items", 0))
+            unassigned = _as_int(secretariat.get("requests_awaiting_assignment", 0))
             if overdue:
                 signals.append({
                     "code": "SECRETARIAT_OVERDUE",
@@ -175,7 +231,8 @@ class ReadOnlyBusinessTools:
 
         if hr_provider is not None and "hr.directory.read" in actor.permissions:
             hr = hr_provider(tenant_uid)
-            pending = int(hr.get("leave_requests_by_status", {}).get("PENDING", 0))
+            pending_by_status = _as_mapping(hr.get("leave_requests_by_status"))
+            pending = _as_int(pending_by_status.get("PENDING", 0))
             if pending:
                 signals.append({
                     "code": "HR_LEAVE_PENDING",

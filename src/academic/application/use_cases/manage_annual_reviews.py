@@ -41,6 +41,8 @@ class ManageAnnualReviews:
         ]
         calendars = []
         for calendar_id in dict.fromkeys(period.academic_calendar_id for period in periods):
+            if calendar_id is None:
+                continue
             calendar = self._calendars.find_by_id(calendar_id, tenant_id)
             if calendar is not None:
                 calendars.append({"id": calendar.id, "name": calendar.name})

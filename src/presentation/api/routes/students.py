@@ -1,13 +1,14 @@
 import csv
 import io
 from dataclasses import asdict
+from typing import cast
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from src.academic.application.dto.student_summary import StudentSummary
 from src.academic.domain.entities.student_personal_details import (
-    PERSONAL_DETAIL_FIELDS, StudentPersonalDetails,
+    PERSONAL_DETAIL_FIELDS, StudentPersonalDetails, StudentPersonalDetailsChanges,
 )
 from src.academic.application.exceptions import TransferConflictError
 from src.academic.application.use_cases.change_student_status import ChangeStudentStatus
@@ -271,7 +272,10 @@ def update_student(
                 data.phone,
                 data.active,
                 data.registration_number,
-                data.model_dump(include=set(PERSONAL_DETAIL_FIELDS), exclude_unset=True),
+                cast(
+                    StudentPersonalDetailsChanges,
+                    data.model_dump(include=set(PERSONAL_DETAIL_FIELDS), exclude_unset=True),
+                ),
             )
         )
     except LookupError as exc:

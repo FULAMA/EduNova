@@ -42,8 +42,8 @@ class ApplyStudentPromotion:
         source = self._assignments.find_by_id(source_assignment_id, tenant_id)
         if source is None:
             raise ValueError("Affectation source introuvable.")
-        if source.status is not StudentAssignmentStatus.ACTIVE:
-            raise ValueError("Seule une affectation active peut etre promue.")
+        if source.status not in {StudentAssignmentStatus.ACTIVE, StudentAssignmentStatus.CLOSED}:
+            raise ValueError("Seule une affectation active ou déjà promue peut etre traitée.")
         if getattr(source, "academic_year_id", None) == target_year_id:
             raise ValueError("L annee cible doit etre differente de l annee source.")
         source_enrollment = self._enrollments.find_active_by_student(

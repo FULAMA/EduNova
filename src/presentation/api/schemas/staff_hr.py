@@ -13,7 +13,7 @@ AssignmentType = Literal["DEPARTMENT", "POSITION", "CLASS", "SUBJECT", "DUTY"]
 AssignmentStatus = Literal["ACTIVE", "ENDED"]
 LeaveType = Literal["ANNUAL", "SICK", "MATERNITY", "PATERNITY", "FAMILY", "UNPAID", "OTHER"]
 LeaveDecision = Literal["APPROVED", "REJECTED"]
-StaffRole = Literal["ADMIN", "DIRECTION", "PROF", "ACCOUNTANT", "CASHIER"]
+StaffRole = Literal["ADMIN", "DIRECTION", "PROF", "ACCOUNTANT", "CASHIER", "SECRETARIAT"]
 
 
 class StaffProfileInput(BaseModel):

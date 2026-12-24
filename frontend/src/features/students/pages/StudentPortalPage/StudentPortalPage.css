@@ -1,0 +1,101 @@
+.student-resources {
+  display: grid;
+  gap: 0.75rem;
+  margin-block: 1.5rem;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  border: 1px solid var(--color-border, #d9e4df);
+  border-radius: 1rem;
+  background: var(--color-surface, #fff);
+}
+
+.student-resources h2,
+.student-resources p {
+  margin: 0;
+}
+
+.student-resources__form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.student-resources__form label {
+  font-weight: 650;
+}
+
+.student-resources__controls {
+  display: flex;
+  gap: 0.65rem;
+}
+
+.student-resources__controls input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border, #cbd5d1);
+  border-radius: 0.6rem;
+  background: var(--color-surface, #fff);
+  color: var(--color-text, #1d2825);
+  font: inherit;
+}
+
+.student-resources__controls input:focus-visible,
+.student-resources__item a:focus-visible,
+.student-resources__license a:focus-visible {
+  outline: 3px solid var(--color-focus, #166534);
+  outline-offset: 2px;
+}
+
+.student-resources__controls button {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+}
+
+.student-resources__controls button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.student-resources__form small,
+.student-resources__item span,
+.student-resources__license {
+  color: var(--color-text-muted, #586762);
+  line-height: 1.5;
+}
+
+.student-resources__list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.student-resources__item {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.9rem;
+  border: 1px solid var(--color-border, #d9e4df);
+  border-radius: 0.7rem;
+}
+
+.student-resources__item a {
+  color: var(--color-primary, #14532d);
+  font-weight: 700;
+}
+
+.student-resources__item p {
+  color: var(--color-text-muted, #586762);
+  line-height: 1.5;
+}
+
+.student-resources__license {
+  font-size: 0.85rem;
+}
+
+@media (max-width: 40rem) {
+  .student-resources__controls {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

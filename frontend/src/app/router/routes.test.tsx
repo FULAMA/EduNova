@@ -32,6 +32,13 @@ function renderAt(path: string) {
   return host
 }
 
+function loadRouteModule(route: (typeof routes)[number] | undefined) {
+  if (typeof route?.lazy !== 'function') {
+    throw new Error('Route lazy absente.')
+  }
+  return route.lazy()
+}
+
 afterEach(() => {
   act(() => root?.unmount())
   host?.remove()
@@ -85,6 +92,28 @@ describe('frontend routes', () => {
     expect(loginRoute?.lazy).toBeTypeOf('function')
     for (const path of lazyFeaturePaths) {
       expect(appRoute?.children?.find((route) => route.path === path)?.lazy).toBeTypeOf('function')
+    }
+  })
+
+  it('provides an accessible fallback while lazy routes load', async () => {
+    const loginRoute = routes.find((route) => route.path === '/login')
+    const appRoute = routes.find((route) => route.path === '/app')
+    const studentRoute = appRoute?.children?.find((route) => route.path === 'students')
+
+    await expect(loadRouteModule(loginRoute)).resolves.toHaveProperty('HydrateFallback')
+    await expect(loadRouteModule(studentRoute)).resolves.toHaveProperty('HydrateFallback')
+  })
+
+  it('loads the login page without a React Router hydration fallback warning', async () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    try {
+      const page = renderAt('/login')
+      await act(() => new Promise<void>((resolve) => window.setTimeout(resolve, 25)))
+
+      expect(page.querySelector('main.login-page')).not.toBeNull()
+      expect(warning.mock.calls.flat().join(' ')).not.toContain('No HydrateFallback element provided')
+    } finally {
+      warning.mockRestore()
     }
   })
 

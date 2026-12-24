@@ -344,7 +344,7 @@ export default function EnrollmentsPage() {
       <header className="enrollments-page__header">
         <p>Etablissement</p>
         <h1>Annees et inscriptions</h1>
-        <p>Preparez des affectations en brouillon. Les controles de securite restent cote API.</p>
+        <p>Pour une première admission, utilisez le formulaire dédié : l’inscription et l’affectation sont créées ensemble.</p>
       </header>
       <ContextualHelp
         title="Comment gérer le parcours administratif d’un élève ?"
@@ -473,6 +473,7 @@ export default function EnrollmentsPage() {
 
       <section className="enrollments-page__section" aria-labelledby="assignment-title">
         <h2 id="assignment-title">Preparer une affectation</h2>
+        <p className="enrollments-page__help-text">Une affectation ne peut devenir active que si une inscription active du même élève existe déjà dans la même année et la même classe. Pour inscrire un élève, utilisez « Admission / réinscription ».</p>
         {!loading && !resourcesFailed && students.length === 0 ? (
           <p role="status">Aucun élève n’est disponible pour préparer une affectation.</p>
         ) : null}

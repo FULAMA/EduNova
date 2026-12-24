@@ -3,6 +3,9 @@ from uuid import UUID, uuid4
 
 from src.academic.application.interfaces.deliberation_repository import DeliberationRepository
 from src.academic.application.interfaces.report_card_repository import ReportCardRepository
+from src.academic.application.interfaces.report_card_snapshot_context_provider import (
+    ReportCardSnapshotContextProvider,
+)
 from src.academic.application.interfaces.student_academic_record_repository import StudentAcademicRecordRepository
 from src.academic.domain.entities.deliberation import (
     Deliberation,
@@ -18,10 +21,12 @@ class PrepareReportCard:
         records: StudentAcademicRecordRepository,
         deliberations: DeliberationRepository,
         report_cards: ReportCardRepository,
+        context_provider: ReportCardSnapshotContextProvider | None = None,
     ) -> None:
         self._records = records
         self._deliberations = deliberations
         self._report_cards = report_cards
+        self._context_provider = context_provider
 
     def execute(
         self, tenant_id: UUID, student_id: UUID, academic_period_id: UUID,
@@ -43,6 +48,23 @@ class PrepareReportCard:
         deliberation = self._deliberations.find_by_id(deliberation_id, tenant_id)
         self._check_deliberation(deliberation, record, student_id, academic_period_id)
         snapshot = self._snapshot(record, deliberation)
+        if self._context_provider is not None:
+            context = self._context_provider.build(
+                tenant_id,
+                student_id,
+                academic_period_id,
+                {result.subject_id for result in record.subject_results},
+            )
+            snapshot["school"] = context.school
+            snapshot["student"] = context.student
+            snapshot["academic"] = context.academic
+            snapshot["academic_year_label"] = context.academic["year_label"]
+            subject_results = snapshot.get("subject_results")
+            if isinstance(subject_results, list):
+                for result in subject_results:
+                    if isinstance(result, dict):
+                        subject_id = str(result.get("subject_id", ""))
+                        result["subject_name"] = context.subject_names.get(subject_id, "")
         return ReportCard(
             tenant_id=tenant_id,
             student_id=student_id,

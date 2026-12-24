@@ -10,6 +10,7 @@ const PAGE_SIZE = 25
 const roleLabels: Record<StaffMember['role'], string> = {
   ADMIN: 'Administrateur',
   DIRECTION: 'Direction',
+  SECRETARIAT: 'Secrétariat',
   PROF: 'Enseignant',
   ACCOUNTANT: 'Comptable',
   CASHIER: 'Caissier',

@@ -28,6 +28,7 @@ class MembershipRole(str, Enum):
     PARENT = "PARENT"
     ACCOUNTANT = "ACCOUNTANT"
     CASHIER = "CASHIER"
+    SECRETARIAT = "SECRETARIAT"
 
     @classmethod
     def parse(cls, value: str) -> "MembershipRole":
@@ -161,9 +162,13 @@ class Membership:
         if self.user_id == actor_id:
             raise ValueError("Un utilisateur ne peut pas modifier son propre role.")
         target = MembershipRole.parse(new_role)
-        if target not in (MembershipRole.ACCOUNTANT, MembershipRole.CASHIER):
+        if target not in (
+            MembershipRole.ACCOUNTANT,
+            MembershipRole.CASHIER,
+            MembershipRole.SECRETARIAT,
+        ):
             raise ValueError(
-                "Seuls les roles ACCOUNTANT et CASHIER peuvent etre attribues."
+                "Seuls les rôles financiers et le rôle SECRETARIAT peuvent être attribués ici."
             )
         event = create_lifecycle_event(
             aggregate_type="MEMBERSHIP",

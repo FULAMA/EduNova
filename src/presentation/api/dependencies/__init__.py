@@ -153,6 +153,7 @@ from src.academic.application.use_cases.enroll_student import (
     TransferEnrollment,
 )
 from src.academic.application.use_cases.reject_deliberation import RejectDeliberation
+from src.admissions.application.use_cases.manage_admissions import ManageAdmissions
 from src.infrastructure.repositories.sqlite_lifecycle_audit_repository import SQLiteLifecycleAuditRepository
 from src.tenancy.application.use_cases.manage_membership_lifecycle import (
     AssignMembershipRole,
@@ -584,6 +585,10 @@ def get_change_student_status_use_case() -> ChangeStudentStatus:
 
 def get_enroll_student_use_case() -> EnrollStudent:
     return get_container().enroll_student()
+
+
+def get_admissions_use_case() -> ManageAdmissions:
+    return get_container().manage_admissions()
 
 
 def get_transfer_enrollment_use_case() -> TransferEnrollment:

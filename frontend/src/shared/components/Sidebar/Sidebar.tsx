@@ -29,6 +29,7 @@ const navigationItems: NavigationItem[] = [
   { label: 'Classes', group: 'Scolarité', to: '/app/classes', module: 'classes', iconPath: 'M3 21h18 M5 21V7l7-4 7 4v14 M9 21v-8h6v8 M9 9h.01 M15 9h.01' },
   { label: 'Notes et évaluations', group: 'Scolarité', to: '/app/academic-results', module: 'academic-results', iconPath: 'M4 4h16v16H4z M8 9h8 M8 13h5 M8 17h8' },
   { label: 'Inscriptions', group: 'Scolarité', to: '/app/enrollments', module: 'enrollments', iconPath: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8' },
+  { label: 'Candidatures', group: 'Administration', to: '/app/admissions', module: 'admissions', iconPath: 'M8 3h8l4 4v14H4V3z M8 12h8 M8 16h6 M16 3v5h5' },
   { label: 'Présences', group: 'Vie scolaire', to: '/app/attendance', module: 'attendance', iconPath: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11' },
   { label: 'Finances', group: 'Finances', to: '/app/finance', module: 'finance', iconPath: 'M3 6h18v14H3z M3 10h18 M7 15h4 M3 6l2-3h14l2 3' },
   { label: 'Secrétariat', group: 'Administration', to: '/app/document-requests', module: 'document-requests', iconPath: 'M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5' },
@@ -55,6 +56,7 @@ const navigationItems: NavigationItem[] = [
 const dailyPathsByRole: Record<string, string[]> = {
   ADMIN: ['/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence'],
   DIRECTION: ['/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence'],
+  SECRETARIAT: ['/app/admissions', '/app/my-work', '/app/intelligence'],
   ACCOUNTANT: ['/app', '/app/finance', '/app/my-work', '/app/intelligence'],
   CASHIER: ['/app', '/app/finance', '/app/my-work', '/app/intelligence'],
   STUDENT: ['/app/student-portal', '/app/intelligence'],
@@ -67,6 +69,7 @@ const navigationSearchTerms: Record<string, string> = {
   '/app/students': 'ajouter créer retrouver modifier dossier fiche élève',
   '/app/classes': 'créer modifier titulaire salle',
   '/app/enrollments': 'inscrire inscription affecter transférer changement classe',
+  '/app/admissions': 'candidature candidat admission pièces dossier compléter accepter refuser',
   '/app/attendance': 'appel présence absence retard justifier',
   '/app/finance': 'payer paiement frais versement reçu dette',
   '/app/document-requests': 'document attestation certificat papier secrétariat',

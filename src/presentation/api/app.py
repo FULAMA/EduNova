@@ -53,6 +53,7 @@ from src.presentation.api.dependencies import (
     get_link_google_identity_use_case,
     get_issue_google_nonce_use_case,
     get_list_students_use_case,
+    get_student_repository,
     get_list_student_academic_periods_use_case,
     get_list_eligible_student_periods_use_case,
     get_list_eligible_student_subjects_use_case,
@@ -153,6 +154,7 @@ from src.presentation.api.dependencies import (
     get_list_tenant_memberships_use_case,
     get_change_membership_status_use_case,
     get_container,
+    get_admissions_use_case,
     get_activate_student_account_invitation_use_case,
 )
 
@@ -185,6 +187,7 @@ from src.presentation.api.routes.report_cards import router as report_cards_rout
 from src.presentation.api.routes.school_profile import router as school_profile_router
 from src.presentation.api.routes.audit import router as audit_router
 from src.presentation.api.routes.enrollments import router as enrollments_router
+from src.presentation.api.routes.admissions import router as admissions_router
 from src.presentation.api.routes.memberships import router as memberships_router
 from src.presentation.api.routes.hr import router as hr_router
 from src.presentation.api.routes.payroll import router as payroll_router
@@ -303,6 +306,7 @@ def create_app(
             },
         )
     app.dependency_overrides[get_container] = lambda: container
+    app.dependency_overrides[get_admissions_use_case] = container.manage_admissions
     app.dependency_overrides[get_jwt_service] = container._jwt_service
     app.dependency_overrides[get_user_repository] = container._user_repository
 
@@ -596,6 +600,7 @@ def create_app(
     app.dependency_overrides[get_list_grade_disputes_use_case] = container.list_grade_disputes
     app.dependency_overrides[get_parent_student_link_repository] = container._parent_student_link_repository
     app.dependency_overrides[get_student_user_link_repository] = container._student_user_link_repository
+    app.dependency_overrides[get_student_repository] = container._student_repository
     app.dependency_overrides[get_link_parent_student_use_case] = container.link_parent_student
     app.dependency_overrides[get_list_parent_children_use_case] = container.list_parent_children
     app.dependency_overrides[get_teacher_assignment_repository] = container._teacher_assignment_repository
@@ -637,6 +642,7 @@ def create_app(
     app.include_router(school_profile_router)
     app.include_router(audit_router)
     app.include_router(enrollments_router)
+    app.include_router(admissions_router)
     app.include_router(memberships_router)
     app.include_router(hr_router)
     app.include_router(payroll_router)

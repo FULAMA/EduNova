@@ -4,7 +4,7 @@ from uuid import UUID
 
 from src.academic.application.dto.student_summary import StudentSummary
 from src.academic.domain.entities.student_personal_details import (
-    PERSONAL_DETAIL_FIELDS, StudentPersonalDetails,
+    PERSONAL_DETAIL_FIELDS, StudentPersonalDetails, StudentPersonalDetailsChanges,
 )
 from src.academic.application.interfaces.student_repository import StudentRepository
 from src.academic.application.use_cases.create_student import CreateStudent
@@ -19,10 +19,21 @@ OPTIONAL_COLUMNS = ("email", "phone", "registration_number", *PERSONAL_DETAIL_FI
 
 
 def _personal_details(values: dict[str, str | None]) -> StudentPersonalDetails:
-    details = {name: values.get(name) for name in PERSONAL_DETAIL_FIELDS}
-    if details["birth_date"]:
+    details: StudentPersonalDetailsChanges = {
+        "post_name": values.get("post_name"),
+        "birth_place": values.get("birth_place"),
+        "address": values.get("address"),
+        "father_name": values.get("father_name"),
+        "father_profession": values.get("father_profession"),
+        "mother_name": values.get("mother_name"),
+        "mother_profession": values.get("mother_profession"),
+        "guardian_name": values.get("guardian_name"),
+        "family_medical_history": values.get("family_medical_history"),
+    }
+    birth_date = values.get("birth_date")
+    if birth_date:
         try:
-            details["birth_date"] = date.fromisoformat(details["birth_date"].strip())
+            details["birth_date"] = date.fromisoformat(birth_date.strip())
         except ValueError as exc:
             raise ValueError("La date de naissance doit utiliser le format AAAA-MM-JJ.") from exc
     return StudentPersonalDetails(**details)

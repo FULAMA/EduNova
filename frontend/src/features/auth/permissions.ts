@@ -3,6 +3,7 @@ export type AppModule =
   | 'students'
   | 'classes'
   | 'enrollments'
+  | 'admissions'
   | 'attendance'
   | 'finance'
   | 'academic-catalogues'
@@ -35,6 +36,7 @@ const MODULE_ROLES: Record<AppModule, readonly string[]> = {
   students: STUDENT_DIRECTORY_ROLES,
   classes: ['ADMIN', 'DIRECTION'],
   enrollments: ['ADMIN', 'DIRECTION'],
+  admissions: ['ADMIN', 'DIRECTION', 'SECRETARIAT'],
   attendance: ['ADMIN', 'DIRECTION'],
   'academic-catalogues': ['ADMIN'],
   'academic-results': ['ADMIN', 'DIRECTION'],

@@ -144,7 +144,11 @@ def list_invitations(repo: SQLiteStaffHRRepository = Depends(_repo),
 def revoke_invitation(invitation_id: UUID, repo: SQLiteStaffHRRepository = Depends(_repo),
                       tenant: TenantContext = Depends(get_tenant_context),
                       actor: AuthenticatedUser = Depends(get_current_user)):
-    return _handle(lambda: (repo.revoke_invitation(tenant.tenant_id, invitation_id, actor.id) or {"status": "REVOKED"}))
+    def revoke() -> dict[str, str]:
+        repo.revoke_invitation(tenant.tenant_id, invitation_id, actor.id)
+        return {"status": "REVOKED"}
+
+    return _handle(revoke)
 
 
 @router.get("/me/profile", dependencies=_permission("hr.self.read"))

@@ -28,10 +28,6 @@ def promotion_fixture(*, target_active=True, existing_class=None, target_start=N
         source_year: SimpleNamespace(start_date=date(2025, 9, 1), status=AcademicYearStatus.CLOSED),
         target_year: SimpleNamespace(start_date=target_start or date(2026, 9, 1), status=AcademicYearStatus.ACTIVE),
     }
-    existing = [] if existing_class is None else [SimpleNamespace(
-        academic_year_id=target_year, academic_class_id=existing_class,
-        status=StudentAssignmentStatus.ACTIVE,
-    )]
     assignments = SimpleNamespace(
         find_by_id=lambda *_: source,
     )

@@ -4,7 +4,7 @@ export type StaffMember = {
   membership_id: string
   user_id: string
   tenant_id: string
-  role: 'ADMIN' | 'DIRECTION' | 'PROF' | 'ACCOUNTANT' | 'CASHIER'
+  role: 'ADMIN' | 'DIRECTION' | 'PROF' | 'ACCOUNTANT' | 'CASHIER' | 'SECRETARIAT'
   membership_status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'REVOKED'
   email: string
   account_status: 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'DEACTIVATED'

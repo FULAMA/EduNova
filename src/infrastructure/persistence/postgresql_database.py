@@ -17,7 +17,7 @@ from src.infrastructure.persistence.postgresql_schema import (
 
 
 _ADVISORY_LOCK_KEY = 728_319_041
-_EXPECTED_SCHEMA_VERSION = "091"
+_EXPECTED_SCHEMA_VERSION = "092"
 
 
 def _apply_postgresql_091_upgrade(connection: PostgreSQLConnection) -> None:
@@ -81,6 +81,31 @@ def _apply_postgresql_091_upgrade(connection: PostgreSQLConnection) -> None:
         "INSERT INTO schema_migrations(version, applied_at) "
         "VALUES (?, to_char(CURRENT_TIMESTAMP, 'YYYY-MM-DD\"T\"HH24:MI:SSOF'))",
         ("091",),
+    )
+
+
+def _apply_postgresql_092_upgrade(connection: PostgreSQLConnection) -> None:
+    """Apply only the additive 091→092 admission DDL to an existing database."""
+    ddl, _ = latest_postgresql_schema()
+    admission_ddl = [
+        statement for statement in ddl
+        if re.search(r"\b(?:admission_|trg_admission_)", statement, re.I)
+    ]
+    if not admission_ddl:
+        raise RuntimeError("Le schéma PostgreSQL 092 n’a pas produit son DDL d’admission.")
+    for statement in admission_ddl:
+        connection.execute(statement)
+    connection.execute(
+        "ALTER TABLE staff_invitations DROP CONSTRAINT IF EXISTS staff_invitations_role_check"
+    )
+    connection.execute(
+        """ALTER TABLE staff_invitations ADD CONSTRAINT staff_invitations_role_check
+           CHECK (role IN ('ADMIN','DIRECTION','PROF','ACCOUNTANT','CASHIER','SECRETARIAT'))"""
+    )
+    connection.execute(
+        "INSERT INTO schema_migrations(version, applied_at) "
+        "VALUES (?, to_char(CURRENT_TIMESTAMP, 'YYYY-MM-DD\"T\"HH24:MI:SSOF'))",
+        ("092",),
     )
 _NOCASE_LIKE = re.compile(
     r"\b(?P<column>[A-Za-z_][A-Za-z_0-9]*(?:\.[A-Za-z_][A-Za-z_0-9]*)?)"
@@ -389,6 +414,10 @@ class PostgreSQLDatabase:
                 ).fetchone()
                 if latest is not None and latest["version"] == "090":
                     _apply_postgresql_091_upgrade(connection)
+                    _apply_postgresql_092_upgrade(connection)
+                    return
+                if latest is not None and latest["version"] == "091":
+                    _apply_postgresql_092_upgrade(connection)
                     return
                 if latest is None or latest["version"] != _EXPECTED_SCHEMA_VERSION:
                     found = latest["version"] if latest else None

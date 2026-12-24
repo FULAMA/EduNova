@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 import { ApiError } from '../../../../shared/api/client'
 import { formatMoney } from '../../../../shared/utils/format'
 import '../../../finance/FinancePage.css'
+import './StudentPortalPage.css'
 import PublishedAnnouncements from '../../../communications/PublishedAnnouncements'
 import { PortalDocumentRequests } from '../../components/PortalDocumentRequests'
 import {
@@ -13,6 +14,8 @@ import {
   downloadMyReportCardPdf,
   getMyStudentProfile,
   getMyStudentBillingSummary,
+  searchAcademicResources,
+  type AcademicResourceSearch,
   type StudentAcademicPeriod,
   type StudentAcademicRecord,
   type StudentAttendanceResponse,
@@ -53,6 +56,10 @@ export default function StudentPortalPage() {
   const [reportCardDownloadError, setReportCardDownloadError] = useState('')
   const [billingItems, setBillingItems] = useState<StudentBillingItem[]>([])
   const [billingStatus, setBillingStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [resourceQuery, setResourceQuery] = useState('')
+  const [resourceSearch, setResourceSearch] = useState<AcademicResourceSearch | null>(null)
+  const [resourceStatus, setResourceStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [resourceError, setResourceError] = useState('')
 
   const loadBilling = useCallback(() => {
     setBillingStatus('loading')
@@ -60,6 +67,28 @@ export default function StudentPortalPage() {
       .then((summary) => { setBillingItems(summary.items); setBillingStatus('ready') })
       .catch(() => { setBillingItems([]); setBillingStatus('error') })
   }, [])
+
+  const searchResources = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const query = resourceQuery.trim()
+    if (query.length < 2 || query.length > 120) return
+
+    setResourceStatus('loading')
+    setResourceError('')
+    try {
+      const result = await searchAcademicResources(query)
+      setResourceSearch(result)
+      setResourceStatus('success')
+    } catch (reason: unknown) {
+      setResourceSearch(null)
+      setResourceError(
+        reason instanceof ApiError && reason.status === 503
+          ? 'Le catalogue de ressources est temporairement indisponible. Réessayez plus tard.'
+          : 'La recherche est indisponible pour le moment. Vérifiez votre connexion puis réessayez.',
+      )
+      setResourceStatus('error')
+    }
+  }
 
   const downloadReportCard = async (reportCardId: string) => {
     setReportCardDownloadError('')
@@ -183,6 +212,51 @@ export default function StudentPortalPage() {
           </p>
         ) : (
           <p>Aucune affectation active n est disponible.</p>
+        )}
+      </section>
+      <section className="student-resources" aria-labelledby="student-resources-title">
+        <h2 id="student-resources-title">Ressources académiques</h2>
+        <p>Recherchez des cours et des exercices gratuits par matière ou par thème.</p>
+        <form className="student-resources__form" onSubmit={(event) => void searchResources(event)}>
+          <label htmlFor="student-resource-query">Matière ou thème</label>
+          <div className="student-resources__controls">
+            <input
+              id="student-resource-query"
+              type="search"
+              value={resourceQuery}
+              onChange={(event) => setResourceQuery(event.target.value)}
+              maxLength={120}
+              placeholder="Ex. fractions, conjugaison, biologie"
+              autoComplete="off"
+            />
+            <button type="submit" disabled={resourceQuery.trim().length < 2 || resourceStatus === 'loading'}>
+              {resourceStatus === 'loading' ? 'Recherche…' : 'Rechercher'}
+            </button>
+          </div>
+          <small>N’indiquez aucune information personnelle. La recherche envoie uniquement le thème saisi.</small>
+        </form>
+        {resourceStatus === 'loading' && <p role="status" aria-busy="true">Recherche de ressources…</p>}
+        {resourceStatus === 'error' && <p role="alert">{resourceError}</p>}
+        {resourceStatus === 'success' && resourceSearch?.resources.length === 0 && (
+          <p role="status">Aucune ressource trouvée pour ce thème. Essayez un autre mot-clé.</p>
+        )}
+        {resourceStatus === 'success' && resourceSearch && resourceSearch.resources.length > 0 && (
+          <>
+            <ul className="student-resources__list" aria-label={`Résultats pour ${resourceSearch.query}`}>
+              {resourceSearch.resources.map((resource) => (
+                <li className="student-resources__item" key={resource.url}>
+                  <a href={resource.url} target="_blank" rel="noreferrer noopener">{resource.title}</a>
+                  {resource.excerpt && <p>{resource.excerpt}</p>}
+                  <span>Source : {resourceSearch.source}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="student-resources__license">
+              Ressources hébergées par {resourceSearch.source}. {resourceSearch.license_name}.{' '}
+              <a href={resourceSearch.license_url} target="_blank" rel="noreferrer noopener">Voir la licence</a>.
+              {' '}Vérifiez que le contenu correspond à votre cours.
+            </p>
+          </>
         )}
       </section>
       <section aria-labelledby="student-billing-title">

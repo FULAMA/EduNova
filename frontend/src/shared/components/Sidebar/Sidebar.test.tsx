@@ -37,7 +37,7 @@ describe('Sidebar', () => {
     const page = renderSidebar()
     const links = Array.from(page.querySelectorAll('nav a'))
 
-    expect(links).toHaveLength(25)
+    expect(links).toHaveLength(26)
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
       'Tableau de bord',
       'Élèves',
@@ -46,6 +46,7 @@ describe('Sidebar', () => {
       'Finances',
       'Assistant EduNova',
       'Classes',
+      'Notes et évaluations',
       'Emploi du temps',
       'Secrétariat',
       'Annonces',
@@ -74,6 +75,7 @@ describe('Sidebar', () => {
       '/app/finance',
       '/app/intelligence',
       '/app/classes',
+      '/app/academic-results',
       '/app/timetable',
       '/app/document-requests',
       '/app/announcements',
@@ -106,7 +108,7 @@ describe('Sidebar', () => {
     expect(Array.from(page.querySelectorAll('nav a')).map((link) => link.textContent)).toEqual(['Élèves'])
     expect(page.querySelector('nav details')?.hasAttribute('open')).toBe(true)
     act(() => page.querySelector<HTMLButtonElement>('[aria-label="Effacer la recherche"]')?.click())
-    expect(page.querySelectorAll('nav a')).toHaveLength(25)
+    expect(page.querySelectorAll('nav a')).toHaveLength(26)
   })
 
   it('finds destinations from the action a person wants to do', () => {

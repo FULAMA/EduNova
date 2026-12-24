@@ -88,6 +88,7 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
         self,
         enrollment: Enrollment,
         assignment: StudentAssignment,
+        connection=None,
     ) -> Enrollment:
         """Persist an admission and its active assignment in one SQLite transaction."""
         if (
@@ -102,78 +103,13 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
         ):
             raise ValueError("L'inscription et l'affectation de l'admission sont incohérentes.")
 
+        if connection is not None:
+            self._insert_enrollment_assignment(connection, enrollment, assignment)
+            return enrollment
         with self._database.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             try:
-                active_enrollment = conn.execute(
-                    """
-                    SELECT 1 FROM enrollments
-                    WHERE tenant_id = ? AND student_id = ?
-                      AND academic_year_id = ? AND status = ?
-                    LIMIT 1
-                    """,
-                    (
-                        str(enrollment.tenant_id),
-                        str(enrollment.student_id),
-                        str(enrollment.academic_year_id),
-                        EnrollmentStatus.ACTIVE.value,
-                    ),
-                ).fetchone()
-                active_assignment = conn.execute(
-                    """
-                    SELECT 1 FROM student_assignments
-                    WHERE tenant_id = ? AND student_id = ?
-                      AND academic_year_id = ? AND status = ?
-                    LIMIT 1
-                    """,
-                    (
-                        str(assignment.tenant_id),
-                        str(assignment.student_id),
-                        str(assignment.academic_year_id),
-                        StudentAssignmentStatus.ACTIVE.value,
-                    ),
-                ).fetchone()
-                if active_enrollment is not None or active_assignment is not None:
-                    raise EnrollmentConflictError(
-                        "Cet élève possède déjà une inscription ou une affectation active pour cette année."
-                    )
-
-                conn.execute(
-                    """
-                    INSERT INTO enrollments (
-                        id, tenant_id, student_id, academic_year_id,
-                        academic_class_id, enrollment_date, end_date,
-                        status, previous_establishment, previous_class,
-                        transfer_reason
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        str(enrollment.id), str(enrollment.tenant_id),
-                        str(enrollment.student_id), str(enrollment.academic_year_id),
-                        str(enrollment.academic_class_id), enrollment.enrollment_date.isoformat(),
-                        enrollment.end_date.isoformat() if enrollment.end_date else None,
-                        enrollment.status.value, enrollment.previous_establishment,
-                        enrollment.previous_class, enrollment.transfer_reason,
-                    ),
-                )
-                conn.execute(
-                    """
-                    INSERT INTO student_assignments (
-                        id, tenant_id, student_id, academic_year_id,
-                        academic_class_id, academic_option_id, status,
-                        created_by, created_at, updated_at, closed_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        str(assignment.id), str(assignment.tenant_id),
-                        str(assignment.student_id), str(assignment.academic_year_id),
-                        str(assignment.academic_class_id),
-                        str(assignment.academic_option_id) if assignment.academic_option_id else None,
-                        assignment.status.value, str(assignment.created_by),
-                        assignment.created_at.isoformat(), assignment.updated_at.isoformat(),
-                        assignment.closed_at.isoformat() if assignment.closed_at else None,
-                    ),
-                )
+                self._insert_enrollment_assignment(conn, enrollment, assignment)
                 conn.commit()
             except sqlite3.IntegrityError as exc:
                 conn.rollback()
@@ -186,6 +122,50 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
                 conn.rollback()
                 raise
         return enrollment
+
+    @staticmethod
+    def _insert_enrollment_assignment(conn, enrollment: Enrollment, assignment: StudentAssignment) -> None:
+        active_enrollment = conn.execute(
+            """SELECT 1 FROM enrollments WHERE tenant_id=? AND student_id=?
+               AND academic_year_id=? AND status=? LIMIT 1""",
+            (str(enrollment.tenant_id), str(enrollment.student_id),
+             str(enrollment.academic_year_id), EnrollmentStatus.ACTIVE.value),
+        ).fetchone()
+        active_assignment = conn.execute(
+            """SELECT 1 FROM student_assignments WHERE tenant_id=? AND student_id=?
+               AND academic_year_id=? AND status=? LIMIT 1""",
+            (str(assignment.tenant_id), str(assignment.student_id),
+             str(assignment.academic_year_id), StudentAssignmentStatus.ACTIVE.value),
+        ).fetchone()
+        if active_enrollment is not None or active_assignment is not None:
+            raise EnrollmentConflictError(
+                "Cet élève possède déjà une inscription ou une affectation active pour cette année."
+            )
+
+        conn.execute(
+            """INSERT INTO enrollments
+               (id,tenant_id,student_id,academic_year_id,academic_class_id,enrollment_date,end_date,
+                status,previous_establishment,previous_class,transfer_reason)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (str(enrollment.id), str(enrollment.tenant_id), str(enrollment.student_id),
+             str(enrollment.academic_year_id), str(enrollment.academic_class_id),
+             enrollment.enrollment_date.isoformat(),
+             enrollment.end_date.isoformat() if enrollment.end_date else None,
+             enrollment.status.value, enrollment.previous_establishment,
+             enrollment.previous_class, enrollment.transfer_reason),
+        )
+        conn.execute(
+            """INSERT INTO student_assignments
+               (id,tenant_id,student_id,academic_year_id,academic_class_id,academic_option_id,
+                status,created_by,created_at,updated_at,closed_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+            (str(assignment.id), str(assignment.tenant_id), str(assignment.student_id),
+             str(assignment.academic_year_id), str(assignment.academic_class_id),
+             str(assignment.academic_option_id) if assignment.academic_option_id else None,
+             assignment.status.value, str(assignment.created_by), assignment.created_at.isoformat(),
+             assignment.updated_at.isoformat(), assignment.closed_at.isoformat() if assignment.closed_at else None),
+        )
+    insert_enrollment_assignment = _insert_enrollment_assignment
 
     def promote_with_assignment_atomically(
         self,
@@ -201,8 +181,13 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
         if (
             source_enrollment.status is not EnrollmentStatus.ACTIVE
             or source_enrollment.end_date is not None
-            or source_assignment.status is not StudentAssignmentStatus.ACTIVE
-            or source_assignment.closed_at is not None
+            or source_assignment.status not in {
+                StudentAssignmentStatus.ACTIVE, StudentAssignmentStatus.CLOSED,
+            }
+            or (source_assignment.status is StudentAssignmentStatus.ACTIVE
+                and source_assignment.closed_at is not None)
+            or (source_assignment.status is StudentAssignmentStatus.CLOSED
+                and source_assignment.closed_at is None)
             or target_enrollment.status is not EnrollmentStatus.ACTIVE
             or target_enrollment.end_date is not None
             or target_assignment.status is not StudentAssignmentStatus.ACTIVE
@@ -246,16 +231,16 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
             connection.execute("BEGIN IMMEDIATE")
             try:
                 source_enrollment_row = connection.execute(
-                    """SELECT id FROM enrollments
+                    """SELECT * FROM enrollments
                        WHERE id=? AND tenant_id=? AND student_id=? AND academic_year_id=?
-                         AND academic_class_id=? AND status='ACTIVE' AND end_date IS NULL""",
+                         AND academic_class_id=?""",
                     (str(source_enrollment.id), str(tenant_id), str(source_enrollment.student_id),
                      str(source_enrollment.academic_year_id), str(source_enrollment.academic_class_id)),
                 ).fetchone()
                 source_assignment_row = connection.execute(
-                    """SELECT id FROM student_assignments
+                    """SELECT * FROM student_assignments
                        WHERE id=? AND tenant_id=? AND student_id=? AND academic_year_id=?
-                         AND academic_class_id=? AND status='ACTIVE' AND closed_at IS NULL""",
+                         AND academic_class_id=?""",
                     (str(source_assignment.id), str(tenant_id), str(source_assignment.student_id),
                      str(source_assignment.academic_year_id), str(source_assignment.academic_class_id)),
                 ).fetchone()
@@ -269,6 +254,7 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
                        WHERE tenant_id=? AND annual_review_id=?""",
                     (str(tenant_id), str(annual_review_id)),
                 ).fetchone()
+
                 if audit is not None:
                     same_command = (
                         audit["student_id"] == str(source_enrollment.student_id)
@@ -305,8 +291,33 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
                         raise EnrollmentConflictError(
                             "La promotion existe déjà, mais son inscription et son affectation ne concordent pas."
                         )
+                    # Reconcile promotions created before the source assignment was
+                    # closed transactionally. The source enrollment remains as the
+                    # historical record for its school year.
+                    if source_assignment_row["status"] == StudentAssignmentStatus.ACTIVE.value:
+                        connection.execute(
+                            """UPDATE student_assignments
+                               SET status='CLOSED', updated_at=?, closed_at=?
+                               WHERE id=? AND tenant_id=? AND status='ACTIVE' AND closed_at IS NULL""",
+                            (occurred_at.isoformat(), occurred_at.isoformat(),
+                             str(source_assignment.id), str(tenant_id)),
+                        )
+                    elif source_assignment_row["status"] != StudentAssignmentStatus.CLOSED.value:
+                        raise EnrollmentConflictError(
+                            "L'affectation source n'est plus dans un état compatible avec la promotion."
+                        )
                     connection.commit()
                     return self._row_to_entity(target_enrollment_row), self._assignment_from_row(target_assignment_row)
+
+                if (
+                    source_enrollment_row["status"] != EnrollmentStatus.ACTIVE.value
+                    or source_enrollment_row["end_date"] is not None
+                    or source_assignment_row["status"] != StudentAssignmentStatus.ACTIVE.value
+                    or source_assignment_row["closed_at"] is not None
+                ):
+                    raise EnrollmentConflictError(
+                        "L'inscription ou l'affectation source n'est plus active pour une nouvelle promotion."
+                    )
 
                 active_enrollment = connection.execute(
                     """SELECT * FROM enrollments
@@ -336,6 +347,13 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
                         )
                     )
                     if pair_matches:
+                        connection.execute(
+                            """UPDATE student_assignments
+                               SET status='CLOSED', updated_at=?, closed_at=?
+                               WHERE id=? AND tenant_id=? AND status='ACTIVE' AND closed_at IS NULL""",
+                            (occurred_at.isoformat(), occurred_at.isoformat(),
+                             str(source_assignment.id), str(tenant_id)),
+                        )
                         record_audit(active_enrollment["id"], active_assignment["id"])
                         connection.commit()
                         return self._row_to_entity(active_enrollment), self._assignment_from_row(active_assignment)
@@ -343,6 +361,13 @@ class SQLiteEnrollmentRepository(EnrollmentRepository):
                         "Une inscription ou une affectation cible existe sans paire cohérente pour cette promotion."
                     )
 
+                connection.execute(
+                    """UPDATE student_assignments
+                       SET status='CLOSED', updated_at=?, closed_at=?
+                       WHERE id=? AND tenant_id=? AND status='ACTIVE' AND closed_at IS NULL""",
+                    (occurred_at.isoformat(), occurred_at.isoformat(),
+                     str(source_assignment.id), str(tenant_id)),
+                )
                 connection.execute(
                     """INSERT INTO enrollments (
                         id, tenant_id, student_id, academic_year_id, academic_class_id,

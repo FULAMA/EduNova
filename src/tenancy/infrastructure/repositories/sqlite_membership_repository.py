@@ -153,7 +153,7 @@ class SQLiteMembershipRepository(MembershipRepository):
         limit: int = 50,
         offset: int = 0,
     ) -> list[dict]:
-        staff_roles = ("ADMIN", "DIRECTION", "PROF", "ACCOUNTANT", "CASHIER")
+        staff_roles = ("ADMIN", "DIRECTION", "PROF", "ACCOUNTANT", "CASHIER", "SECRETARIAT")
         if role is not None and role not in staff_roles:
             raise ValueError("Filtre de rôle invalide.")
         if status is not None and status not in {
@@ -177,7 +177,7 @@ class SQLiteMembershipRepository(MembershipRepository):
             FROM memberships m
             JOIN users u ON u.id = m.user_id
             WHERE m.tenant_id = ?
-              AND m.role IN ('ADMIN', 'DIRECTION', 'PROF', 'ACCOUNTANT', 'CASHIER')
+              AND m.role IN ('ADMIN', 'DIRECTION', 'PROF', 'ACCOUNTANT', 'CASHIER', 'SECRETARIAT')
         """
         params: list[object] = [str(tenant_id)]
         if role:
@@ -189,7 +189,7 @@ class SQLiteMembershipRepository(MembershipRepository):
         if search and search.strip():
             query += " AND LOWER(u.email) LIKE ?"
             params.append(f"%{search.strip().lower()}%")
-        query += " ORDER BY CASE m.role WHEN 'ADMIN' THEN 0 WHEN 'DIRECTION' THEN 1 WHEN 'PROF' THEN 2 WHEN 'ACCOUNTANT' THEN 3 ELSE 4 END, LOWER(u.email) LIMIT ? OFFSET ?"
+        query += " ORDER BY CASE m.role WHEN 'ADMIN' THEN 0 WHEN 'DIRECTION' THEN 1 WHEN 'SECRETARIAT' THEN 2 WHEN 'PROF' THEN 3 WHEN 'ACCOUNTANT' THEN 4 WHEN 'CASHIER' THEN 5 ELSE 6 END, LOWER(u.email) LIMIT ? OFFSET ?"
         params.extend((limit, offset))
         with self._database.connect() as conn:
             rows = conn.execute(query, params).fetchall()

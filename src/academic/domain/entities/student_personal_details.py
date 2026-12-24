@@ -1,6 +1,6 @@
 from dataclasses import dataclass, fields, replace
 from datetime import date
-from typing import Mapping
+from typing import TypedDict
 
 
 TEXT_LIMITS = {
@@ -14,6 +14,19 @@ TEXT_LIMITS = {
     "guardian_name": 160,
     "family_medical_history": 1000,
 }
+
+
+class StudentPersonalDetailsChanges(TypedDict, total=False):
+    post_name: str | None
+    birth_date: date | None
+    birth_place: str | None
+    address: str | None
+    father_name: str | None
+    father_profession: str | None
+    mother_name: str | None
+    mother_profession: str | None
+    guardian_name: str | None
+    family_medical_history: str | None
 
 
 @dataclass(frozen=True)
@@ -42,7 +55,7 @@ class StudentPersonalDetails:
         if self.birth_date is not None and type(self.birth_date) is not date:
             raise ValueError("La date de naissance est invalide.")
 
-    def with_changes(self, changes: Mapping[str, object]) -> "StudentPersonalDetails":
+    def with_changes(self, changes: StudentPersonalDetailsChanges) -> "StudentPersonalDetails":
         return replace(self, **changes)
 
     def database_values(self) -> tuple[str | None, ...]:

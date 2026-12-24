@@ -25,7 +25,8 @@ from src.integrations.infrastructure.http import (
 class GoogleOAuthTokenManager:
     """Manages OAuth2 tokens for Google APIs."""
 
-    GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+    # A public endpoint URL, not an embedded secret.
+    GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"  # nosec B105
 
     def __init__(
         self,

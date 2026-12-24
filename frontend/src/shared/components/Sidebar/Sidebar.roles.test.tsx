@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe('Sidebar by role', () => {
   it('shows every module to ADMIN', () => {
-    expect(hrefsFor('ADMIN')).toHaveLength(22)
+    expect(hrefsFor('ADMIN')).toHaveLength(23)
   })
 
   it('exposes the Intelligence workspace to every authenticated portal role', () => {
@@ -64,6 +64,6 @@ describe('Sidebar by role', () => {
   })
 
   it('shows dashboard, administration and Intelligence to direction', () => {
-    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence', '/app/classes', '/app/timetable', '/app/document-requests', '/app/announcements', '/app/secretariat', '/app/my-work', '/app/staff', '/app/hr', '/app/my-hr', '/app/permissions', '/app/pedagogy-support', '/app/copilot', '/app/branding', '/app/custom-modules'])
+    expect(hrefsFor('DIRECTION')).toEqual(['/app', '/app/students', '/app/enrollments', '/app/attendance', '/app/finance', '/app/intelligence', '/app/classes', '/app/academic-results', '/app/timetable', '/app/document-requests', '/app/announcements', '/app/secretariat', '/app/my-work', '/app/staff', '/app/hr', '/app/my-hr', '/app/permissions', '/app/pedagogy-support', '/app/copilot', '/app/branding', '/app/custom-modules'])
   })
 })

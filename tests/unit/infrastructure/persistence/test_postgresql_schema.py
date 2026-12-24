@@ -7,8 +7,8 @@ from src.infrastructure.persistence.postgresql_database import _apply_postgresql
 def test_current_sqlite_migrations_generate_postgresql_schema():
     statements, versions = latest_postgresql_schema()
 
-    assert len(versions) == 91
-    assert versions[-1][0] == "091"
+    assert len(versions) == 92
+    assert versions[-1][0] == "092"
     assert any(re.match(r'create table\s+["`]?students', statement, re.I) for statement in statements)
     assert any(re.match(r'create table\s+["`]?tenants', statement, re.I) for statement in statements)
     assert any("CREATE TRIGGER trg_billing_payments_no_update" in statement for statement in statements)
@@ -29,6 +29,10 @@ def test_current_sqlite_migrations_generate_postgresql_schema():
     )
     assert any("correlation_id" in statement and "integration_outbox" in statement
                for statement in statements if statement.upper().startswith("CREATE TABLE"))
+    assert any(re.match(r'create table\s+["`]?admission_applications', statement, re.I)
+               for statement in statements)
+    assert any("SECRETARIAT" in statement and "staff_invitations" in statement
+               for statement in statements)
 
 
 def test_case_insensitive_unique_constraints_are_postgresql_expression_indexes():
