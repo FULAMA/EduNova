@@ -1,0 +1,24 @@
+# C1.2-A-R3 — Registre canonique B-01 à B-16
+
+Statuts autorisés : OPEN, PROPOSED, CTO_APPROVAL_REQUIRED, BUSINESS_APPROVAL_REQUIRED, LEGAL_APPROVAL_REQUIRED, TECHNICAL_EVIDENCE_REQUIRED, VALIDATED_WITH_EVIDENCE, BLOCKED. Aucun point ne dispose ici d'une preuve de validation signée ou exécutée; aucun n'est `VALIDATED_WITH_EVIDENCE`.
+
+| ID | Problème / proposition | Catégorie / autorité | Preuve et tests | Dépendances / risque | Statut et fermeture |
+|---|---|---|---|---|---|
+| B-01 | Quotas permis; un permis actif ordinaire/owner, second exceptionnel et borné | Métier+sécu / école et CTO | Profil signé; PERM-T06/T13/T14, charges | B02/03/10/11; blocage saisie ou abus | BUSINESS_APPROVAL_REQUIRED; politique tenant signée et testée |
+| B-02 | Opérateur par permission+scope, pas par rôle seul | Métier / Direction école+CTO | matrice signée; PERM-T01/T02/T15/T16 | B01/09; accès refusé ou excessif | BUSINESS_APPROVAL_REQUIRED; matrice positive/négative approuvée |
+| B-03 | Permis signé, version/kid, algorithme allowlist | Sécurité / CTO sécurité | bibliothèque déjà présente, threat review, tamper/rotation | B04/12/13; forgery/indisponibilité | TECHNICAL_EVIDENCE_REQUIRED; revue crypto et vecteurs exécutés |
+| B-04 | HMAC domain separation, alias et tombstone après rotation | Sécurité / CTO sécurité | replay avant/après compaction, rotation, compromise drill | B03/05/14; collision ou perte de non-réutilisation | TECHNICAL_EVIDENCE_REQUIRED; migration alias sans perte prouvée |
+| B-05 | Durée distincte par catégorie; aucune durée légale présumée | Juridique / juriste RDC + responsable établissement | avis sourcé par catégorie, exception, litige et purge | B07/16; conservation excessive ou destruction | LEGAL_APPROVAL_REQUIRED; avis écrit et calendrier approuvé |
+| B-06 | Intervalles `[from,to)`, fuseau IANA, pas de décision intrajournalière inventée | Métier / établissements+CTO | exemples signés; HIST-T01..T07 | B07/15; présence attribuée à mauvaise classe | BUSINESS_APPROVAL_REQUIRED; règle scolaire et cas limites signés |
+| B-07 | Preuve no-op correspondance exacte tenant/élève/date/classe/année/période/statut/version/source | Métier/audit / Direction+responsable données | échantillons synthétiques; REVIEW-T06/T10 | B05/06/08; faux no-op | BUSINESS_APPROVAL_REQUIRED; critères preuve validés |
+| B-08 | reviewer, approver, corrector séparés; mono-personne désactivé par défaut | Gouvernance / CTO+Direction | RACI; REVIEW-T03, COR-T10 | B02/09; conflit d'intérêts ou blocage opérationnel | BUSINESS_APPROVAL_REQUIRED; RACI signée, exception explicitement tranchée |
+| B-09 | Délégation scoped, datée, révocable, non-chainable | Métier+sécu / Direction+CTO | grant lifecycle/concurrence; COR-T07/T08 | B02/08/14; privilège persistant | BUSINESS_APPROVAL_REQUIRED; modèle et tests signés |
+| B-10 | 8 auto/24h, premier inclus; plafonds manuels cumulés 3 owner+batch/h et 10 partition/h proposés | CTO/ops / CTO | retry-after, multi-tab, abus; ATT-T05/T06 | B01/11/14; DoS ou blocage | CTO_APPROVAL_REQUIRED; ratification + tests atomiques |
+| B-11 | RESERVED sans coût, DISPATCHED compte, timeout post-dispatch inconnu | CTO / CTO architecture | crash à chaque frontière, reconcile; ATT-T01..08/API-T08..12 | B10/14; double-write ou quota contourné | CTO_APPROVAL_REQUIRED; règle ratifiée et preuves d'injection |
+| B-12 | Révocation bloque write; pas de transfert cross-user; perte d'appareil sans faux ACK | Sécurité/produit / CTO sécurité+école | threat model, perte/revoke; PERM-T10/T12, BROWSER-T05 | B03/13; fuite ou indisponibilité | TECHNICAL_EVIDENCE_REQUIRED; tabletop + essais appareils |
+| B-13 | Support navigateur/authenticator seulement mesuré; pas de PRF supposée | Sécurité / CTO sécurité+écoles | matrice version/appareil/PRF/lock/change-account | B03/12; données illisibles ou accessibles | TECHNICAL_EVIDENCE_REQUIRED; rapport réel et fallback ratifié |
+| B-14 | Atomicité batch/review/correction/receipt/audit/outbox identique par moteur | Architecture / CTO + preuve équipe | crash/race/rollback sur DB jetables; DB-T01/T02 | B04/09/10/11/16; états divergents | TECHNICAL_EVIDENCE_REQUIRED; preuve SQLite+PostgreSQL en environnements jetables |
+| B-15 | Import historique avec provenance; ambiguïtés isolées, aucune inférence | Métier/interop / Direction+propriétaire source | rapprochement approuvé; HIST-T03/T06/T07 | B06/07; histoire scolaire inventée | BUSINESS_APPROVAL_REQUIRED; rapport source-cible signé |
+| B-16 | Outbox distingue queued/sent/accepted/delivered/failed/unknown; purge bloquée | Juridique+ops / juriste, école et ops | receipts fournisseur, panne, idempotence et avis | B05/14; fausse notification/destruction | LEGAL_APPROVAL_REQUIRED; règles conservation/livraison sourcées + tests |
+
+Les intitulés B-01…B-16 gardent ceux de R2. Un statut décrit l'étape requise, non une décision prise. Les tests listés sont planifiés, non exécutés.
